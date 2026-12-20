@@ -65,20 +65,20 @@ pub fn find_object_dir(objects_root: &Path, sprite_name: &str) -> Option<PathBuf
     None
 }
 
-fn read_manifest(project_root: &Path) -> Result<Value, String> {
+pub(crate) fn read_manifest(project_root: &Path) -> Result<Value, String> {
     let path = project_root.join("project.rusti.json");
     let raw = fs::read_to_string(&path)
         .map_err(|e| format!("Error leyendo project.rusti.json: {}", e))?;
     serde_json::from_str(&raw).map_err(|e| format!("JSON inválido en project.rusti.json: {}", e))
 }
 
-fn write_manifest(project_root: &Path, val: &Value) -> Result<(), String> {
+pub(crate) fn write_manifest(project_root: &Path, val: &Value) -> Result<(), String> {
     let path = project_root.join("project.rusti.json");
     let pretty = serde_json::to_string_pretty(val).map_err(|e| e.to_string())?;
     fs::write(&path, pretty).map_err(|e| format!("Error guardando project.rusti.json: {}", e))
 }
 
-fn read_objects_order(manifest: &Value) -> Vec<String> {
+pub(crate) fn read_objects_order(manifest: &Value) -> Vec<String> {
     manifest
         .get("objectsOrder")
         .and_then(|v| v.as_array())

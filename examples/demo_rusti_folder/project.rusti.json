@@ -1,5 +1,9 @@
 {
   "extensions": [],
+  "foldersOrder": [
+    "Jugador",
+    "Demo"
+  ],
   "format": "rusti-project",
   "formatVersion": 1,
   "meta": {

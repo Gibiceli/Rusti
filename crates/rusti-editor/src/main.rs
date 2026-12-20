@@ -1,9 +1,12 @@
+mod folder_io;
 mod inspector;
 mod object_io;
 mod object_modals;
 mod object_tree;
 mod project_io;
 mod theme;
+mod tree_dnd;
+mod tree_preview;
 mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
@@ -47,6 +50,8 @@ impl RustiEditorApp {
         };
         let selected_idx = project.objects.iter().position(|o| !o.is_stage).unwrap_or(0);
         let last_sig = compute_folder_signature(&project_path);
+        let mut object_tree = ObjectTreeState::default();
+        object_tree.folders_order = folder_io::load_folders_order(&project_path);
 
         Self {
             project_path,
@@ -54,7 +59,7 @@ impl RustiEditorApp {
             catalog,
             blocks_canvas: BlocksCanvas::default(),
             selected_idx,
-            object_tree: ObjectTreeState::default(),
+            object_tree,
             theme,
             last_sig,
             last_poll: Instant::now(),
@@ -79,6 +84,7 @@ impl RustiEditorApp {
                     .or_else(|| proj.objects.iter().position(|o| !o.is_stage))
                     .unwrap_or(0);
                 self.project_path = folder;
+                self.object_tree.folders_order = folder_io::load_folders_order(&self.project_path);
                 self.last_sig = compute_folder_signature(&self.project_path);
                 self.viewport.reload_project(proj);
                 self.status = reason.to_string();
@@ -107,9 +113,8 @@ impl RustiEditorApp {
             return;
         }
         let res = project_io::execute_object_action(
-            &self.project_path,
-            &self.viewport.engine.project.objects,
-            action,
+            &self.project_path, &self.viewport.engine.project.objects,
+            &self.object_tree.folders_order, action,
         );
         match res {
             Ok((msg, select_name)) => {
@@ -218,17 +223,16 @@ impl eframe::App for RustiEditorApp {
                 });
             });
 
+        self.viewport.ensure_textures(ctx);
+
         // Left panel: Object Tree
         egui::SidePanel::left("rusti_objects_panel")
-            .default_width(215.0)
+            .default_width(225.0)
             .show(ctx, |ui| {
-                let action = self.object_tree.show(
-                    ctx,
-                    ui,
-                    &self.viewport.engine.project.objects,
-                    self.selected_idx,
-                );
-                if let Some(act) = action {
+                if let Some(act) = self.object_tree.show(
+                    ctx, ui, &self.viewport.engine.project.objects,
+                    self.selected_idx, |si| self.viewport.first_costume_texture(si),
+                ) {
                     self.apply_object_action(act);
                 }
             });

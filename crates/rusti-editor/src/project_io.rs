@@ -148,15 +148,18 @@ pub fn stop_external_player(child_slot: &mut Option<Child>) {
 pub fn execute_object_action(
     project_root: &Path,
     objects: &[SpriteDef],
+    folders_order: &[String],
     action: crate::object_tree::ObjectAction,
 ) -> Result<(String, Option<String>), String> {
-    use crate::object_io;
-    use crate::object_tree::ObjectAction;
+    use crate::{folder_io, object_io, object_tree::ObjectAction};
     let existing: Vec<String> = objects.iter().map(|o| o.name.clone()).collect();
     let stages: Vec<String> = objects.iter().filter(|o| o.is_stage).map(|o| o.name.clone()).collect();
     match action {
         ObjectAction::Select(_) => unreachable!(),
         ObjectAction::CreateObject { name, folder } => {
+            if !folder.trim().is_empty() {
+                let _ = folder_io::create_folder(project_root, &folder)?;
+            }
             let created = object_io::create_object(project_root, &name, &folder, &existing)?;
             Ok((format!("Creado: {}", created), Some(created)))
         }
@@ -176,9 +179,13 @@ pub fn execute_object_action(
             Ok((format!("Eliminado: {}", name), None))
         }
         ObjectAction::MoveToFolder { name, folder } => {
-            object_io::set_object_folder(project_root, &name, &folder)?;
-            let label = if folder.is_empty() { "(Raíz)" } else { &folder };
-            Ok((format!("{} → {}", name, label), Some(name)))
+            let norm = folder_io::normalize_folder_path(&folder);
+            if !norm.is_empty() {
+                let _ = folder_io::create_folder(project_root, &norm)?;
+            }
+            object_io::set_object_folder(project_root, &name, &norm)?;
+            let label = if norm.is_empty() { "(Raíz)".to_string() } else { norm };
+            Ok((format!("{} -> {}", name, label), Some(name)))
         }
         ObjectAction::ReorderObject { name, delta } => {
             if let Some(next) = object_io::reorder_object_in_list(&existing, &name, delta, &stages) {
@@ -186,6 +193,57 @@ pub fn execute_object_action(
                 Ok((format!("Orden actualizado: {}", name), Some(name)))
             } else {
                 Ok(("Sin cambio de orden".to_string(), Some(name)))
+            }
+        }
+        ObjectAction::DropObjectRelative { name, target, before } => {
+            if stages.contains(&target) {
+                return Ok(("Sin cambio de orden".to_string(), Some(name)));
+            }
+            let target_folder = objects
+                .iter()
+                .find(|o| o.name == target)
+                .map(|o| folder_io::normalize_folder_path(&o.folder))
+                .unwrap_or_default();
+            object_io::set_object_folder(project_root, &name, &target_folder)?;
+            if let Some(next) = folder_io::move_item_relative(&existing, &name, &target, before) {
+                object_io::save_objects_order(project_root, &next)?;
+            }
+            Ok((format!("Reordenado: {}", name), Some(name)))
+        }
+        ObjectAction::CreateFolder { path } => {
+            let created = folder_io::create_folder(project_root, &path)?;
+            Ok((format!("Carpeta creada: {}", created), None))
+        }
+        ObjectAction::RenameFolder { old_path, new_name } => {
+            let renamed = folder_io::rename_folder(project_root, objects, &old_path, &new_name)?;
+            Ok((format!("Carpeta renombrada: {}", renamed), None))
+        }
+        ObjectAction::DuplicateFolder { path } => {
+            let dup = folder_io::duplicate_folder(project_root, objects, &path)?;
+            Ok((format!("Carpeta duplicada: {}", dup), None))
+        }
+        ObjectAction::DeleteFolder { path } => {
+            folder_io::delete_folder(project_root, objects, &path)?;
+            Ok((format!("Carpeta eliminada: {}", path), None))
+        }
+        ObjectAction::MoveFolderInto { path, target_parent } => {
+            let moved = folder_io::move_folder_into(project_root, objects, &path, &target_parent)?;
+            Ok((format!("Carpeta movida: {}", moved), None))
+        }
+        ObjectAction::ReorderFolder { path, delta } => {
+            if let Some(next) = folder_io::reorder_folder_in_list(folders_order, &path, delta) {
+                folder_io::save_folders_order(project_root, &next)?;
+                Ok((format!("Orden carpeta actualizado: {}", path), None))
+            } else {
+                Ok(("Sin cambio de orden".to_string(), None))
+            }
+        }
+        ObjectAction::DropFolderRelative { path, target, before } => {
+            if let Some(next) = folder_io::move_item_relative(folders_order, &path, &target, before) {
+                folder_io::save_folders_order(project_root, &next)?;
+                Ok((format!("Carpeta reordenada: {}", path), None))
+            } else {
+                Ok(("Sin cambio de orden".to_string(), None))
             }
         }
     }

@@ -48,7 +48,7 @@ impl StageViewport {
         self.engine.reset();
     }
 
-    fn ensure_textures(&mut self, ctx: &egui::Context) {
+    pub fn ensure_textures(&mut self, ctx: &egui::Context) {
         if self.textures_loaded {
             return;
         }
@@ -69,6 +69,10 @@ impl StageViewport {
                 self.textures.insert((si, ci), tex);
             }
         }
+    }
+
+    pub fn first_costume_texture(&self, si: usize) -> Option<&TextureHandle> {
+        self.textures.get(&(si, 0))
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
