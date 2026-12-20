@@ -16,13 +16,13 @@
   "folder": "Jugador/dNGO",
   "hitbox": {
     "debugVisible": false,
-    "height": 52.0,
+    "height": 70.5,
     "isTrigger": false,
-    "offsetX": 0.0,
-    "offsetY": 0.0,
+    "offsetX": 4.5,
+    "offsetY": -8.5,
     "radius": 24.0,
     "shape": "box",
-    "width": 52.0
+    "width": 70.5
   },
   "isStage": false,
   "layerOrder": 2,

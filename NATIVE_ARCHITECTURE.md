@@ -42,4 +42,5 @@ Carpeta .rusti en disco
 4. **Catálogo sincronizado:** cualquier opcode nuevo añadido a `rusti-player/src/vm.rs` debe declararse en `assets/blocks_catalog.json` para aparecer automáticamente en `rusti-blocks`.
 5. **Módulos cortos:** ningún archivo `.rs` nuevo debe superar ~350 líneas; mantener `rusti-player` compilable con `--no-default-features` para no romper `rusti-mcp`.
 6. **Almacenamiento en `F:`:** compilar siempre con `target-dir = "F:/Rusti-target"` y `TEMP/TMP = F:\Tools\tmp`, manteniendo `C:` libre y `penguinmod-vanilla` intacto.
+7. **Versión visible en cada parche:** actualizar `RUSTI_EDITOR_VERSION` en `crates/rusti-editor/src/main.rs` en cada tarea o parche para identificar al instante la build abierta en el título de la ventana y barra superior.
 

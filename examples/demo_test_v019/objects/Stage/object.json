@@ -1,0 +1,37 @@
+{
+  "name": "Stage",
+  "isStage": true,
+  "folder": "",
+  "x": 0.0,
+  "y": 0.0,
+  "size": 100.0,
+  "direction": 90.0,
+  "visible": true,
+  "draggable": false,
+  "rotationStyle": "all around",
+  "currentCostume": 0,
+  "layerOrder": 0,
+  "volume": 100,
+  "hitbox": {
+    "shape": "none",
+    "width": 0.0,
+    "height": 0.0,
+    "radius": 0.0,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "isTrigger": false,
+    "debugVisible": false
+  },
+  "variables": {
+    "var_puntos": ["puntos", 0]
+  },
+  "lists": {},
+  "broadcasts": {},
+  "sounds": [],
+  "tags": [],
+  "costumes": [],
+  "nodes": [
+    { "id": "stage_script", "kind": "script", "name": "Juego", "file": "blocks.json" }
+  ]
+}
+

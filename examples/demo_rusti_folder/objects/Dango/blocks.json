@@ -154,7 +154,7 @@
         1,
         [
           10,
-          "derecha"
+          "space"
         ]
       ]
     },
@@ -171,13 +171,13 @@
         1,
         [
           10,
-          "space"
+          "left"
         ]
       ]
     },
     "next": null,
     "opcode": "sensing_keypressed",
-    "parent": "blk_47",
+    "parent": "blk_80",
     "shadow": false,
     "topLevel": false
   },
@@ -205,13 +205,13 @@
         1,
         [
           10,
-          "d"
+          "space"
         ]
       ]
     },
     "next": null,
     "opcode": "sensing_keypressed",
-    "parent": null,
+    "parent": "blk_47",
     "shadow": false,
     "topLevel": false
   },
@@ -400,16 +400,16 @@
     "inputs": {
       "OPERAND1": [
         2,
-        "blk_35"
+        "blk_37"
       ],
       "OPERAND2": [
         2,
-        "blk_37"
+        "blk_80"
       ]
     },
     "next": null,
     "opcode": "operator_or",
-    "parent": null,
+    "parent": "blk_30",
     "shadow": false,
     "topLevel": false
   },
@@ -611,5 +611,57 @@
     "parent": null,
     "shadow": false,
     "topLevel": true
+  },
+  "blk_60": {
+    "fields": {},
+    "inputs": {
+      "TOUCHINGOBJECTMENU": [
+        1,
+        [
+          10,
+          "NuevoObjeto"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_touchingobject",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_71": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "d"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_80": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "blk_35"
+      ],
+      "OPERAND2": [
+        2,
+        "blk_71"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": "blk_47",
+    "shadow": false,
+    "topLevel": false
   }
 }

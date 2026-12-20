@@ -55,18 +55,11 @@ pub struct ObjectTreeState {
 }
 
 impl ObjectTreeState {
-    pub fn show<'a, F>(
-        &mut self,
-        ctx: &egui::Context,
-        ui: &mut Ui,
-        objects: &[SpriteDef],
-        selected_idx: usize,
-        selected_node_id: Option<&str>,
-        tex_lookup: F,
-    ) -> Option<ObjectAction>
-    where
-        F: Fn(usize) -> Option<&'a TextureHandle>,
-    {
+    pub fn dragging_object(&self) -> Option<&str> { self.dnd.dragging_object() }
+    pub fn take_released_object(&mut self) -> Option<String> { self.dnd.released_object.take() }
+
+    pub fn show<'a, F>(&mut self, ctx: &egui::Context, ui: &mut Ui, objects: &[SpriteDef], selected_idx: usize, selected_node_id: Option<&str>, tex_lookup: F) -> Option<ObjectAction>
+    where F: Fn(usize) -> Option<&'a TextureHandle> {
         let mut action: Option<ObjectAction> = None;
         self.dnd.begin_frame();
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::K)) {
@@ -152,28 +145,17 @@ impl ObjectTreeState {
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             for idx in stage_indices {
                 if !object_matches_query(&objects[idx], &query) { continue; }
-                self.show_object_row(
-                    ui, objects, idx, selected_idx, selected_node_id, &non_stage, &all_folders,
-                    &query, tex_lookup(idx), &mut first_match, &mut action,
-                );
+                self.show_object_row(ui, objects, idx, selected_idx, selected_node_id, &non_stage, &all_folders, &query, tex_lookup(idx), &mut first_match, &mut action);
             }
             ui.add_space(2.0);
             ui.separator();
-
             for &idx in &root_objects {
                 if !object_matches_query(&objects[idx], &query) { continue; }
-                self.show_object_row(
-                    ui, objects, idx, selected_idx, selected_node_id, &non_stage, &all_folders,
-                    &query, tex_lookup(idx), &mut first_match, &mut action,
-                );
+                self.show_object_row(ui, objects, idx, selected_idx, selected_node_id, &non_stage, &all_folders, &query, tex_lookup(idx), &mut first_match, &mut action);
             }
             for folder in children_map.get("").cloned().unwrap_or_default() {
-                self.show_folder_branch(
-                    ui, &folder, objects, selected_idx, selected_node_id, &non_stage, &all_folders,
-                    &children_map, &folder_objects, &query, &tex_lookup, &mut first_match, &mut action,
-                );
+                self.show_folder_branch(ui, &folder, objects, selected_idx, selected_node_id, &non_stage, &all_folders, &children_map, &folder_objects, &query, &tex_lookup, &mut first_match, &mut action);
             }
-
             let (root_rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 28.0), egui::Sense::hover());
             self.dnd.evaluate_root_zone(ui, ui.painter(), root_rect);
         });
@@ -310,10 +292,7 @@ impl ObjectTreeState {
         });
 
         if is_expanded {
-            show_object_nodes_list(
-                ui, obj, idx, selected_idx, selected_node_id, query,
-                first_match, &mut self.node_modal, action,
-            );
+            show_object_nodes_list(ui, obj, idx, selected_idx, selected_node_id, query, first_match, &mut self.node_modal, action);
         }
     }
 }

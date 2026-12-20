@@ -1,11 +1,16 @@
 pub mod costume;
+pub mod costume_metrics;
 pub mod nodes;
 pub mod physics;
 pub mod project;
 pub mod vm;
 
 #[cfg(feature = "gui")]
+pub mod player_hud;
+#[cfg(feature = "gui")]
 pub mod renderer;
+
+pub const RUSTI_VERSION: &str = "v0.1.9c";
 
 pub use nodes::{NodeDef, NodeKind};
 pub use project::{HitboxConfig, RustiProject, TilemapData};

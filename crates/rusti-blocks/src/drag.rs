@@ -87,17 +87,15 @@ pub fn pin_auto_positions(
     }
 }
 
+pub fn hit_test_single_stack(pointer: Pos2, layouts: &[BlockLayout], zoom: f32) -> Option<HitBlock> {
+    hit_test_layouts(pointer, layouts, &BlockMetrics::scaled(zoom), zoom)
+}
+
 /// Hit-test de pilas en orden inverso (frente → fondo), comprobando bloques internos primero.
-pub fn hit_test_stacks(
-    pointer: Pos2,
-    stacks: &[Vec<BlockLayout>],
-    zoom: f32,
-) -> Option<HitBlock> {
+pub fn hit_test_stacks(pointer: Pos2, stacks: &[Vec<BlockLayout>], zoom: f32) -> Option<HitBlock> {
     let m = BlockMetrics::scaled(zoom);
     for layouts in stacks.iter().rev() {
-        if let Some(hit) = hit_test_layouts(pointer, layouts, &m, zoom) {
-            return Some(hit);
-        }
+        if let Some(hit) = hit_test_layouts(pointer, layouts, &m, zoom) { return Some(hit); }
     }
     None
 }
@@ -207,17 +205,11 @@ pub fn find_tail_info(
 }
 
 pub fn is_cap_bottom(block: &BlockDef, catalog: &BlockCatalog) -> bool {
-    block.opcode == "control_forever"
-        || catalog
-            .get_block(&block.opcode)
-            .is_some_and(|s| s.shape == BlockShape::Cap)
+    block.opcode == "control_forever" || catalog.get_block(&block.opcode).is_some_and(|s| s.shape == BlockShape::Cap)
 }
 
 pub fn block_shape(block: &BlockDef, catalog: &BlockCatalog) -> BlockShape {
-    catalog
-        .get_block(&block.opcode)
-        .map(|s| s.shape)
-        .unwrap_or(BlockShape::Stack)
+    catalog.get_block(&block.opcode).map(|s| s.shape).unwrap_or(BlockShape::Stack)
 }
 
 /// Desconecta `id` de su `parent` (o de `SUBSTACK`/`SUBSTACK2`) y lo convierte en pila `top_level`.
@@ -269,6 +261,32 @@ pub fn layout_all_stacks(
     (origins, layouts)
 }
 
+/// Inicia el arrastre a partir de un `HitBlock` ya resuelto por Z-order.
+#[allow(clippy::too_many_arguments)]
+pub fn begin_drag_from_hit(
+    hit: HitBlock, press_pos: Pos2, origins: &[(String, Pos2)],
+    blocks: &mut HashMap<String, BlockDef>, dropped_positions: &mut HashMap<String, Pos2>,
+    z_order: &mut Vec<String>, selected_block_id: &mut Option<String>,
+    canvas_min: Pos2, pan: Vec2, zoom: f32, single_only: bool,
+) -> (ActiveStackDrag, bool) {
+    pin_auto_positions(origins, dropped_positions, canvas_min, pan, zoom);
+    let origin_w = (hit.origin_screen - canvas_min - pan) / zoom;
+    let grab_offset = (press_pos - canvas_min - pan) / zoom - origin_w;
+    let detached = if single_only {
+        let (mod_flag, promoted) = crate::ops::detach_single_block(&hit.id, blocks);
+        if let Some(nid) = promoted { dropped_positions.entry(nid).or_insert(Pos2::new(origin_w.x, origin_w.y + 30.0)); }
+        mod_flag
+    } else {
+        detach_block(&hit.id, blocks)
+    };
+    let world_pos = Pos2::new(origin_w.x, origin_w.y);
+    dropped_positions.insert(hit.id.clone(), world_pos);
+    let subtree_ids = collect_subtree_ids(&hit.id, blocks);
+    bring_to_front(z_order, &hit.id);
+    *selected_block_id = Some(hit.id.clone());
+    (ActiveStackDrag { root_id: hit.id, grab_offset, world_pos, subtree_ids, snap_target: None }, detached)
+}
+
 /// Intenta iniciar el arrastre de una pila (o un solo bloque si `single_only` es `true`, p. ej. `Alt`).
 #[allow(clippy::too_many_arguments)]
 pub fn try_begin_drag(
@@ -279,25 +297,7 @@ pub fn try_begin_drag(
 ) -> Option<(ActiveStackDrag, bool)> {
     let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
     let hit = hit_test_stacks(press_pos, &only, zoom)?;
-    pin_auto_positions(origins, dropped_positions, canvas_min, pan, zoom);
-    let origin_w = (hit.origin_screen - canvas_min - pan) / zoom;
-    let grab_offset = (press_pos - canvas_min - pan) / zoom - origin_w;
-    let detached = if single_only {
-        let (mod_flag, promoted) = crate::ops::detach_single_block(&hit.id, blocks);
-        if let Some(nid) = promoted {
-            dropped_positions.entry(nid).or_insert(Pos2::new(origin_w.x, origin_w.y + 30.0));
-        }
-        mod_flag
-    } else {
-        detach_block(&hit.id, blocks)
-    };
-    let world_pos = Pos2::new(origin_w.x, origin_w.y);
-    dropped_positions.insert(hit.id.clone(), world_pos);
-    let subtree_ids = collect_subtree_ids(&hit.id, blocks);
-    bring_to_front(z_order, &hit.id);
-    *selected_block_id = Some(hit.id.clone());
-    let drag = ActiveStackDrag { root_id: hit.id, grab_offset, world_pos, subtree_ids, snap_target: None };
-    Some((drag, detached))
+    Some(begin_drag_from_hit(hit, press_pos, origins, blocks, dropped_positions, z_order, selected_block_id, canvas_min, pan, zoom, single_only))
 }
 
 /// Actualiza posición y objetivo de snapping magnético de la pila arrastrada.

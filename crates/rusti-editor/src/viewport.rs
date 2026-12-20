@@ -3,6 +3,7 @@ use eframe::egui::{
     TextureOptions, Ui, Vec2,
 };
 use rusti_player::costume::{load_costume_image, parse_hex_color};
+use rusti_player::costume_metrics::costume_world_metrics;
 use rusti_player::physics::{self, HitboxShape};
 use rusti_player::{RustiEngine, RustiProject};
 use std::collections::HashMap;
@@ -216,24 +217,10 @@ impl StageViewport {
             return;
         };
         let tsz = tex.size_vec2();
-        let world_w = if cref.data_format == "svg" && cref.rotation_center_x > 1.0 {
-            (cref.rotation_center_x * 2.0).max(16.0)
-        } else {
-            tsz.x / cref.bitmap_resolution.max(1.0)
-        };
-        let world_h = world_w * if tsz.x > 0.0 { tsz.y / tsz.x } else { 1.0 };
+        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((tsz.x, tsz.y)));
         let scale = (sp.size / 100.0) * self.engine.camera.scale * base_scale;
         let (dw, dh) = (world_w * scale, world_h * scale);
-        let px_off = if cref.rotation_center_x > 0.0 {
-            (cref.rotation_center_x / world_w.max(1.0)) * dw
-        } else {
-            dw * 0.5
-        };
-        let py_off = if cref.rotation_center_y > 0.0 {
-            (cref.rotation_center_y / world_h.max(1.0)) * dh
-        } else {
-            dh * 0.5
-        };
+        let (px_off, py_off) = (px * scale, py * scale);
 
         let pos = self.world_to_screen(sp.x, sp.y, center, base_scale);
         let rot = if sp.rotation_style == "don't rotate" {
@@ -269,22 +256,31 @@ impl StageViewport {
         let Some(hw) = physics::get_hitbox_world(sp.x, sp.y, sp.size, &sp.hitbox) else {
             return;
         };
-        let fill = Color32::from_rgba_unmultiplied(235, 70, 70, 76);
-        let stroke = Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(235, 70, 70, 225));
-        let pos = self.world_to_screen(hw.cx, hw.cy, center, base_scale);
-        let sc = self.engine.camera.scale * base_scale;
-        match hw.shape {
-            HitboxShape::Circle => {
-                painter.circle(pos, hw.radius * sc, fill, stroke);
-            }
-            HitboxShape::Capsule => {
-                let sz = Vec2::new(hw.hw * 2.0 * sc, hw.hh * 2.0 * sc);
-                painter.rect(Rect::from_center_size(pos, sz), sz.x.min(sz.y) * 0.5, fill, stroke);
-            }
-            _ => {
-                let sz = Vec2::new(hw.hw * 2.0 * sc, hw.hh * 2.0 * sc);
-                painter.rect(Rect::from_center_size(pos, sz), 0.0, fill, stroke);
-            }
+        let outline = physics::hitbox_world_outline(hw);
+        if outline.len() < 3 {
+            return;
         }
+        let center_scr = self.world_to_screen(hw.cx, hw.cy, center, base_scale);
+        let pts: Vec<Pos2> = outline
+            .into_iter()
+            .map(|(wx, wy)| self.world_to_screen(wx, wy, center, base_scale))
+            .collect();
+        let fill = Color32::from_rgba_unmultiplied(235, 65, 65, 82);
+        let mut mesh = Mesh::default();
+        mesh.colored_vertex(center_scr, fill);
+        for &p in &pts {
+            mesh.colored_vertex(p, fill);
+        }
+        let n = pts.len() as u32;
+        for i in 0..n {
+            mesh.add_triangle(0, 1 + i, 1 + ((i + 1) % n));
+        }
+        painter.add(Shape::mesh(mesh));
+        let stroke_col = if hw.shape == HitboxShape::PixelPerfect {
+            Color32::from_rgba_unmultiplied(255, 200, 92, 240)
+        } else {
+            Color32::from_rgba_unmultiplied(255, 98, 98, 240)
+        };
+        painter.add(Shape::closed_line(pts, Stroke::new(1.6_f32, stroke_col)));
     }
 }

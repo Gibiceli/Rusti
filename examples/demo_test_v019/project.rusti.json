@@ -1,0 +1,29 @@
+{
+  "extensions": [],
+  "foldersOrder": [
+    "Jugador",
+    "Mundo",
+    "Objetos"
+  ],
+  "format": "rusti-project",
+  "formatVersion": 1,
+  "meta": {
+    "agent": "Rusti",
+    "semver": "3.0.0",
+    "vm": "0.2.0"
+  },
+  "monitors": [],
+  "name": "Demo Test v0.1.9",
+  "objectsOrder": [
+    "Stage",
+    "Player",
+    "Camara",
+    "Meta",
+    "Trampa"
+  ],
+  "settings": {
+    "fpsMode": "delta_time",
+    "targetFps": 60
+  }
+}
+

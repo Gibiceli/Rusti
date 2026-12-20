@@ -1,4 +1,9 @@
+mod edit_menu;
+mod external_player;
 mod folder_io;
+mod history;
+mod history_sync;
+mod hitbox_editor;
 mod inspector;
 mod node_views;
 mod nodes_io;
@@ -14,11 +19,13 @@ mod variables_io;
 mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
+use history::{HistoryManager, InspectorSnapshot};
+use history_sync::PendingEdits;
 use inspector::show_inspector;
 use object_tree::{ObjectAction, ObjectTreeState};
 use project_io::{
     compute_folder_signature, empty_fallback_project, launch_external_player, parse_args,
-    pick_rusti_folder, save_sprite_inspector_to_disk, stop_external_player,
+    pick_rusti_folder, stop_external_player,
 };
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::nodes::load_and_merge_extra_scripts;
@@ -31,23 +38,29 @@ use std::time::{Duration, Instant};
 use theme::{apply_theme, EditorTheme, ACCENT_PLAY, ACCENT_SAGE, ACCENT_STOP};
 use viewport::StageViewport;
 
-struct RustiEditorApp {
-    project_path: PathBuf,
-    viewport: StageViewport,
-    catalog: BlockCatalog,
-    blocks_canvas: BlocksCanvas,
-    selected_idx: usize,
-    selected_node_id: Option<String>,
-    active_script_blocks: HashMap<String, BlockDef>,
-    active_script_file: Option<String>,
-    scroll_to_hitbox: bool,
-    object_tree: ObjectTreeState,
-    theme: EditorTheme,
-    last_sig: u64,
-    last_poll: Instant,
-    external_player: Option<Child>,
-    did_maximize: bool,
-    status: String,
+const RUSTI_EDITOR_VERSION: &str = rusti_player::RUSTI_VERSION;
+
+pub(crate) struct RustiEditorApp {
+    pub project_path: PathBuf,
+    pub viewport: StageViewport,
+    pub catalog: BlockCatalog,
+    pub blocks_canvas: BlocksCanvas,
+    pub hitbox_editor: hitbox_editor::HitboxEditorState,
+    pub history: HistoryManager,
+    pub pending_edits: PendingEdits,
+    pub selected_idx: usize,
+    pub selected_node_id: Option<String>,
+    pub active_script_blocks: HashMap<String, BlockDef>,
+    pub active_script_file: Option<String>,
+    pub scroll_to_hitbox: bool,
+    pub object_tree: ObjectTreeState,
+    pub theme: EditorTheme,
+    pub last_sig: u64,
+    pub last_poll: Instant,
+    pub external_player: Option<Child>,
+    pub windowed: bool,
+    pub startup_frames: u8,
+    pub status: String,
 }
 
 impl RustiEditorApp {
@@ -63,71 +76,65 @@ impl RustiEditorApp {
         let last_sig = compute_folder_signature(&project_path);
         let mut object_tree = ObjectTreeState::default();
         object_tree.folders_order = folder_io::load_folders_order(&project_path);
-
         let mut app = Self {
             project_path, viewport: StageViewport::from_project(project), catalog,
-            blocks_canvas: BlocksCanvas::default(), selected_idx, selected_node_id: None,
-            active_script_blocks: HashMap::new(), active_script_file: None,
-            scroll_to_hitbox: false, object_tree, theme, last_sig,
-            last_poll: Instant::now(), external_player: None, did_maximize: windowed, status,
+            blocks_canvas: BlocksCanvas::default(), hitbox_editor: hitbox_editor::HitboxEditorState::default(),
+            history: HistoryManager::default(), pending_edits: PendingEdits::default(),
+            selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
+            active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
+            last_poll: Instant::now(), external_player: None, windowed, startup_frames: 0, status,
         };
         app.sync_active_script(true);
         app
     }
 
-    fn current_selected_node(&self) -> Option<NodeDef> {
+    pub fn current_selected_node(&self) -> Option<NodeDef> {
         let id = self.selected_node_id.as_deref()?;
-        self.viewport.engine.project.objects.get(self.selected_idx)?
-            .nodes.iter().find(|n| n.id == id).cloned()
+        self.viewport.engine.project.objects.get(self.selected_idx)?.nodes.iter().find(|n| n.id == id).cloned()
     }
 
-    fn sync_active_script(&mut self, auto_pick_script: bool) {
-        self.blocks_canvas.inspect_bubble = None;
-        self.blocks_canvas.active_drag = None;
-        self.blocks_canvas.dropped_positions.clear();
-        self.blocks_canvas.z_order.clear();
-
+    pub fn sync_active_script(&mut self, auto_pick_script: bool) {
+        self.pending_edits.scope_override = None;
+        self.pending_edits.script_drag_before = None;
+        self.blocks_canvas.inspect_bubble = None; self.blocks_canvas.active_drag = None;
+        self.blocks_canvas.dropped_positions.clear(); self.blocks_canvas.z_order.clear();
         let Some(obj) = self.viewport.engine.project.objects.get(self.selected_idx) else {
-            self.selected_node_id = None; self.active_script_file = None;
-            self.active_script_blocks.clear(); self.blocks_canvas.available_variables.clear();
-            return;
+            self.selected_node_id = None; self.active_script_file = None; self.active_script_blocks.clear();
+            self.blocks_canvas.available_variables.clear(); self.blocks_canvas.available_objects.clear();
+            self.blocks_canvas.current_object_name.clear(); return;
         };
-        self.blocks_canvas.available_variables =
-            variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
+        self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
+        self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
+        self.blocks_canvas.current_object_name = obj.name.clone();
         self.blocks_canvas.is_stage_context = obj.is_stage;
         let valid = self.selected_node_id.as_deref().is_some_and(|id| obj.nodes.iter().any(|n| n.id == id));
         if !valid {
-            self.selected_node_id = if auto_pick_script {
-                obj.nodes.iter().find(|n| n.kind == NodeKind::Script).map(|n| n.id.clone())
-            } else {
-                None
-            };
+            self.selected_node_id = if auto_pick_script { obj.nodes.iter().find(|n| n.kind == NodeKind::Script).map(|n| n.id.clone()) } else { None };
         }
         if let Some(n) = self.selected_node_id.as_deref().and_then(|id| obj.nodes.iter().find(|n| n.id == id)) {
             if n.kind == NodeKind::Script {
                 let rel = n.script_file().to_string();
-                self.active_script_blocks =
-                    nodes_io::load_script_blocks(&self.project_path, &obj.name, &rel).unwrap_or_default();
-                self.active_script_file = Some(rel);
-                return;
+                self.active_script_blocks = nodes_io::load_script_blocks(&self.project_path, &obj.name, &rel).unwrap_or_default();
+                self.active_script_file = Some(rel); return;
             }
         }
-        self.active_script_file = None;
-        self.active_script_blocks.clear();
+        self.active_script_file = None; self.active_script_blocks.clear();
     }
 
-    fn refresh_selected_merged_blocks(&mut self) {
-        let Some(obj) = self.viewport.engine.project.objects.get_mut(self.selected_idx) else { return; };
-        let Some(dir) = object_io::find_object_dir(&self.project_path.join("objects"), &obj.name) else { return; };
+    pub fn refresh_selected_merged_blocks(&mut self) {
+        let Some(obj) = self.viewport.engine.project.objects.get_mut(self.selected_idx) else { return };
+        let Some(dir) = object_io::find_object_dir(&self.project_path.join("objects"), &obj.name) else { return };
         let mut merged = nodes_io::load_script_blocks(&self.project_path, &obj.name, "blocks.json").unwrap_or_default();
         let _ = load_and_merge_extra_scripts(&dir, &obj.nodes, &mut merged);
         obj.blocks = merged;
     }
 
     fn load_folder(&mut self, folder: PathBuf, reason: &str) {
+        let project_changed = folder != self.project_path;
         let prev_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
         match RustiProject::load_from_folder(&folder) {
             Ok(proj) => {
+                if project_changed { self.history.clear_all(); self.pending_edits.clear(); }
                 self.selected_idx = prev_name
                     .and_then(|n| proj.objects.iter().position(|o| o.name == n))
                     .or_else(|| proj.objects.iter().position(|o| !o.is_stage))
@@ -157,72 +164,54 @@ impl RustiEditorApp {
     fn apply_object_action(&mut self, action: ObjectAction) {
         match action {
             ObjectAction::Select(idx) => {
-                self.selected_idx = idx;
-                self.selected_node_id = None;
-                self.sync_active_script(true);
-                return;
+                self.selected_idx = idx; self.selected_node_id = None; self.sync_active_script(true); return;
             }
             ObjectAction::SelectNode { object_idx, node_id } => {
-                self.selected_idx = object_idx;
-                self.selected_node_id = Some(node_id.clone());
-                if self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Hitbox) {
-                    self.scroll_to_hitbox = true;
-                }
-                self.sync_active_script(false);
-                return;
+                self.selected_idx = object_idx; self.selected_node_id = Some(node_id);
+                if self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Hitbox) { self.scroll_to_hitbox = true; }
+                self.sync_active_script(false); return;
             }
             _ => {}
         }
         let expand_obj = match &action {
-            ObjectAction::AddNode { object_name, .. }
-            | ObjectAction::RenameNode { object_name, .. }
-            | ObjectAction::DuplicateNode { object_name, .. } => Some(object_name.clone()),
+            ObjectAction::AddNode { object_name, .. } | ObjectAction::RenameNode { object_name, .. } | ObjectAction::DuplicateNode { object_name, .. } => Some(object_name.clone()),
             _ => None,
         };
-        let res = project_io::execute_object_action(
-            &self.project_path, &self.viewport.engine.project.objects,
-            &self.object_tree.folders_order, action,
-        );
-        match res {
+        match project_io::execute_object_action(&self.project_path, &self.viewport.engine.project.objects, &self.object_tree.folders_order, action) {
             Ok(out) => {
                 if let Some(name) = expand_obj { self.object_tree.expanded_objects.insert(name); }
                 self.selected_node_id = out.select_node.clone();
                 let p = self.project_path.clone();
                 self.load_folder(p, &out.message);
-                if let Some(target) = out.select_object {
-                    if let Some(i) = self.viewport.engine.project.objects.iter().position(|o| o.name == target) {
-                        self.selected_idx = i;
-                    }
+                if let Some(t) = out.select_object {
+                    if let Some(i) = self.viewport.engine.project.objects.iter().position(|o| o.name == t) { self.selected_idx = i; }
                 }
                 if let Some(nid) = out.select_node {
                     self.selected_node_id = Some(nid);
-                    if self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Hitbox) {
-                        self.scroll_to_hitbox = true;
-                    }
+                    if self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Hitbox) { self.scroll_to_hitbox = true; }
                     self.sync_active_script(false);
-                } else {
-                    self.sync_active_script(true);
-                }
+                } else { self.sync_active_script(true); }
             }
             Err(e) => self.status = e,
         }
     }
 
     fn launch_external(&mut self) {
-        match launch_external_player(&self.project_path, &mut self.external_player) {
-            Ok(pid) => self.status = format!("Player externo (PID {})", pid),
-            Err(e) => self.status = e,
-        }
+        self.status = match launch_external_player(&self.project_path, &mut self.external_player) {
+            Ok(pid) => format!("Player externo {} (PID {})", RUSTI_EDITOR_VERSION, pid), Err(e) => e,
+        };
     }
 
     fn show_top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("rusti_editor_top").exact_height(44.0).show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 ui.label(RichText::new(format!("🦀 Rusti Native — {}", self.viewport.engine.project.name)).strong().size(14.5).color(ACCENT_SAGE));
+                ui.label(RichText::new(RUSTI_EDITOR_VERSION).small().weak());
                 ui.separator();
                 if ui.button("📂 Abrir .rusti").clicked() {
                     if let Some(dir) = pick_rusti_folder() { self.load_folder(dir, "Proyecto cargado"); }
                 }
+                self.show_edit_menu(ui);
                 if ui.button(self.theme.label()).clicked() {
                     self.theme = self.theme.next();
                     apply_theme(ctx, self.theme);
@@ -250,13 +239,15 @@ impl Drop for RustiEditorApp {
 
 impl eframe::App for RustiEditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if !self.did_maximize {
-            self.did_maximize = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        if !self.windowed && self.startup_frames < 2 {
+            if self.startup_frames == 1 { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); }
+            else { ctx.request_repaint(); }
+            self.startup_frames += 1;
         }
         self.poll_mcp_live_reload();
         ctx.request_repaint_after(Duration::from_millis(600));
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
+        self.poll_edit_shortcuts(ctx);
 
         self.show_top_bar(ctx);
         self.viewport.ensure_textures(ctx);
@@ -264,11 +255,7 @@ impl eframe::App for RustiEditorApp {
         egui::SidePanel::left("rusti_objects_panel")
             .resizable(true).default_width(240.0).min_width(180.0).max_width(360.0)
             .show(ctx, |ui| {
-                if let Some(act) = self.object_tree.show(
-                    ctx, ui, &self.viewport.engine.project.objects,
-                    self.selected_idx, self.selected_node_id.as_deref(),
-                    |si| self.viewport.first_costume_texture(si),
-                ) {
+                if let Some(act) = self.object_tree.show(ctx, ui, &self.viewport.engine.project.objects, self.selected_idx, self.selected_node_id.as_deref(), |si| self.viewport.first_costume_texture(si)) {
                     self.apply_object_action(act);
                 }
             });
@@ -283,39 +270,23 @@ impl eframe::App for RustiEditorApp {
             ui.separator();
             let do_scroll = std::mem::take(&mut self.scroll_to_hitbox);
             egui::ScrollArea::vertical().show(ui, |ui| {
+                let mut edit_out = None;
                 if let Some(def) = self.viewport.engine.project.objects.get_mut(self.selected_idx) {
-                    if show_inspector(ui, def, highlight_hb.as_deref(), do_scroll) {
-                        if let Some(st) = self.viewport.engine.sprites.get_mut(self.selected_idx) {
-                            st.x = def.x; st.y = def.y; st.size = def.size;
-                            st.direction = def.direction; st.visible = def.visible;
-                            st.hitbox = def.hitbox.clone();
-                        }
-                        match save_sprite_inspector_to_disk(&self.project_path, def) {
-                            Ok(()) => {
-                                self.last_sig = compute_folder_signature(&self.project_path);
-                                self.status = format!("Guardado: {}", def.name);
-                            }
-                            Err(e) => self.status = e,
-                        }
-                    }
+                    let (pre_tx, pre_hb) = (InspectorSnapshot::from_sprite(def), def.hitbox.clone());
+                    edit_out = Some((pre_tx, pre_hb, show_inspector(ui, def, highlight_hb.as_deref(), do_scroll)));
                 }
+                if let Some((pre_tx, pre_hb, res)) = edit_out { self.handle_inspector_result(pre_tx, pre_hb, res); }
             });
         });
 
         let mut pending_action: Option<ObjectAction> = None;
+        let drag_obj = self.object_tree.dragging_object().map(str::to_string);
+        let drop_obj = self.object_tree.take_released_object();
         egui::CentralPanel::default().show(ctx, |ui| {
-            let mut saved_label: Option<String> = None;
             let obj_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
             match (&obj_name, &selected_node) {
                 (Some(name), Some(node)) if node.kind == NodeKind::Script => {
-                    let title = format!("Script · {} / {}", name, node.name);
-                    if self.blocks_canvas.show_titled(ui, &self.catalog, &title, &mut self.active_script_blocks) {
-                        let rel = self.active_script_file.clone().unwrap_or_else(|| node.script_file().to_string());
-                        match nodes_io::save_script_blocks(&self.project_path, name, &rel, &self.active_script_blocks) {
-                            Ok(()) => saved_label = Some(format!("{} / {}", name, node.name)),
-                            Err(e) => self.status = e,
-                        }
-                    }
+                    self.handle_script_canvas_frame(ui, name, node, drag_obj, drop_obj);
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Costume => {
                     let si = self.selected_idx;
@@ -327,24 +298,15 @@ impl eframe::App for RustiEditorApp {
                     }
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Hitbox => {
-                    node_views::show_hitbox_node_view(ui, &self.viewport.engine.project.objects[self.selected_idx], &node.name);
+                    let si = self.selected_idx;
+                    let ci = self.viewport.engine.project.objects[si].current_costume;
+                    let tex = self.viewport.costume_texture(si, ci).cloned();
+                    self.handle_hitbox_editor_frame(ui, si, &node.name, tex.as_ref());
                 }
-                (Some(_), _) => {
-                    pending_action = node_views::show_empty_object_view(ui, &self.viewport.engine.project.objects[self.selected_idx]);
-                }
-                (None, _) => {
-                    ui.centered_and_justified(|ui| { ui.label("Abre una carpeta .rusti para inspeccionar sus bloques."); });
-                }
+                (Some(_), _) => pending_action = node_views::show_empty_object_view(ui, &self.viewport.engine.project.objects[self.selected_idx]),
+                (None, _) => { ui.centered_and_justified(|ui| { ui.label("Abre una carpeta .rusti para inspeccionar sus bloques."); }); }
             }
-            if let Some(label) = saved_label {
-                self.refresh_selected_merged_blocks();
-                self.last_sig = compute_folder_signature(&self.project_path);
-                self.status = format!("Script guardado: {}", label);
-            }
-            node_views::evaluate_inspect_bubble(
-                ctx, &mut self.blocks_canvas, &self.catalog, &self.viewport.engine,
-                obj_name, self.active_script_file.as_deref(),
-            );
+            node_views::evaluate_inspect_bubble(ctx, &mut self.blocks_canvas, &self.catalog, &self.viewport.engine, obj_name, self.active_script_file.as_deref());
         });
         if let Some(act) = pending_action { self.apply_object_action(act); }
         if let Some(vact) = self.blocks_canvas.take_variable_action() {
@@ -361,9 +323,8 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow, persist_window: false,
         viewport: egui::ViewportBuilder::default()
-            .with_title("Rusti — Editor Nativo (OpenGL Glow)")
-            .with_inner_size([1280.0, 760.0]).with_min_inner_size([860.0, 560.0])
-            .with_maximized(!windowed),
+            .with_title(format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION))
+            .with_inner_size([1280.0, 720.0]).with_min_inner_size([860.0, 560.0]),
         ..Default::default()
     };
     eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path, windowed)))))

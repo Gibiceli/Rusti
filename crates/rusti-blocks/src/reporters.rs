@@ -86,9 +86,10 @@ pub fn measure_block_header(
                     max_h = max_h.max(ch + 8.0 * zoom);
                 } else {
                     let (kind, _, val) = inline_inputs::resolve_slot(block, spec, &name, blocks);
+                    let disp = if kind == InlineKind::Dropdown { inline_inputs::dropdown_display_label(&name, &val) } else { val.as_str() };
                     let slot_w = match kind {
                         InlineKind::EmptyBool => 28.0 * zoom,
-                        InlineKind::Dropdown => ((val.chars().count().max(2) as f32) * 5.9 * zoom + 24.0 * zoom).max(34.0 * zoom),
+                        InlineKind::Dropdown => ((disp.chars().count().max(2) as f32) * 5.9 * zoom + 24.0 * zoom).max(34.0 * zoom),
                         _ => ((val.chars().count().max(1) as f32) * 6.0 * zoom + 14.0 * zoom).max(24.0 * zoom),
                     };
                     w += slot_w + gap;
@@ -184,7 +185,8 @@ pub fn paint_block_header(
                         r
                     }
                     InlineKind::Dropdown => {
-                        let text = if val.is_empty() { "..." } else { val.as_str() };
+                        let disp = inline_inputs::dropdown_display_label(&name, &val);
+                        let text = if disp.is_empty() { "..." } else { disp };
                         let g = painter.layout_no_wrap(text.to_string(), pill_font.clone(), Color32::WHITE);
                         let pw = (g.size().x + 20.0 * zoom).max(34.0 * zoom);
                         let r = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(pw, pill_h));

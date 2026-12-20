@@ -48,7 +48,11 @@ fn main() -> eframe::Result<()> {
         }
     };
 
-    let title = format!("Rusti Player (OpenGL GPU) - {}", engine.project.name);
+    let title = format!(
+        "Rusti Player {} (OpenGL GPU) - {}",
+        rusti_player::RUSTI_VERSION,
+        engine.project.name
+    );
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         viewport: eframe::egui::ViewportBuilder::default()

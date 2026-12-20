@@ -1,0 +1,21 @@
+{
+  "st_flag": {
+    "opcode": "event_whenflagclicked",
+    "next": "st_reset_pts",
+    "parent": null,
+    "inputs": {},
+    "fields": {},
+    "shadow": false,
+    "topLevel": true
+  },
+  "st_reset_pts": {
+    "opcode": "data_setvariableto",
+    "next": null,
+    "parent": "st_flag",
+    "inputs": { "VALUE": [1, [10, "0"]] },
+    "fields": { "VARIABLE": ["puntos", "var_puntos"] },
+    "shadow": false,
+    "topLevel": false
+  }
+}
+

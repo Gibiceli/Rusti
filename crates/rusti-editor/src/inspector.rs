@@ -1,4 +1,4 @@
-use eframe::egui::{self, Color32, RichText, Ui};
+use eframe::egui::{self, Color32, Response, RichText, Ui};
 use rusti_player::project::SpriteDef;
 
 const HITBOX_SHAPES: &[(&str, &str)] = &[
@@ -9,14 +9,43 @@ const HITBOX_SHAPES: &[(&str, &str)] = &[
     ("pixel_perfect", "Pixel-Perfect (Avanzado)"),
 ];
 
-/// Renders the Inspector for the selected object. Returns `true` if any property changed.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct InspectorEditResult {
+    pub folder_changed: bool,
+    pub transform_changed: bool,
+    pub transform_active: bool,
+    pub transform_committed: bool,
+    pub hitbox_changed: bool,
+    pub hitbox_active: bool,
+    pub hitbox_committed: bool,
+}
+
+impl InspectorEditResult {
+    pub fn any_changed(&self) -> bool {
+        self.folder_changed || self.transform_changed || self.hitbox_changed
+    }
+}
+
+fn track_drag(r: &Response, changed: &mut bool, active: &mut bool, committed: &mut bool) {
+    if r.changed() {
+        *changed = true;
+    }
+    if r.dragged() || r.has_focus() {
+        *active = true;
+    }
+    if r.drag_stopped() || r.lost_focus() {
+        *committed = true;
+    }
+}
+
+/// Renders the Inspector for the selected object, tracking atomic drag vs commit events.
 pub fn show_inspector(
     ui: &mut Ui,
     sprite: &mut SpriteDef,
     highlight_hitbox: Option<&str>,
     scroll_to_hitbox: bool,
-) -> bool {
-    let mut changed = false;
+) -> InspectorEditResult {
+    let mut res = InspectorEditResult::default();
 
     ui.horizontal(|ui| {
         ui.strong(&sprite.name);
@@ -32,59 +61,50 @@ pub fn show_inspector(
         .show(ui, |ui| {
             ui.label("Carpeta:");
             if ui.text_edit_singleline(&mut sprite.folder).changed() {
-                changed = true;
+                res.folder_changed = true;
             }
             ui.end_row();
 
             if !sprite.is_stage {
                 ui.label("Posición X / Y:");
                 ui.horizontal(|ui| {
-                    if ui.add(egui::DragValue::new(&mut sprite.x).speed(1.0).prefix("x: ")).changed() {
-                        changed = true;
-                    }
-                    if ui.add(egui::DragValue::new(&mut sprite.y).speed(1.0).prefix("y: ")).changed() {
-                        changed = true;
-                    }
+                    let rx = ui.add(egui::DragValue::new(&mut sprite.x).speed(1.0).prefix("x: "));
+                    track_drag(&rx, &mut res.transform_changed, &mut res.transform_active, &mut res.transform_committed);
+                    let ry = ui.add(egui::DragValue::new(&mut sprite.y).speed(1.0).prefix("y: "));
+                    track_drag(&ry, &mut res.transform_changed, &mut res.transform_active, &mut res.transform_committed);
                 });
                 ui.end_row();
 
                 ui.label("Tamaño / Dir:");
                 ui.horizontal(|ui| {
-                    if ui
-                        .add(
-                            egui::DragValue::new(&mut sprite.size)
-                                .speed(1.0)
-                                .range(1.0..=1000.0)
-                                .suffix("%"),
-                        )
-                        .changed()
-                    {
-                        changed = true;
-                    }
-                    if ui
-                        .add(
-                            egui::DragValue::new(&mut sprite.direction)
-                                .speed(1.0)
-                                .range(-180.0..=180.0)
-                                .suffix("°"),
-                        )
-                        .changed()
-                    {
-                        changed = true;
-                    }
+                    let rs = ui.add(
+                        egui::DragValue::new(&mut sprite.size)
+                            .speed(1.0)
+                            .range(1.0..=1000.0)
+                            .suffix("%"),
+                    );
+                    track_drag(&rs, &mut res.transform_changed, &mut res.transform_active, &mut res.transform_committed);
+                    let rd = ui.add(
+                        egui::DragValue::new(&mut sprite.direction)
+                            .speed(1.0)
+                            .range(-180.0..=180.0)
+                            .suffix("°"),
+                    );
+                    track_drag(&rd, &mut res.transform_changed, &mut res.transform_active, &mut res.transform_committed);
                 });
                 ui.end_row();
 
                 ui.label("Visible:");
                 if ui.checkbox(&mut sprite.visible, "Mostrar en escena").changed() {
-                    changed = true;
+                    res.transform_changed = true;
+                    res.transform_committed = true;
                 }
                 ui.end_row();
             }
         });
 
     if sprite.is_stage {
-        return changed;
+        return res;
     }
 
     ui.add_space(6.0);
@@ -102,10 +122,7 @@ pub fn show_inspector(
 
     let hb_resp = hb_frame.show(ui, |ui| {
         if let Some(node_name) = highlight_hitbox {
-            ui.strong(
-                RichText::new(format!("Hitbox · {}", node_name))
-                    .color(Color32::from_rgb(245, 145, 145)),
-            );
+            ui.strong(RichText::new(format!("Hitbox · {}", node_name)).color(Color32::from_rgb(245, 145, 145)));
         } else {
             ui.strong("Hitbox opcional");
         }
@@ -122,12 +139,12 @@ pub fn show_inspector(
             .width(ui.available_width().min(220.0))
             .show_ui(ui, |ui| {
                 for (id, label) in HITBOX_SHAPES {
-                    if ui
-                        .selectable_label(sprite.hitbox.shape == *id, *label)
-                        .clicked()
+                    if ui.selectable_label(sprite.hitbox.shape == *id, *label).clicked()
+                        && sprite.hitbox.shape != *id
                     {
                         sprite.hitbox.shape = (*id).to_string();
-                        changed = true;
+                        res.hitbox_changed = true;
+                        res.hitbox_committed = true;
                     }
                 }
             });
@@ -149,66 +166,37 @@ pub fn show_inspector(
                 .show(ui, |ui| {
                     if sprite.hitbox.shape == "circle" {
                         ui.label("Radio (px):");
-                        if ui
-                            .add(egui::DragValue::new(&mut sprite.hitbox.radius).range(1.0..=500.0))
-                            .changed()
-                        {
-                            changed = true;
-                        }
+                        let rr = ui.add(egui::DragValue::new(&mut sprite.hitbox.radius).range(1.0..=500.0));
+                        track_drag(&rr, &mut res.hitbox_changed, &mut res.hitbox_active, &mut res.hitbox_committed);
                         ui.end_row();
                     } else {
                         ui.label("Ancho / Alto:");
                         ui.horizontal(|ui| {
-                            if ui
-                                .add(
-                                    egui::DragValue::new(&mut sprite.hitbox.width)
-                                        .range(2.0..=500.0)
-                                        .prefix("W: "),
-                                )
-                                .changed()
-                            {
-                                changed = true;
-                            }
-                            if ui
-                                .add(
-                                    egui::DragValue::new(&mut sprite.hitbox.height)
-                                        .range(2.0..=500.0)
-                                        .prefix("H: "),
-                                )
-                                .changed()
-                            {
-                                changed = true;
-                            }
+                            let rw = ui.add(egui::DragValue::new(&mut sprite.hitbox.width).range(2.0..=500.0).prefix("W: "));
+                            track_drag(&rw, &mut res.hitbox_changed, &mut res.hitbox_active, &mut res.hitbox_committed);
+                            let rh = ui.add(egui::DragValue::new(&mut sprite.hitbox.height).range(2.0..=500.0).prefix("H: "));
+                            track_drag(&rh, &mut res.hitbox_changed, &mut res.hitbox_active, &mut res.hitbox_committed);
                         });
                         ui.end_row();
                     }
 
                     ui.label("Offset X / Y:");
                     ui.horizontal(|ui| {
-                        if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_x).prefix("x: ")).changed() {
-                            changed = true;
-                        }
-                        if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_y).prefix("y: ")).changed() {
-                            changed = true;
-                        }
+                        let rox = ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_x).prefix("x: "));
+                        track_drag(&rox, &mut res.hitbox_changed, &mut res.hitbox_active, &mut res.hitbox_committed);
+                        let roy = ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_y).prefix("y: "));
+                        track_drag(&roy, &mut res.hitbox_changed, &mut res.hitbox_active, &mut res.hitbox_committed);
                     });
                     ui.end_row();
                 });
 
-            if ui
-                .checkbox(&mut sprite.hitbox.is_trigger, "Sensor / Trigger (sin bloqueo)")
-                .changed()
-            {
-                changed = true;
+            if ui.checkbox(&mut sprite.hitbox.is_trigger, "Sensor / Trigger (sin bloqueo)").changed() {
+                res.hitbox_changed = true;
+                res.hitbox_committed = true;
             }
-            if ui
-                .checkbox(
-                    &mut sprite.hitbox.debug_visible,
-                    "Mostrar hitbox en rojo (0.3) en escena",
-                )
-                .changed()
-            {
-                changed = true;
+            if ui.checkbox(&mut sprite.hitbox.debug_visible, "Mostrar hitbox en rojo (0.3) en escena").changed() {
+                res.hitbox_changed = true;
+                res.hitbox_committed = true;
             }
         }
     });
@@ -216,6 +204,5 @@ pub fn show_inspector(
         hb_resp.response.scroll_to_me(Some(egui::Align::Center));
     }
 
-    changed
+    res
 }
-

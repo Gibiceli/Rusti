@@ -3,9 +3,11 @@ pub mod canvas;
 pub mod catalog;
 pub mod context_menu;
 pub mod drag;
+pub mod hit_test;
 pub mod inline_inputs;
 pub mod key_picker;
 pub mod layout;
+pub mod object_drop;
 pub mod ops;
 pub mod palette;
 pub mod reporters;
@@ -166,5 +168,32 @@ mod patch_1_8d_tests {
 
         let r = Rect::from_min_size(Pos2::new(100.0, 40.0), Vec2::new(120.0, 24.0));
         assert!(snap::expr_left_anchor(r.min, r.height(), 1.0).x < r.center().x);
+    }
+
+    #[test]
+    fn demo_test_v019_loads_resolves_catalog_and_simulates() {
+        let cat = BlockCatalog::load_embedded().unwrap();
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo_test_v019");
+        let proj = rusti_player::RustiProject::load_from_folder(&dir).expect("demo_test_v019 debe cargar sin errores");
+        assert!(proj.objects.len() >= 5);
+        assert!(!proj.tilemaps.is_empty(), "demo_test_v019 debe cargar el tilemap arena");
+        let player = proj.objects.iter().find(|o| o.name == "Player").expect("Player existe");
+        assert_eq!(player.nodes.len(), 4);
+        for obj in &proj.objects {
+            for blk in obj.blocks.values() {
+                assert!(cat.get_block(&blk.opcode).is_some() || blk.shadow, "Opcode desconocido: {}", blk.opcode);
+            }
+        }
+        let mut engine = rusti_player::RustiEngine::from_project(proj);
+        engine.start_green_flag();
+        engine.step(1.0 / 60.0);
+        let pi = engine.sprites.iter().position(|s| s.name == "Player").unwrap();
+        let x0 = engine.sprites[pi].x;
+        engine.input.keys_down.insert("d".into());
+        engine.input.keys_down.insert("shift".into());
+        for _ in 0..20 {
+            engine.step(1.0 / 60.0);
+        }
+        assert!(engine.sprites[pi].x > x0 + 30.0, "Player debe avanzar con d + shift (tecla_turbo)");
     }
 }

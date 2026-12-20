@@ -30,7 +30,7 @@ impl Default for ProjectSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HitboxConfig {
     #[serde(default = "default_hitbox_shape")]
     pub shape: String,
@@ -85,7 +85,9 @@ pub struct CostumeRef {
     pub full_path: PathBuf,
     pub rotation_center_x: f32,
     pub rotation_center_y: f32,
+    pub has_rotation_center: bool,
     pub bitmap_resolution: f32,
+    pub logical_size: Option<(f32, f32)>,
 }
 
 #[derive(Debug, Clone)]
@@ -391,6 +393,8 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 .and_then(|v| v.as_f64())
                 .unwrap_or(1.0)
                 .max(0.5) as f32;
+            let has_rotation_center =
+                c.get("rotationCenterX").is_some() && c.get("rotationCenterY").is_some();
             let rotation_center_x = c
                 .get("rotationCenterX")
                 .and_then(|v| v.as_f64())
@@ -399,14 +403,22 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 .get("rotationCenterY")
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0) as f32;
+            let full_path = dir.join(&file);
+            let logical_size = crate::costume_metrics::probe_costume_logical_size(
+                &full_path,
+                &data_format,
+                bitmap_resolution,
+            );
             costumes.push(CostumeRef {
                 name: c_name,
                 data_format,
-                full_path: dir.join(&file),
+                full_path,
                 file,
                 rotation_center_x,
                 rotation_center_y,
+                has_rotation_center,
                 bitmap_resolution,
+                logical_size,
             });
         }
     }

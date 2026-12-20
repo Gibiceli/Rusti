@@ -44,14 +44,13 @@ pub fn get_hitbox_world(x: f32, y: f32, size_pct: f32, hb: &HitboxConfig) -> Opt
     let cy = y + hb.offset_y * scale;
     let (hw, hh, radius) = match shape {
         HitboxShape::Circle => {
-            let r = (hb.radius.max(1.0)) * scale;
+            let r = hb.radius.max(1.0) * scale;
             (r, r, r)
         }
         HitboxShape::Box | HitboxShape::Capsule | HitboxShape::PixelPerfect => {
             let hw = (hb.width.max(2.0) * 0.5) * scale;
             let hh = (hb.height.max(2.0) * 0.5) * scale;
-            let r = hw.min(hh);
-            (hw, hh, r)
+            (hw, hh, hw.min(hh))
         }
     };
     Some(HitboxWorld {
@@ -61,12 +60,7 @@ pub fn get_hitbox_world(x: f32, y: f32, size_pct: f32, hb: &HitboxConfig) -> Opt
         hw,
         hh,
         radius,
-        bounds: WorldBounds {
-            left: cx - hw,
-            right: cx + hw,
-            top: cy + hh,
-            bottom: cy - hh,
-        },
+        bounds: WorldBounds { left: cx - hw, right: cx + hw, top: cy + hh, bottom: cy - hh },
     })
 }
 
@@ -78,116 +72,109 @@ fn bounds_overlap(a: WorldBounds, b: WorldBounds) -> bool {
     a.left <= b.right && a.right >= b.left && a.bottom <= b.top && a.top >= b.bottom
 }
 
-fn circle_intersects_aabb(cx: f32, cy: f32, r: f32, b: WorldBounds) -> bool {
-    let closest_x = cx.clamp(b.left, b.right);
-    let closest_y = cy.clamp(b.bottom, b.top);
-    let dx = cx - closest_x;
-    let dy = cy - closest_y;
-    (dx * dx + dy * dy) <= (r * r)
+fn interval_gap(l1: f32, r1: f32, l2: f32, r2: f32) -> f32 {
+    (l2 - r1).max(l1 - r2).max(0.0)
 }
 
-fn capsule_intersects_circle(cap: HitboxWorld, cx: f32, cy: f32, cr: f32) -> bool {
-    let (ax, ay, bx, by, cap_r) = if cap.hh >= cap.hw {
-        let r = cap.hw;
-        let seg = (cap.hh - r).max(0.0);
-        (cap.cx, cap.cy - seg, cap.cx, cap.cy + seg, r)
-    } else {
-        let r = cap.hh;
-        let seg = (cap.hw - r).max(0.0);
-        (cap.cx - seg, cap.cy, cap.cx + seg, cap.cy, r)
-    };
-    let abx = bx - ax;
-    let aby = by - ay;
-    let ab_len_sq = abx * abx + aby * aby;
-    let t = if ab_len_sq > 0.0001 {
-        (((cx - ax) * abx + (cy - ay) * aby) / ab_len_sq).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let px = ax + abx * t;
-    let py = ay + aby * t;
-    let dx = cx - px;
-    let dy = cy - py;
-    let sum_r = cap_r + cr;
-    (dx * dx + dy * dy) <= (sum_r * sum_r)
+fn minkowski_core(h: HitboxWorld) -> (WorldBounds, f32) {
+    match h.shape {
+        HitboxShape::Box | HitboxShape::PixelPerfect => (h.bounds, 0.0),
+        HitboxShape::Circle => (
+            WorldBounds { left: h.cx, right: h.cx, top: h.cy, bottom: h.cy },
+            h.radius,
+        ),
+        HitboxShape::Capsule => {
+            if h.hh >= h.hw {
+                let r = h.hw;
+                let seg = (h.hh - r).max(0.0);
+                (WorldBounds { left: h.cx, right: h.cx, top: h.cy + seg, bottom: h.cy - seg }, r)
+            } else {
+                let r = h.hh;
+                let seg = (h.hw - r).max(0.0);
+                (WorldBounds { left: h.cx - seg, right: h.cx + seg, top: h.cy, bottom: h.cy }, r)
+            }
+        }
+    }
 }
 
 pub fn hitboxes_intersect(a: HitboxWorld, b: HitboxWorld) -> bool {
     if !bounds_overlap(a.bounds, b.bounds) {
         return false;
     }
-    match (a.shape, b.shape) {
-        (HitboxShape::Circle, HitboxShape::Circle) => {
-            let dx = a.cx - b.cx;
-            let dy = a.cy - b.cy;
-            let sum_r = a.radius + b.radius;
-            (dx * dx + dy * dy) <= (sum_r * sum_r)
+    let (ca, ra) = minkowski_core(a);
+    let (cb, rb) = minkowski_core(b);
+    let dx = interval_gap(ca.left, ca.right, cb.left, cb.right);
+    let dy = interval_gap(ca.bottom, ca.top, cb.bottom, cb.top);
+    let sum_r = ra + rb;
+    (dx * dx + dy * dy) <= (sum_r * sum_r)
+}
+
+/// Returns world-space outline vertices (clockwise after `world_to_screen`) for debug rendering.
+pub fn hitbox_world_outline(hw: HitboxWorld) -> Vec<(f32, f32)> {
+    match hw.shape {
+        HitboxShape::Box | HitboxShape::PixelPerfect => vec![
+            (hw.bounds.left, hw.bounds.top),
+            (hw.bounds.right, hw.bounds.top),
+            (hw.bounds.right, hw.bounds.bottom),
+            (hw.bounds.left, hw.bounds.bottom),
+        ],
+        HitboxShape::Circle => (0..32)
+            .map(|k| {
+                let a = (k as f32 / 32.0) * std::f32::consts::TAU;
+                (hw.cx + a.cos() * hw.radius, hw.cy - a.sin() * hw.radius)
+            })
+            .collect(),
+        HitboxShape::Capsule => {
+            let mut pts = Vec::with_capacity(34);
+            if hw.hh >= hw.hw {
+                let r = hw.hw;
+                let seg = (hw.hh - r).max(0.0);
+                for k in 0..=16 {
+                    let a = std::f32::consts::PI - (k as f32 / 16.0) * std::f32::consts::PI;
+                    pts.push((hw.cx + a.cos() * r, hw.cy + seg + a.sin() * r));
+                }
+                for k in 0..=16 {
+                    let a = -(k as f32 / 16.0) * std::f32::consts::PI;
+                    pts.push((hw.cx + a.cos() * r, hw.cy - seg + a.sin() * r));
+                }
+            } else {
+                let r = hw.hh;
+                let seg = (hw.hw - r).max(0.0);
+                for k in 0..=16 {
+                    let a = std::f32::consts::FRAC_PI_2 - (k as f32 / 16.0) * std::f32::consts::PI;
+                    pts.push((hw.cx + seg + a.cos() * r, hw.cy + a.sin() * r));
+                }
+                for k in 0..=16 {
+                    let a = -std::f32::consts::FRAC_PI_2 - (k as f32 / 16.0) * std::f32::consts::PI;
+                    pts.push((hw.cx - seg + a.cos() * r, hw.cy + a.sin() * r));
+                }
+            }
+            pts
         }
-        (HitboxShape::Circle, HitboxShape::Box | HitboxShape::PixelPerfect) => {
-            circle_intersects_aabb(a.cx, a.cy, a.radius, b.bounds)
-        }
-        (HitboxShape::Box | HitboxShape::PixelPerfect, HitboxShape::Circle) => {
-            circle_intersects_aabb(b.cx, b.cy, b.radius, a.bounds)
-        }
-        (HitboxShape::Capsule, HitboxShape::Circle) => {
-            capsule_intersects_circle(a, b.cx, b.cy, b.radius)
-        }
-        (HitboxShape::Circle, HitboxShape::Capsule) => {
-            capsule_intersects_circle(b, a.cx, a.cy, a.radius)
-        }
-        _ => true,
     }
 }
 
 pub fn is_touching_edge(
-    x: f32,
-    y: f32,
-    size_pct: f32,
-    hb: &HitboxConfig,
-    stage_w: f32,
-    stage_h: f32,
+    x: f32, y: f32, size_pct: f32, hb: &HitboxConfig, stage_w: f32, stage_h: f32,
 ) -> bool {
-    let Some(bounds) = get_hitbox_bounds(x, y, size_pct, hb) else {
-        return false;
-    };
-    let half_w = stage_w * 0.5;
-    let half_h = stage_h * 0.5;
-    bounds.left <= -half_w
-        || bounds.right >= half_w
-        || bounds.bottom <= -half_h
-        || bounds.top >= half_h
+    let Some(b) = get_hitbox_bounds(x, y, size_pct, hb) else { return false };
+    let (hw, hh) = (stage_w * 0.5, stage_h * 0.5);
+    b.left <= -hw || b.right >= hw || b.bottom <= -hh || b.top >= hh
 }
 
 pub fn bounce_off_edge(
-    x: f32,
-    y: f32,
-    direction_deg: f32,
-    size_pct: f32,
-    hb: &HitboxConfig,
-    stage_w: f32,
-    stage_h: f32,
+    x: f32, y: f32, direction_deg: f32, size_pct: f32, hb: &HitboxConfig, stage_w: f32, stage_h: f32,
 ) -> Option<(f32, f32, f32)> {
     let bounds = get_hitbox_bounds(x, y, size_pct, hb)?;
-    let half_w = stage_w * 0.5;
-    let half_h = stage_h * 0.5;
-
-    let dist_left = bounds.left + half_w;
-    let dist_right = half_w - bounds.right;
-    let dist_top = half_h - bounds.top;
-    let dist_bottom = bounds.bottom + half_h;
-
+    let (half_w, half_h) = (stage_w * 0.5, stage_h * 0.5);
+    let (dist_left, dist_right) = (bounds.left + half_w, half_w - bounds.right);
+    let (dist_top, dist_bottom) = (half_h - bounds.top, bounds.bottom + half_h);
     if dist_left > 0.0 && dist_right > 0.0 && dist_top > 0.0 && dist_bottom > 0.0 {
         return None;
     }
-
-    // Scratch direction: 0 = up, 90 = right, 180 = down, -90 = left
     let rad = (90.0 - direction_deg).to_radians();
-    let mut dx = rad.cos();
-    let mut dy = -rad.sin();
-
-    let mut new_x = x;
-    let mut new_y = y;
-
+    let (mut dx, mut dy) = (rad.cos(), -rad.sin());
+    let (mut new_x, mut new_y) = (x, y);
     if dist_left < 0.0 {
         dx = dx.abs();
         new_x += -dist_left;
@@ -195,7 +182,6 @@ pub fn bounce_off_edge(
         dx = -dx.abs();
         new_x -= -dist_right;
     }
-
     if dist_top < 0.0 {
         dy = dy.abs();
         new_y -= -dist_top;
@@ -203,45 +189,27 @@ pub fn bounce_off_edge(
         dy = -dy.abs();
         new_y += -dist_bottom;
     }
-
     let new_dir = if dx.abs() > 1e-6 || dy.abs() > 1e-6 {
-        let angle = (-dy).atan2(dx).to_degrees();
-        let mut scratch = 90.0 - angle;
-        while scratch > 180.0 {
-            scratch -= 360.0;
-        }
-        while scratch <= -180.0 {
-            scratch += 360.0;
-        }
+        let mut scratch = 90.0 - (-dy).atan2(dx).to_degrees();
+        while scratch > 180.0 { scratch -= 360.0; }
+        while scratch <= -180.0 { scratch += 360.0; }
         scratch
     } else {
         direction_deg
     };
-
     Some((new_x, new_y, new_dir))
 }
 
 pub fn world_to_tile(x: f32, y: f32, map: &TilemapData) -> (isize, isize) {
-    let cols = map.cols.max(1) as f32;
-    let rows = map.rows.max(1) as f32;
-    let ts = map.tile_size.max(4.0);
-    let origin_x = -(cols * ts) * 0.5;
-    let origin_y = (rows * ts) * 0.5;
-    let col = ((x - origin_x) / ts).floor() as isize;
-    let row = ((origin_y - y) / ts).floor() as isize;
-    (col, row)
+    let (cols, rows, ts) = (map.cols.max(1) as f32, map.rows.max(1) as f32, map.tile_size.max(4.0));
+    let (origin_x, origin_y) = (-(cols * ts) * 0.5, (rows * ts) * 0.5);
+    (((x - origin_x) / ts).floor() as isize, ((origin_y - y) / ts).floor() as isize)
 }
 
 pub fn tile_to_world(col: isize, row: isize, map: &TilemapData) -> (f32, f32) {
-    let cols = map.cols.max(1) as f32;
-    let rows = map.rows.max(1) as f32;
-    let ts = map.tile_size.max(4.0);
-    let origin_x = -(cols * ts) * 0.5;
-    let origin_y = (rows * ts) * 0.5;
-    (
-        origin_x + ((col as f32) + 0.5) * ts,
-        origin_y - ((row as f32) + 0.5) * ts,
-    )
+    let (cols, rows, ts) = (map.cols.max(1) as f32, map.rows.max(1) as f32, map.tile_size.max(4.0));
+    let (origin_x, origin_y) = (-(cols * ts) * 0.5, (rows * ts) * 0.5);
+    (origin_x + ((col as f32) + 0.5) * ts, origin_y - ((row as f32) + 0.5) * ts)
 }
 
 pub fn is_tile_cell_solid(map: &TilemapData, col: isize, row: isize) -> bool {
@@ -257,13 +225,8 @@ pub fn is_tile_cell_solid(map: &TilemapData, col: isize, row: isize) -> bool {
         if tile_id == 0 {
             continue;
         }
-        if layer.solid {
+        if layer.solid || map.palette_entry(tile_id).is_some_and(|e| e.solid) {
             return true;
-        }
-        if let Some(entry) = map.palette_entry(tile_id) {
-            if entry.solid {
-                return true;
-            }
         }
     }
     false
@@ -275,19 +238,12 @@ pub fn is_point_solid(x: f32, y: f32, map: &TilemapData) -> bool {
 }
 
 pub fn is_hitbox_touching_solid(
-    x: f32,
-    y: f32,
-    size_pct: f32,
-    hb: &HitboxConfig,
-    map: &TilemapData,
+    x: f32, y: f32, size_pct: f32, hb: &HitboxConfig, map: &TilemapData,
 ) -> bool {
-    let Some(hw) = get_hitbox_world(x, y, size_pct, hb) else {
-        return false;
-    };
+    let Some(hw) = get_hitbox_world(x, y, size_pct, hb) else { return false };
     let eps = 0.01;
     let (c_min, r_min) = world_to_tile(hw.bounds.left + eps, hw.bounds.top - eps, map);
     let (c_max, r_max) = world_to_tile(hw.bounds.right - eps, hw.bounds.bottom + eps, map);
-
     let half_ts = map.tile_size.max(4.0) * 0.5;
     for r in r_min.max(0)..=r_max.min(map.rows.saturating_sub(1) as isize) {
         for c in c_min.max(0)..=c_max.min(map.cols.saturating_sub(1) as isize) {
@@ -316,4 +272,3 @@ pub fn is_hitbox_touching_solid(
     }
     false
 }
-

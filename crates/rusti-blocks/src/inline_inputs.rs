@@ -1,6 +1,6 @@
-use crate::catalog::{BlockCatalog, BlockShape, BlockSpec};
+use crate::catalog::BlockSpec;
 use egui::text::{CCursor, CCursorRange};
-use egui::{Align2, Color32, Context, FontId, Frame, Id, Key, Order, Painter, Pos2, Rect, Rounding, Stroke, TextEdit, Vec2};
+use egui::{Context, FontId, Frame, Id, Key, Order, Pos2, Rect, Rounding, TextEdit, Vec2};
 use rusti_player::project::BlockDef;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -56,7 +56,14 @@ impl InlineInputState {
         });
     }
     pub fn cancel(&mut self) { self.active = None; }
-    pub fn show_active_editor(&mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>, var_names: &[String]) -> bool {
+    pub fn show_active_editor(
+        &mut self,
+        ctx: &Context,
+        blocks: &mut HashMap<String, BlockDef>,
+        var_names: &[String],
+        object_names: &[String],
+        current_object: &str,
+    ) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
         if !blocks.contains_key(&edit.block_id) || (!is_key_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
@@ -67,7 +74,7 @@ impl InlineInputState {
                 (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
             }
             InlineKind::Dropdown => {
-                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names);
+                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names, object_names, current_object);
                 let area_resp = egui::Area::new(Id::new("rusti_inline_dropdown"))
                     .order(Order::Foreground)
                     .fixed_pos(Pos2::new(edit.anchor.min.x, edit.anchor.max.y + 2.0))
@@ -75,7 +82,8 @@ impl InlineInputState {
                         Frame::popup(ui.style()).rounding(Rounding::same(5.0)).inner_margin(4.0).show(ui, |ui| {
                             ui.set_min_width(edit.anchor.width().max(96.0));
                             for opt in &options {
-                                if ui.selectable_label(opt == &edit.original, opt).clicked() {
+                                let label = dropdown_display_label(&edit.slot_name, opt);
+                                if ui.selectable_label(opt == &edit.original, label).clicked() {
                                     committed = Some(opt.clone());
                                     keep_open = false;
                                 }
@@ -214,80 +222,6 @@ pub fn apply_inline_value(blocks: &mut HashMap<String, BlockDef>, block_id: &str
     blk.inputs.insert(slot.to_string(), json!([1, [tag, val]]));
 }
 
-pub fn estimate_header_width(block: &BlockDef, spec: Option<&BlockSpec>, blocks: &HashMap<String, BlockDef>, zoom: f32) -> f32 {
-    let mut w = 20.0;
-    for seg in tokenize_label(spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
-        w += match seg {
-            LabelSegment::Text(t) => (t.chars().count() as f32) * 6.4,
-            LabelSegment::Slot(name) => {
-                let (kind, _, val) = resolve_slot(block, spec, &name, blocks);
-                let extra = if kind == InlineKind::Dropdown { 22.0 } else { 14.0 };
-                ((val.chars().count().max(2) as f32) * 6.4 + extra).max(28.0)
-            }
-        } + 4.0;
-    }
-    (w * zoom).max(168.0 * zoom)
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn paint_block_header(
-    painter: &Painter, block_id: &str, block: &BlockDef, hdr: Rect, shape: BlockShape,
-    catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>, zoom: f32, hits: &mut Vec<InputSlotHit>,
-) {
-    let spec = catalog.get_block(&block.opcode);
-    let font = FontId::proportional((11.2 * zoom).clamp(8.5, 17.0));
-    let pill_font = FontId::proportional((10.8 * zoom).clamp(8.0, 16.0));
-    let y_off = if matches!(shape, BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean) { 0.0 } else { 1.2 * zoom };
-    let cy = hdr.center().y + y_off;
-    let mut x = hdr.min.x + 10.0 * zoom;
-    let pill_h = (20.0 * zoom).min(hdr.height() - 5.0 * zoom).max(14.0);
-
-    for seg in tokenize_label(spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
-        match seg {
-            LabelSegment::Text(t) => {
-                let text = t.trim();
-                if text.is_empty() { continue; }
-                let g = painter.layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE);
-                painter.text(Pos2::new(x, cy), Align2::LEFT_CENTER, text, font.clone(), Color32::WHITE);
-                x += g.size().x + 5.0 * zoom;
-            }
-            LabelSegment::Slot(name) => {
-                let (kind, is_field, val) = resolve_slot(block, spec, &name, blocks);
-                let disp = if kind == InlineKind::Dropdown {
-                    if val.is_empty() { "...".to_string() } else { val.clone() }
-                } else if val.is_empty() { " ".to_string() } else { val.clone() };
-                let g = painter.layout_no_wrap(disp.clone(), pill_font.clone(), Color32::WHITE);
-                let pill_w = if kind == InlineKind::EmptyBool { 28.0 * zoom } else { (g.size().x + 12.0 * zoom).max(26.0 * zoom) };
-                let pr = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(pill_w, pill_h));
-                match kind {
-                    InlineKind::Number | InlineKind::Text => {
-                        painter.rect_filled(pr, Rounding::same(pill_h * 0.5), Color32::from_rgb(248, 250, 249));
-                        painter.rect_stroke(pr, Rounding::same(pill_h * 0.5), Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(0, 0, 0, 55)));
-                        painter.text(pr.center(), Align2::CENTER_CENTER, &disp, pill_font.clone(), Color32::from_rgb(32, 40, 36));
-                    }
-                    InlineKind::Dropdown => {
-                        painter.rect_filled(pr, Rounding::same(pill_h * 0.35), Color32::from_rgba_unmultiplied(0, 0, 0, 52));
-                        painter.rect_stroke(pr, Rounding::same(pill_h * 0.35), Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 70)));
-                        painter.text(Pos2::new(pr.min.x + 7.0 * zoom, pr.center().y), Align2::LEFT_CENTER, &disp, pill_font.clone(), Color32::WHITE);
-                        crate::reporters::draw_dropdown_arrow(painter, Pos2::new(pr.max.x - 8.5 * zoom, pr.center().y), 7.0 * zoom, Color32::WHITE);
-                    }
-                    InlineKind::Connected => {
-                        painter.rect_filled(pr, Rounding::same(pill_h * 0.5), Color32::from_rgba_unmultiplied(0, 0, 0, 72));
-                        painter.text(pr.center(), Align2::CENTER_CENTER, &disp, pill_font.clone(), Color32::from_rgb(235, 245, 240));
-                    }
-                    InlineKind::EmptyBool => {
-                        painter.rect_filled(pr, Rounding::same(pill_h * 0.5), Color32::from_rgba_unmultiplied(0, 0, 0, 70));
-                    }
-                }
-                if is_editable(kind) {
-                    hits.push(InputSlotHit { rect: pr, block_id: block_id.to_string(), slot_name: name, is_field, kind, value: val, opcode: block.opcode.clone() });
-                }
-                x += pill_w + 5.0 * zoom;
-            }
-        }
-    }
-}
-
 pub fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) -> String {
     let Some(arr) = val.as_array() else { return String::new() };
     if arr.len() < 2 { return String::new(); }
@@ -303,7 +237,26 @@ pub fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) ->
     }).unwrap_or_default()
 }
 
-pub fn dropdown_options(opcode: &str, slot: &str, current: &str, var_names: &[String]) -> Vec<String> {
+pub fn dropdown_display_label<'a>(slot: &str, value: &'a str) -> &'a str {
+    if crate::object_drop::is_object_target_slot(slot) {
+        match value {
+            "_edge_" => "borde",
+            "_mouse_" => "ratón",
+            other => other,
+        }
+    } else {
+        value
+    }
+}
+
+pub fn dropdown_options(
+    opcode: &str,
+    slot: &str,
+    current: &str,
+    var_names: &[String],
+    object_names: &[String],
+    current_object: &str,
+) -> Vec<String> {
     if slot == "KEY_OPTION" {
         let mut opts: Vec<String> = crate::key_picker::key_options().iter().map(|s| s.to_string()).collect();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
@@ -315,11 +268,23 @@ pub fn dropdown_options(opcode: &str, slot: &str, current: &str, var_names: &[St
         if opts.is_empty() { opts.push("mi variable".to_string()); }
         return opts;
     }
+    if slot == "TOUCHINGOBJECTMENU" {
+        let mut opts = vec!["_edge_".to_string(), "_mouse_".to_string()];
+        for obj in object_names {
+            if obj != current_object && !opts.iter().any(|o| o == obj) { opts.push(obj.clone()); }
+        }
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        return opts;
+    }
+    if slot == "TARGET" {
+        let mut opts: Vec<String> = object_names.to_vec();
+        if !opts.iter().any(|o| o == "_mouse_") { opts.push("_mouse_".to_string()); }
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        return opts;
+    }
     let mut opts: Vec<&str> = match (opcode, slot) {
         (_, "STOP_OPTION") => vec!["this script", "all", "other scripts in sprite"],
         ("operator_mathop", "OPERATOR") => vec!["abs", "floor", "ceiling", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "e ^", "10 ^"],
-        (_, "TOUCHINGOBJECTMENU") => vec!["_edge_", "_mouse_"],
-        (_, "TARGET") => vec!["Dango", "_mouse_"],
         (_, "COSTUME") => vec!["dango"],
         (_, "VIS") => vec!["mostrar", "ocultar"],
         (_, "LAYER") => vec!["ground"],
@@ -347,5 +312,12 @@ mod tests {
         assert_eq!(blocks["b1"].inputs["STEPS"], json!([1, [4, "42"]]));
         apply_inline_value(&mut blocks, "b1", "KEY_OPTION", true, InlineKind::Dropdown, "space");
         assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
+
+        let objs = vec!["Dango".into(), "Enemigo".into(), "Moneda".into()];
+        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango");
+        assert_eq!(opts, vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
+        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), "borde");
+        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), "ratón");
+        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo"), "Enemigo");
     }
 }

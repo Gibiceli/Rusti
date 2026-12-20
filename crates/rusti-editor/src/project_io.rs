@@ -5,8 +5,8 @@ use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
 use std::time::UNIX_EPOCH;
+pub use crate::external_player::{launch_external_player, stop_external_player};
 
 pub fn pick_rusti_folder() -> Option<PathBuf> {
     rfd::FileDialog::new()
@@ -111,39 +111,6 @@ pub struct ActionOutcome {
 impl ActionOutcome {
     fn new(message: String, select_object: Option<String>, select_node: Option<String>) -> Self {
         Self { message, select_object, select_node }
-    }
-}
-
-pub fn launch_external_player(project_root: &Path, prev_child: &mut Option<Child>) -> Result<u32, String> {
-    stop_external_player(prev_child);
-    let candidates = [
-        PathBuf::from(r"F:\Rusti-target\release\rusti-player.exe"),
-        PathBuf::from(r"F:\Rusti-target\debug\rusti-player.exe"),
-    ];
-    let exe = candidates
-        .into_iter()
-        .find(|p| p.is_file())
-        .ok_or_else(|| "No se encontró rusti-player.exe. Compílalo con: cargo build -p rusti-player".to_string())?;
-    let child = Command::new(&exe)
-        .arg(project_root)
-        .spawn()
-        .map_err(|e| format!("Error iniciando rusti-player: {}", e))?;
-    let pid = child.id();
-    *prev_child = Some(child);
-    Ok(pid)
-}
-
-pub fn stop_external_player(child_slot: &mut Option<Child>) {
-    if let Some(mut c) = child_slot.take() {
-        let pid = c.id();
-        #[cfg(windows)]
-        {
-            let _ = Command::new("taskkill")
-                .args(["/PID", &pid.to_string(), "/T", "/F"])
-                .output();
-        }
-        let _ = c.kill();
-        let _ = c.wait();
     }
 }
 

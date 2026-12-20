@@ -1,0 +1,75 @@
+{
+  "broadcasts": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/player.svg",
+      "name": "player",
+      "rotationCenterX": 14,
+      "rotationCenterY": 14
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 90.0,
+  "draggable": false,
+  "folder": "Jugador",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 28.0,
+    "isTrigger": false,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 14.0,
+    "shape": "box",
+    "width": 28.0
+  },
+  "isStage": false,
+  "layerOrder": 3,
+  "lists": {},
+  "name": "Player",
+  "nodes": [
+    {
+      "file": "blocks.json",
+      "id": "script_mov",
+      "kind": "script",
+      "name": "Movimiento"
+    },
+    {
+      "file": "scripts/script_col.blocks.json",
+      "id": "script_col",
+      "kind": "script",
+      "name": "Colisiones"
+    },
+    {
+      "id": "player_costume",
+      "kind": "costume",
+      "name": "Disfraz"
+    },
+    {
+      "id": "player_hitbox",
+      "kind": "hitbox",
+      "name": "Hitbox"
+    }
+  ],
+  "rotationStyle": "all around",
+  "size": 100.0,
+  "sounds": [],
+  "tags": [
+    "player"
+  ],
+  "variables": {
+    "var_turbo": [
+      "tecla_turbo",
+      "shift"
+    ],
+    "var_vel": [
+      "velocidad",
+      160
+    ]
+  },
+  "visible": true,
+  "volume": 100,
+  "x": -110.0,
+  "y": 0.0
+}

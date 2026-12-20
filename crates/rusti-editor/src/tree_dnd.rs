@@ -20,11 +20,20 @@ pub enum DropTarget {
 pub struct TreeDndState {
     pub dragging: Option<DragPayload>,
     pub hovered_target: Option<DropTarget>,
+    pub released_object: Option<String>,
 }
 
 impl TreeDndState {
     pub fn begin_frame(&mut self) {
         self.hovered_target = None;
+        self.released_object = None;
+    }
+
+    pub fn dragging_object(&self) -> Option<&str> {
+        match &self.dragging {
+            Some(DragPayload::Object(name)) => Some(name.as_str()),
+            _ => None,
+        }
     }
 
     pub fn track_drag_source(&mut self, resp: &egui::Response, payload: DragPayload) {
@@ -139,7 +148,12 @@ impl TreeDndState {
             return None;
         }
         let drag = self.dragging.take()?;
-        let target = self.hovered_target.take()?;
+        let Some(target) = self.hovered_target.take() else {
+            if let DragPayload::Object(name) = drag {
+                self.released_object = Some(name);
+            }
+            return None;
+        };
         resolve_drop(drag, target)
     }
 }

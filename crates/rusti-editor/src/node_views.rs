@@ -98,46 +98,6 @@ pub fn show_costume_node_view<'a, F>(
     });
 }
 
-pub fn show_hitbox_node_view(ui: &mut Ui, obj: &SpriteDef, node_name: &str) {
-    ui.horizontal(|ui| {
-        ui.strong(format!("Hitbox · {} / {}", obj.name, node_name));
-        ui.separator();
-        ui.label(RichText::new("Enfocada en el Inspector derecho").small().color(ACCENT_SAGE));
-    });
-    ui.separator();
-    ui.add_space(12.0);
-
-    egui::Frame::none()
-        .fill(Color32::from_rgba_unmultiplied(235, 95, 95, 22))
-        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(220, 95, 95)))
-        .rounding(Rounding::same(6.0))
-        .inner_margin(egui::Margin::same(12.0))
-        .show(ui, |ui| {
-            ui.strong("Configuración actual de Hitbox");
-            ui.add_space(6.0);
-            ui.monospace(format!("Forma: {}", obj.hitbox.shape));
-            if obj.hitbox.shape == "circle" {
-                ui.monospace(format!("Radio: {:.1} px", obj.hitbox.radius));
-            } else {
-                ui.monospace(format!("Tamaño: {:.1} × {:.1} px", obj.hitbox.width, obj.hitbox.height));
-            }
-            ui.monospace(format!("Offset: ({:.1}, {:.1})", obj.hitbox.offset_x, obj.hitbox.offset_y));
-            ui.monospace(format!(
-                "Trigger: {} · Debug visible: {}",
-                if obj.hitbox.is_trigger { "Sí" } else { "No" },
-                if obj.hitbox.debug_visible { "Sí" } else { "No" }
-            ));
-            ui.add_space(8.0);
-            ui.label(
-                RichText::new(
-                    "Edita la forma, tamaño y offset en la sección resaltada del panel derecho.\nListo para abrir el editor visual de Hitbox (Tarea 1.9).",
-                )
-                .small()
-                .weak(),
-            );
-        });
-}
-
 pub fn show_empty_object_view(ui: &mut Ui, obj: &SpriteDef) -> Option<ObjectAction> {
     let mut action = None;
     let has_costume = obj.nodes.iter().any(|n| n.kind == NodeKind::Costume);
