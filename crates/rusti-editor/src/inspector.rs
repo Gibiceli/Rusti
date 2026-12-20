@@ -10,7 +10,12 @@ const HITBOX_SHAPES: &[(&str, &str)] = &[
 ];
 
 /// Renders the Inspector for the selected object. Returns `true` if any property changed.
-pub fn show_inspector(ui: &mut Ui, sprite: &mut SpriteDef) -> bool {
+pub fn show_inspector(
+    ui: &mut Ui,
+    sprite: &mut SpriteDef,
+    highlight_hitbox: Option<&str>,
+    scroll_to_hitbox: bool,
+) -> bool {
     let mut changed = false;
 
     ui.horizontal(|ui| {
@@ -84,108 +89,131 @@ pub fn show_inspector(ui: &mut Ui, sprite: &mut SpriteDef) -> bool {
 
     ui.add_space(6.0);
     ui.separator();
-    ui.strong("Hitbox opcional");
-    ui.add_space(4.0);
 
-    let current_label = HITBOX_SHAPES
-        .iter()
-        .find(|(id, _)| *id == sprite.hitbox.shape)
-        .map(|(_, l)| *l)
-        .unwrap_or("Ninguna (Sin colisión)");
+    let hb_frame = if highlight_hitbox.is_some() {
+        egui::Frame::none()
+            .fill(Color32::from_rgba_unmultiplied(235, 95, 95, 22))
+            .stroke(egui::Stroke::new(1.5_f32, Color32::from_rgb(235, 108, 108)))
+            .rounding(egui::Rounding::same(6.0))
+            .inner_margin(egui::Margin::same(6.0))
+    } else {
+        egui::Frame::none()
+    };
 
-    egui::ComboBox::from_id_salt("hitbox_shape_combo")
-        .selected_text(current_label)
-        .width(ui.available_width().min(220.0))
-        .show_ui(ui, |ui| {
-            for (id, label) in HITBOX_SHAPES {
-                if ui
-                    .selectable_label(sprite.hitbox.shape == *id, *label)
-                    .clicked()
-                {
-                    sprite.hitbox.shape = (*id).to_string();
-                    changed = true;
-                }
-            }
-        });
-
-    if sprite.hitbox.shape == "pixel_perfect" {
+    let hb_resp = hb_frame.show(ui, |ui| {
+        if let Some(node_name) = highlight_hitbox {
+            ui.strong(
+                RichText::new(format!("Hitbox · {}", node_name))
+                    .color(Color32::from_rgb(245, 145, 145)),
+            );
+        } else {
+            ui.strong("Hitbox opcional");
+        }
         ui.add_space(4.0);
-        ui.label(
-            RichText::new("⚠ Pixel-Perfect consume más CPU que box/circle/capsule.")
-                .small()
-                .color(Color32::from_rgb(245, 195, 108)),
-        );
-    }
 
-    if sprite.hitbox.shape != "none" {
-        ui.add_space(4.0);
-        egui::Grid::new("rusti_hitbox_grid")
-            .num_columns(2)
-            .spacing([8.0, 5.0])
-            .show(ui, |ui| {
-                if sprite.hitbox.shape == "circle" {
-                    ui.label("Radio (px):");
+        let current_label = HITBOX_SHAPES
+            .iter()
+            .find(|(id, _)| *id == sprite.hitbox.shape)
+            .map(|(_, l)| *l)
+            .unwrap_or("Ninguna (Sin colisión)");
+
+        egui::ComboBox::from_id_salt("hitbox_shape_combo")
+            .selected_text(current_label)
+            .width(ui.available_width().min(220.0))
+            .show_ui(ui, |ui| {
+                for (id, label) in HITBOX_SHAPES {
                     if ui
-                        .add(egui::DragValue::new(&mut sprite.hitbox.radius).range(1.0..=500.0))
-                        .changed()
+                        .selectable_label(sprite.hitbox.shape == *id, *label)
+                        .clicked()
                     {
+                        sprite.hitbox.shape = (*id).to_string();
                         changed = true;
                     }
-                    ui.end_row();
-                } else {
-                    ui.label("Ancho / Alto:");
-                    ui.horizontal(|ui| {
+                }
+            });
+
+        if sprite.hitbox.shape == "pixel_perfect" {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("⚠ Pixel-Perfect consume más CPU que box/circle/capsule.")
+                    .small()
+                    .color(Color32::from_rgb(245, 195, 108)),
+            );
+        }
+
+        if sprite.hitbox.shape != "none" {
+            ui.add_space(4.0);
+            egui::Grid::new("rusti_hitbox_grid")
+                .num_columns(2)
+                .spacing([8.0, 5.0])
+                .show(ui, |ui| {
+                    if sprite.hitbox.shape == "circle" {
+                        ui.label("Radio (px):");
                         if ui
-                            .add(
-                                egui::DragValue::new(&mut sprite.hitbox.width)
-                                    .range(2.0..=500.0)
-                                    .prefix("W: "),
-                            )
+                            .add(egui::DragValue::new(&mut sprite.hitbox.radius).range(1.0..=500.0))
                             .changed()
                         {
                             changed = true;
                         }
-                        if ui
-                            .add(
-                                egui::DragValue::new(&mut sprite.hitbox.height)
-                                    .range(2.0..=500.0)
-                                    .prefix("H: "),
-                            )
-                            .changed()
-                        {
+                        ui.end_row();
+                    } else {
+                        ui.label("Ancho / Alto:");
+                        ui.horizontal(|ui| {
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut sprite.hitbox.width)
+                                        .range(2.0..=500.0)
+                                        .prefix("W: "),
+                                )
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                            if ui
+                                .add(
+                                    egui::DragValue::new(&mut sprite.hitbox.height)
+                                        .range(2.0..=500.0)
+                                        .prefix("H: "),
+                                )
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                        });
+                        ui.end_row();
+                    }
+
+                    ui.label("Offset X / Y:");
+                    ui.horizontal(|ui| {
+                        if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_x).prefix("x: ")).changed() {
+                            changed = true;
+                        }
+                        if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_y).prefix("y: ")).changed() {
                             changed = true;
                         }
                     });
                     ui.end_row();
-                }
-
-                ui.label("Offset X / Y:");
-                ui.horizontal(|ui| {
-                    if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_x).prefix("x: ")).changed() {
-                        changed = true;
-                    }
-                    if ui.add(egui::DragValue::new(&mut sprite.hitbox.offset_y).prefix("y: ")).changed() {
-                        changed = true;
-                    }
                 });
-                ui.end_row();
-            });
 
-        if ui
-            .checkbox(&mut sprite.hitbox.is_trigger, "Sensor / Trigger (sin bloqueo)")
-            .changed()
-        {
-            changed = true;
+            if ui
+                .checkbox(&mut sprite.hitbox.is_trigger, "Sensor / Trigger (sin bloqueo)")
+                .changed()
+            {
+                changed = true;
+            }
+            if ui
+                .checkbox(
+                    &mut sprite.hitbox.debug_visible,
+                    "Mostrar hitbox en rojo (0.3) en escena",
+                )
+                .changed()
+            {
+                changed = true;
+            }
         }
-        if ui
-            .checkbox(
-                &mut sprite.hitbox.debug_visible,
-                "Mostrar hitbox en rojo (0.3) en escena",
-            )
-            .changed()
-        {
-            changed = true;
-        }
+    });
+    if scroll_to_hitbox {
+        hb_resp.response.scroll_to_me(Some(egui::Align::Center));
     }
 
     changed

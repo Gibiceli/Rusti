@@ -1,3 +1,4 @@
+use crate::nodes::{load_and_merge_extra_scripts, parse_nodes_or_infer, NodeDef};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -115,6 +116,7 @@ pub struct SpriteDef {
     pub variables: HashMap<String, Value>,
     pub costumes: Vec<CostumeRef>,
     pub blocks: HashMap<String, BlockDef>,
+    pub nodes: Vec<NodeDef>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -240,7 +242,7 @@ fn read_json_file(path: &Path) -> Result<Value, String> {
         .map_err(|e| format!("JSON inválido en '{}': {}", path.display(), e))
 }
 
-fn parse_blocks(val: &Value) -> HashMap<String, BlockDef> {
+pub fn parse_blocks(val: &Value) -> HashMap<String, BlockDef> {
     let mut map = HashMap::new();
     let Some(obj) = val.as_object() else {
         return map;
@@ -409,13 +411,16 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         }
     }
 
+    let nodes = parse_nodes_or_infer(&obj, !costumes.is_empty(), hitbox.shape != "none");
+
     let blocks_path = dir.join("blocks.json");
-    let blocks = if blocks_path.is_file() {
+    let mut blocks = if blocks_path.is_file() {
         let bval = read_json_file(&blocks_path)?;
         parse_blocks(&bval)
     } else {
         HashMap::new()
     };
+    load_and_merge_extra_scripts(dir, &nodes, &mut blocks)?;
 
     Ok(SpriteDef {
         name,
@@ -433,6 +438,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         variables,
         costumes,
         blocks,
+        nodes,
     })
 }
 

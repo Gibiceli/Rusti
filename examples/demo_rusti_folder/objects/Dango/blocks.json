@@ -177,9 +177,9 @@
     },
     "next": null,
     "opcode": "sensing_keypressed",
-    "parent": "blk_47",
+    "parent": null,
     "shadow": false,
-    "topLevel": false
+    "topLevel": true
   },
   "blk_36": {
     "fields": {},
@@ -398,10 +398,6 @@
   "blk_47": {
     "fields": {},
     "inputs": {
-      "OPERAND1": [
-        2,
-        "blk_35"
-      ],
       "OPERAND2": [
         2,
         "blk_37"
@@ -463,5 +459,122 @@
     "parent": null,
     "shadow": false,
     "topLevel": true
+  },
+  "blk_51": {
+    "fields": {
+      "VARIABLE": [
+        "mi variable",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "data_variable",
+    "parent": "blk_53",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_52": {
+    "fields": {
+      "VARIABLE": [
+        "mi variable",
+        null
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          4,
+          "1"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "data_changevariableby",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_53": {
+    "fields": {
+      "OPERATOR": [
+        "sin",
+        null
+      ]
+    },
+    "inputs": {
+      "NUM": [
+        2,
+        "blk_51"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_mathop",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_54": {
+    "fields": {},
+    "inputs": {},
+    "next": "blk_56",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_55": {
+    "fields": {},
+    "inputs": {},
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "blk_57",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_56": {
+    "fields": {
+      "VARIABLE": [
+        "mi variable",
+        null
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          10,
+          "0"
+        ]
+      ]
+    },
+    "next": "blk_57",
+    "opcode": "data_setvariableto",
+    "parent": "blk_54",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_57": {
+    "fields": {
+      "VARIABLE": [
+        "mi variable",
+        null
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          10,
+          "0"
+        ]
+      ]
+    },
+    "next": "blk_55",
+    "opcode": "data_setvariableto",
+    "parent": "blk_56",
+    "shadow": false,
+    "topLevel": false
   }
 }

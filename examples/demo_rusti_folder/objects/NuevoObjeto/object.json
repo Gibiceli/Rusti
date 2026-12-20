@@ -21,7 +21,7 @@
     "offsetX": 0.0,
     "offsetY": 0.0,
     "radius": 26.0,
-    "shape": "box",
+    "shape": "circle",
     "width": 52.0
   },
   "isStage": false,

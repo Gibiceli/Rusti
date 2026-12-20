@@ -42,6 +42,15 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
             let name = d.file_name().and_then(|n| n.to_str()).unwrap_or("");
             hash_file(&d.join("object.json"), &format!("{}/obj", name));
             hash_file(&d.join("blocks.json"), &format!("{}/blk", name));
+            let sdir = d.join("scripts");
+            if let Ok(sentries) = fs::read_dir(&sdir) {
+                let mut sfiles: Vec<PathBuf> = sentries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+                sfiles.sort();
+                for sf in sfiles {
+                    let sname = sf.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                    hash_file(&sf, &format!("{}/scr/{}", name, sname));
+                }
+            }
         }
     }
     hasher.finish()
@@ -71,45 +80,38 @@ pub fn save_sprite_inspector_to_disk(project_root: &Path, sprite: &SpriteDef) ->
         "hitbox".to_string(),
         serde_json::to_value(&sprite.hitbox).map_err(|e| e.to_string())?,
     );
+    if map.contains_key("nodes") {
+        if let Ok(mut nodes) = serde_json::from_value::<Vec<rusti_player::NodeDef>>(map["nodes"].clone()) {
+            let has_hb = nodes.iter().any(|n| n.kind == rusti_player::NodeKind::Hitbox);
+            if sprite.hitbox.shape != "none" && !has_hb && !sprite.is_stage {
+                nodes.push(rusti_player::NodeDef {
+                    id: "hitbox_main".to_string(),
+                    kind: rusti_player::NodeKind::Hitbox,
+                    name: "Hitbox".to_string(),
+                    file: None,
+                });
+                map.insert("nodes".to_string(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
+            } else if sprite.hitbox.shape == "none" && has_hb {
+                nodes.retain(|n| n.kind != rusti_player::NodeKind::Hitbox);
+                map.insert("nodes".to_string(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
+            }
+        }
+    }
 
     let pretty = serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?;
     fs::write(&obj_path, pretty).map_err(|e| format!("Error guardando {}: {}", obj_path.display(), e))
 }
 
-/// Persists `sprite.blocks` back into `objects/<Name>/blocks.json` while preserving extra fields per block (e.g. `x`, `y`).
-pub fn save_blocks_to_disk(project_root: &Path, sprite: &SpriteDef) -> Result<(), String> {
-    let objects_root = project_root.join("objects");
-    let target_dir = find_object_dir(&objects_root, &sprite.name)
-        .ok_or_else(|| format!("No se encontró carpeta para '{}'", sprite.name))?;
-    let blk_path = target_dir.join("blocks.json");
+pub struct ActionOutcome {
+    pub message: String,
+    pub select_object: Option<String>,
+    pub select_node: Option<String>,
+}
 
-    let existing: serde_json::Map<String, Value> = fs::read_to_string(&blk_path)
-        .ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
-
-    let mut out = serde_json::Map::new();
-    let mut ids: Vec<&String> = sprite.blocks.keys().collect();
-    ids.sort();
-    for id in ids {
-        let blk = &sprite.blocks[id];
-        let mut obj = existing
-            .get(id)
-            .and_then(|v| v.as_object().cloned())
-            .unwrap_or_default();
-        obj.insert("opcode".to_string(), json!(blk.opcode));
-        obj.insert("next".to_string(), json!(blk.next));
-        obj.insert("parent".to_string(), json!(blk.parent));
-        obj.insert("inputs".to_string(), json!(blk.inputs));
-        obj.insert("fields".to_string(), json!(blk.fields));
-        obj.insert("shadow".to_string(), json!(blk.shadow));
-        obj.insert("topLevel".to_string(), json!(blk.top_level));
-        out.insert(id.clone(), Value::Object(obj));
+impl ActionOutcome {
+    fn new(message: String, select_object: Option<String>, select_node: Option<String>) -> Self {
+        Self { message, select_object, select_node }
     }
-
-    let pretty = serde_json::to_string_pretty(&Value::Object(out)).map_err(|e| e.to_string())?;
-    fs::write(&blk_path, pretty).map_err(|e| format!("Error guardando {}: {}", blk_path.display(), e))
 }
 
 pub fn launch_external_player(project_root: &Path, prev_child: &mut Option<Child>) -> Result<u32, String> {
@@ -150,33 +152,33 @@ pub fn execute_object_action(
     objects: &[SpriteDef],
     folders_order: &[String],
     action: crate::object_tree::ObjectAction,
-) -> Result<(String, Option<String>), String> {
-    use crate::{folder_io, object_io, object_tree::ObjectAction};
+) -> Result<ActionOutcome, String> {
+    use crate::{folder_io, nodes_io, object_io, object_tree::ObjectAction};
     let existing: Vec<String> = objects.iter().map(|o| o.name.clone()).collect();
     let stages: Vec<String> = objects.iter().filter(|o| o.is_stage).map(|o| o.name.clone()).collect();
     match action {
-        ObjectAction::Select(_) => unreachable!(),
+        ObjectAction::Select(_) | ObjectAction::SelectNode { .. } => unreachable!(),
         ObjectAction::CreateObject { name, folder } => {
             if !folder.trim().is_empty() {
                 let _ = folder_io::create_folder(project_root, &folder)?;
             }
             let created = object_io::create_object(project_root, &name, &folder, &existing)?;
-            Ok((format!("Creado: {}", created), Some(created)))
+            Ok(ActionOutcome::new(format!("Creado: {}", created), Some(created), None))
         }
         ObjectAction::RenameObject { old_name, new_name } => {
             let renamed = object_io::rename_object(project_root, &old_name, &new_name, &existing)?;
-            Ok((format!("Renombrado: {}", renamed), Some(renamed)))
+            Ok(ActionOutcome::new(format!("Renombrado: {}", renamed), Some(renamed), None))
         }
         ObjectAction::DuplicateObject { source_name } => {
             let dup = object_io::duplicate_object(project_root, &source_name, &existing)?;
-            Ok((format!("Duplicado: {}", dup), Some(dup)))
+            Ok(ActionOutcome::new(format!("Duplicado: {}", dup), Some(dup), None))
         }
         ObjectAction::DeleteObject { name } => {
             if stages.contains(&name) {
                 return Err("No se puede eliminar Stage".to_string());
             }
             object_io::delete_object(project_root, &name)?;
-            Ok((format!("Eliminado: {}", name), None))
+            Ok(ActionOutcome::new(format!("Eliminado: {}", name), None, None))
         }
         ObjectAction::MoveToFolder { name, folder } => {
             let norm = folder_io::normalize_folder_path(&folder);
@@ -185,19 +187,19 @@ pub fn execute_object_action(
             }
             object_io::set_object_folder(project_root, &name, &norm)?;
             let label = if norm.is_empty() { "(Raíz)".to_string() } else { norm };
-            Ok((format!("{} -> {}", name, label), Some(name)))
+            Ok(ActionOutcome::new(format!("{} -> {}", name, label), Some(name), None))
         }
         ObjectAction::ReorderObject { name, delta } => {
             if let Some(next) = object_io::reorder_object_in_list(&existing, &name, delta, &stages) {
                 object_io::save_objects_order(project_root, &next)?;
-                Ok((format!("Orden actualizado: {}", name), Some(name)))
+                Ok(ActionOutcome::new(format!("Orden actualizado: {}", name), Some(name), None))
             } else {
-                Ok(("Sin cambio de orden".to_string(), Some(name)))
+                Ok(ActionOutcome::new("Sin cambio de orden".to_string(), Some(name), None))
             }
         }
         ObjectAction::DropObjectRelative { name, target, before } => {
             if stages.contains(&target) {
-                return Ok(("Sin cambio de orden".to_string(), Some(name)));
+                return Ok(ActionOutcome::new("Sin cambio de orden".to_string(), Some(name), None));
             }
             let target_folder = objects
                 .iter()
@@ -208,43 +210,75 @@ pub fn execute_object_action(
             if let Some(next) = folder_io::move_item_relative(&existing, &name, &target, before) {
                 object_io::save_objects_order(project_root, &next)?;
             }
-            Ok((format!("Reordenado: {}", name), Some(name)))
+            Ok(ActionOutcome::new(format!("Reordenado: {}", name), Some(name), None))
         }
         ObjectAction::CreateFolder { path } => {
             let created = folder_io::create_folder(project_root, &path)?;
-            Ok((format!("Carpeta creada: {}", created), None))
+            Ok(ActionOutcome::new(format!("Carpeta creada: {}", created), None, None))
         }
         ObjectAction::RenameFolder { old_path, new_name } => {
             let renamed = folder_io::rename_folder(project_root, objects, &old_path, &new_name)?;
-            Ok((format!("Carpeta renombrada: {}", renamed), None))
+            Ok(ActionOutcome::new(format!("Carpeta renombrada: {}", renamed), None, None))
         }
         ObjectAction::DuplicateFolder { path } => {
             let dup = folder_io::duplicate_folder(project_root, objects, &path)?;
-            Ok((format!("Carpeta duplicada: {}", dup), None))
+            Ok(ActionOutcome::new(format!("Carpeta duplicada: {}", dup), None, None))
         }
         ObjectAction::DeleteFolder { path } => {
             folder_io::delete_folder(project_root, objects, &path)?;
-            Ok((format!("Carpeta eliminada: {}", path), None))
+            Ok(ActionOutcome::new(format!("Carpeta eliminada: {}", path), None, None))
         }
         ObjectAction::MoveFolderInto { path, target_parent } => {
             let moved = folder_io::move_folder_into(project_root, objects, &path, &target_parent)?;
-            Ok((format!("Carpeta movida: {}", moved), None))
+            Ok(ActionOutcome::new(format!("Carpeta movida: {}", moved), None, None))
         }
         ObjectAction::ReorderFolder { path, delta } => {
             if let Some(next) = folder_io::reorder_folder_in_list(folders_order, &path, delta) {
                 folder_io::save_folders_order(project_root, &next)?;
-                Ok((format!("Orden carpeta actualizado: {}", path), None))
+                Ok(ActionOutcome::new(format!("Orden carpeta actualizado: {}", path), None, None))
             } else {
-                Ok(("Sin cambio de orden".to_string(), None))
+                Ok(ActionOutcome::new("Sin cambio de orden".to_string(), None, None))
             }
         }
         ObjectAction::DropFolderRelative { path, target, before } => {
             if let Some(next) = folder_io::move_item_relative(folders_order, &path, &target, before) {
                 folder_io::save_folders_order(project_root, &next)?;
-                Ok((format!("Carpeta reordenada: {}", path), None))
+                Ok(ActionOutcome::new(format!("Carpeta reordenada: {}", path), None, None))
             } else {
-                Ok(("Sin cambio de orden".to_string(), None))
+                Ok(ActionOutcome::new("Sin cambio de orden".to_string(), None, None))
             }
+        }
+        ObjectAction::AddNode { object_name, kind } => {
+            let node = nodes_io::add_node(project_root, &object_name, kind)?;
+            Ok(ActionOutcome::new(
+                format!("Nodo '{}' añadido a {}", node.name, object_name),
+                Some(object_name),
+                Some(node.id),
+            ))
+        }
+        ObjectAction::RenameNode { object_name, node_id, new_name } => {
+            let renamed = nodes_io::rename_node(project_root, &object_name, &node_id, &new_name)?;
+            Ok(ActionOutcome::new(
+                format!("Nodo renombrado: {}", renamed),
+                Some(object_name),
+                Some(node_id),
+            ))
+        }
+        ObjectAction::DuplicateNode { object_name, node_id } => {
+            let dup = nodes_io::duplicate_script_node(project_root, &object_name, &node_id)?;
+            Ok(ActionOutcome::new(
+                format!("Script duplicado: {}", dup.name),
+                Some(object_name),
+                Some(dup.id),
+            ))
+        }
+        ObjectAction::DeleteNode { object_name, node_id } => {
+            let removed = nodes_io::delete_node(project_root, &object_name, &node_id)?;
+            Ok(ActionOutcome::new(
+                format!("Nodo eliminado: {}", removed),
+                Some(object_name),
+                None,
+            ))
         }
     }
 }

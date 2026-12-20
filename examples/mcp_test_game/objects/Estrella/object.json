@@ -12,11 +12,11 @@
     }
   ],
   "currentCostume": 0,
-  "direction": 90,
+  "direction": 90.0,
   "draggable": false,
   "folder": "Coleccionables",
   "hitbox": {
-    "debugVisible": true,
+    "debugVisible": false,
     "height": 36.0,
     "isTrigger": true,
     "offsetX": 0.0,
@@ -30,7 +30,7 @@
   "lists": {},
   "name": "Estrella",
   "rotationStyle": "all around",
-  "size": 100,
+  "size": 100.0,
   "sounds": [],
   "tags": [
     "pickup"
@@ -38,6 +38,6 @@
   "variables": {},
   "visible": true,
   "volume": 100,
-  "x": 130,
-  "y": 60
+  "x": 130.0,
+  "y": 60.0
 }

@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const PLACEHOLDER_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+pub const PLACEHOLDER_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <rect x="6" y="6" width="52" height="52" rx="12" fill="#4f9d7b" stroke="#1f3a2e" stroke-width="3"/>
   <circle cx="24" cy="28" r="4" fill="#ffffff"/>
   <circle cx="40" cy="28" r="4" fill="#ffffff"/>
@@ -112,9 +112,6 @@ pub fn create_object(
     fs::create_dir_all(&costumes_dir).map_err(|e| format!("Error creando carpeta: {}", e))?;
     fs::create_dir_all(&sounds_dir).map_err(|e| format!("Error creando sounds/: {}", e))?;
 
-    fs::write(costumes_dir.join("costume1.svg"), PLACEHOLDER_SVG)
-        .map_err(|e| format!("Error creando disfraz SVG: {}", e))?;
-
     let mut manifest = read_manifest(project_root)?;
     let mut order = read_objects_order(&manifest);
     let layer_order = order.len() as i32;
@@ -125,14 +122,12 @@ pub fn create_object(
         "draggable": false, "rotationStyle": "all around", "currentCostume": 0,
         "layerOrder": layer_order, "volume": 100,
         "hitbox": {
-            "shape": "box", "width": 52.0, "height": 52.0, "radius": 26.0,
+            "shape": "none", "width": 52.0, "height": 52.0, "radius": 26.0,
             "offsetX": 0.0, "offsetY": 0.0, "isTrigger": false, "debugVisible": false
         },
         "variables": {}, "lists": {}, "broadcasts": {}, "sounds": [], "tags": [],
-        "costumes": [{
-            "name": "costume1", "dataFormat": "svg", "file": "costumes/costume1.svg",
-            "bitmapResolution": 1, "rotationCenterX": 32, "rotationCenterY": 32
-        }]
+        "costumes": [],
+        "nodes": []
     });
     let pretty = serde_json::to_string_pretty(&obj_json).map_err(|e| e.to_string())?;
     fs::write(obj_dir.join("object.json"), pretty)

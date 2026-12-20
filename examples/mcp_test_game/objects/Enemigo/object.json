@@ -12,11 +12,11 @@
     }
   ],
   "currentCostume": 0,
-  "direction": 128,
+  "direction": 128.0,
   "draggable": false,
   "folder": "Enemigos",
   "hitbox": {
-    "debugVisible": true,
+    "debugVisible": false,
     "height": 52.0,
     "isTrigger": false,
     "offsetX": 0.0,
@@ -30,7 +30,7 @@
   "lists": {},
   "name": "Enemigo",
   "rotationStyle": "don't rotate",
-  "size": 100,
+  "size": 100.0,
   "sounds": [],
   "tags": [
     "enemy"
@@ -38,6 +38,6 @@
   "variables": {},
   "visible": true,
   "volume": 100,
-  "x": -140,
-  "y": 95
+  "x": -140.0,
+  "y": 95.0
 }

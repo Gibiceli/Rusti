@@ -12,11 +12,11 @@
     }
   ],
   "currentCostume": 0,
-  "direction": 90,
+  "direction": 90.0,
   "draggable": false,
   "folder": "Jugador",
   "hitbox": {
-    "debugVisible": true,
+    "debugVisible": false,
     "height": 52.0,
     "isTrigger": false,
     "offsetX": 0.0,
@@ -30,7 +30,7 @@
   "lists": {},
   "name": "Dango",
   "rotationStyle": "all around",
-  "size": 100,
+  "size": 100.0,
   "sounds": [],
   "tags": [
     "player"
@@ -43,6 +43,6 @@
   },
   "visible": true,
   "volume": 100,
-  "x": 0,
-  "y": 0
+  "x": 0.0,
+  "y": 0.0
 }

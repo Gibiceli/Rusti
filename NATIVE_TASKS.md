@@ -16,21 +16,33 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ---
 
-## Fase 1.5 — UX del Editor y Exportación (`crates/rusti-editor`)
+## Fase 1.5 — UX del Editor, Pulido de Bloques y Exportación (`crates/rusti-editor` + `crates/rusti-blocks`)
 
 - [x] **Tarea 1.8 — Árbol real de carpetas y gestión de objetos en `rusti-editor`:** reemplazar la lista plana (`Dango [Jugador]`) por carpetas colapsables reales basadas en `object.folder`, botones para crear/duplicar/eliminar/renombrar objetos y carpetas, y reordenamiento respetando `objectsOrder` en `project.rusti.json`.
-- [ ] **Tarea 1.9 — Editor visual de Hitbox con vista previa 1:1 en `rusti-editor`:** añadir un botón "Editar Hitbox visual" en `inspector.rs` que abra una ventana modal con el disfraz real del objeto renderizado con zoom y la hitbox roja translúcida superpuesta en vivo al cambiar forma, tamaño, radio u offset (similar al modal anterior).
-- [ ] **Tarea 1.10 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
+- [x] **Parche 1.8b — Carpetas anidadas, Drag & Drop, miniaturas reales y buscador `Ctrl+K`:** rutas `/` en `object.folder`, `foldersOrder` en `project.rusti.json`, arrastrar objetos/carpetas, miniaturas + tarjeta hover y buscador acotado sin deformar el `SidePanel`.
+- [x] **Parche 1.8c — Sistema de Nodos-Componentes renombrables por objeto (`Script`, `Disfraz`, `Hitbox`):** campo opcional retrocompatible `nodes` en `object.json`, objetos nuevos vacíos, múltiples scripts (`scripts/<id>.blocks.json`) fusionados en `rusti-player`, vistas por nodo y búsqueda `Ctrl+K` extendida a nodos/scripts.
+- [ ] **Parche 1.8d — Pulido de `rusti-blocks` (Snap izquierdo, coerción permisiva, teclas en inglés y Variables):**
+  - Detección de encaje de reporteros/booleanos anclada al **borde izquierdo** del bloque arrastrado (priorizando el slot más interno).
+  - Slotting permisivo estilo PenguinMod: booleanos (`<...>`) en slots ovalados (`true -> 1`, `false -> 0`) y reporteros/variables dentro de menús desplegables (`¿tecla (var) presionada?`, `¿tocando (objetivo)?`).
+  - Teclas canónicas en inglés (`space`, `up`, `down`, `left`, `right`, `any`, `shift`, `ctrl`, `enter`, `a`–`z`) en UI y `blocks_catalog.json` (manteniendo alias en español en `vm.rs` por retrocompatibilidad).
+  - Botón `+ Crear variable` (global o local al objeto) con renombrar y borrar dentro de la categoría `Variables` + exponer en `blocks_catalog.json` los bloques `rustiTilemap_*` ya implementados en `vm.rs`.
+- [ ] **Tarea 1.9 — Editor visual de Hitbox 1:1 integrado al nodo `Hitbox` (panel central):** al seleccionar un nodo `Hitbox` en el árbol, renderizar directamente en el panel central el disfraz real con zoom y rejilla + la hitbox roja translúcida editable con asas arrastrables (tamaño, radio y offset) sincronizada en vivo con el Inspector derecho y `object.json`.
+- [ ] **Tarea 1.10 — Escalabilidad del lienzo visual (`rusti-blocks`):** caché de layout + *viewport culling*, zoom al cursor con rueda + pan con clic central, plegado (*collapse*) de bloques Hat/C y **Quick Add por teclado** (`Tab`/`Espacio`) para buscar e insertar bloques sin tocar la paleta.
+- [ ] **Tarea 1.11 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
 
 ---
 
 ## Fase 2 — Bloque A: Núcleo de Juego 2D (`crates/rusti-player`)
 
-- [ ] **Tarea 2.1 — Pool de instancias/clones dinámicos por ID (`HashMap<u64, Instance>`) y cola diferida:** añadir `instance_create`, `instance_destroy`, `instance_exists`, `instance_count`, `depth` por instancia, etiquetas/grupos (`tags`) y variables locales por instancia (aplicando spawns/destroys al final del tick).
-- [ ] **Tarea 2.2 — Bloques de Matemática 2D:** implementar en `vm.rs` y `assets/blocks_catalog.json`: `lerp`, `clamp`, `lengthdir_x`, `lengthdir_y`, `point_direction`, `point_distance`, `choose`, `sign`, `random_range` y `merge_color` + tests unitarios.
-- [ ] **Tarea 2.3 — Input avanzado (`just_pressed`, `just_released`) y colisiones por grupo y línea:** añadir historial de teclas frame-anterior en `InputState`, `collision_group(tag)` y `collision_line(x1, y1, x2, y2, tag)` en `physics.rs` + tests.
-- [ ] **Tarea 2.4 — Audio nativo en Rust con `kira`:** crear `crates/rusti-player/src/audio.rs` (opcional bajo feature o siempre disponible en player) soportando `.wav`/`.ogg`, loop, `pitch`, rampas de volumen (`fade`), `pause`/`resume`, `stop` y `track_position` para sincronizar ataques con música.
+- [ ] **Tarea 2.1 — Pool de instancias/clones (`HashMap<u64, Instance>`), jerarquía de hijos y múltiples Hitboxes nombradas:**
+  - `instance_create`, `instance_destroy`, `instance_exists`, `instance_count`, `depth`, `tags` y variables locales por instancia con cola diferida al final del tick (sin `Rc`/`RefCell`).
+  - Hijos ligeros por ID (`parent_id: Option<u64>`, `local_offset`, `inherit_rotation`, `destroy_with_parent`) con prevención de ciclos y cascada opcional al destruir el padre.
+  - Soporte de múltiples nodos `Hitbox` nombrados por objeto (activables/desactivables en runtime para hurtbox + hitboxes de ataque/sensores) preservando `object.json["hitbox"]` para `rusti-mcp`.
+- [ ] **Tarea 2.2 — Bloques de Matemática 2D y operadores esenciales:** implementar en `vm.rs` y `assets/blocks_catalog.json`: `lerp`, `clamp`, `lengthdir_x`, `lengthdir_y`, `point_direction`, `point_distance`, `choose`, `sign`, `random_range`, `merge_color`, `!=`, `<=`, `>=`, `pow`, `atan2`, ternario (`si <> entonces () si no ()`) y operadores de texto (`length`, `letter_of`, `contains`) + tests unitarios.
+- [ ] **Tarea 2.3 — Input avanzado (`just_pressed`, `just_released`), `move_and_collide` y colisiones por grupo/línea:** historial de teclas frame-anterior en `InputState`, `collision_group(tag)`, `collision_line(x1, y1, x2, y2, tag)` y deslizamiento contra sólidos en `physics.rs` + tests.
+- [ ] **Tarea 2.4 — Audio nativo en Rust con `kira`:** crear `crates/rusti-player/src/audio.rs` soportando `.wav`/`.ogg`, loop, `pitch`, rampas de volumen (`fade`), `pause`/`resume`, `stop` y `track_position` para sincronizar ataques con música.
 - [ ] **Tarea 2.5 — Listas y diccionarios en `vm.rs`:** soportar operaciones de listas (`add`, `get`, `delete`, `len`, `shuffle`) y mapas clave-valor (`map_set`, `map_get`, `map_has`) para diálogos, inventario y patrones de jefes.
+- [ ] **Tarea 2.6 — Mis Bloques (funciones personalizadas con parámetros y `sin refresco de pantalla`):** soporte en `rusti-blocks` (`custom_blocks.rs`) y pila de marcos locales en `vm.rs` usando el esquema compatible `procedures_definition`/`procedures_call` en `blocks.json`.
 
 ---
 

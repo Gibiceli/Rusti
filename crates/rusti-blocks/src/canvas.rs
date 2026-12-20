@@ -52,11 +52,17 @@ impl BlocksCanvas {
     pub fn show(
         &mut self, ui: &mut Ui, catalog: &BlockCatalog, object_name: &str, blocks: &mut HashMap<String, BlockDef>,
     ) -> bool {
+        self.show_titled(ui, catalog, &format!("Bloques · {}", object_name), blocks)
+    }
+
+    pub fn show_titled(
+        &mut self, ui: &mut Ui, catalog: &BlockCatalog, title: &str, blocks: &mut HashMap<String, BlockDef>,
+    ) -> bool {
         let mut modified = false;
         self.pending_inspect = None;
         if self.active_drag.as_ref().is_some_and(|d| !blocks.contains_key(&d.root_id)) { self.active_drag = None; }
         ui.horizontal(|ui| {
-            ui.strong(format!("Bloques · {}", object_name)); ui.separator(); ui.label(format!("{} bloques", blocks.len()));
+            ui.strong(title); ui.separator(); ui.label(format!("{} bloques", blocks.len()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("Reset vista").clicked() { self.pan = Vec2::new(32.0, 28.0); self.zoom = 1.0; }
                 if ui.small_button("+").clicked() { self.zoom = (self.zoom * 1.15).clamp(0.45, 2.2); }

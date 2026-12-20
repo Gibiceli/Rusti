@@ -1,4 +1,5 @@
 pub mod costume;
+pub mod nodes;
 pub mod physics;
 pub mod project;
 pub mod vm;
@@ -6,6 +7,7 @@ pub mod vm;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
+pub use nodes::{NodeDef, NodeKind};
 pub use project::{HitboxConfig, RustiProject, TilemapData};
 pub use vm::RustiEngine;
 
@@ -66,6 +68,7 @@ mod tests {
             variables: HashMap::new(),
             costumes: Vec::new(),
             blocks,
+            nodes: Vec::new(),
         };
 
         let proj = RustiProject {

@@ -1,6 +1,8 @@
 use crate::folder_io::folder_leaf_name;
+use crate::object_nodes::show_add_node_menu;
 use crate::object_tree::ObjectAction;
 use eframe::egui::{self, Color32, RichText};
+use rusti_player::project::SpriteDef;
 
 pub enum ObjectModal {
     CreateObject { name: String, folder: String },
@@ -251,15 +253,23 @@ pub fn show_folder_context_menu(
 #[allow(clippy::too_many_arguments)]
 pub fn show_object_context_menu(
     ui: &mut egui::Ui,
-    obj_name: &str,
-    obj_folder: &str,
+    obj: &SpriteDef,
     can_up: bool,
     can_down: bool,
     all_folders: &[String],
     modal_slot: &mut Option<ObjectModal>,
     action: &mut Option<ObjectAction>,
 ) {
+    let obj_name = obj.name.as_str();
+    let obj_folder = obj.folder.as_str();
     ui.label(RichText::new(obj_name).strong());
+    ui.separator();
+    ui.menu_button("+ Añadir nodo", |ui| {
+        show_add_node_menu(ui, obj, action);
+    });
+    if obj.is_stage {
+        return;
+    }
     ui.separator();
     if ui.button("Renombrar").clicked() {
         *modal_slot = Some(ObjectModal::RenameObject {

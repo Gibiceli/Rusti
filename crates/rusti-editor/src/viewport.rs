@@ -75,6 +75,10 @@ impl StageViewport {
         self.textures.get(&(si, 0))
     }
 
+    pub fn costume_texture(&self, si: usize, ci: usize) -> Option<&TextureHandle> {
+        self.textures.get(&(si, ci))
+    }
+
     pub fn show(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         self.ensure_textures(&ctx);
