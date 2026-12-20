@@ -128,9 +128,9 @@ fn measure_spec_width(
                 let pill_w = match kind {
                     "boolean" => 26.0 * zoom,
                     "field" | "menu" => {
-                        let disp = format!("{} ▾", if default.is_empty() { "..." } else { default });
-                        let g = painter.layout_no_wrap(disp, pill_font.clone(), Color32::WHITE);
-                        (g.size().x + 12.0 * zoom).max(28.0 * zoom)
+                        let disp = if default.is_empty() { "..." } else { default };
+                        let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
+                        (g.size().x + 20.0 * zoom).max(32.0 * zoom)
                     }
                     "color" => 22.0 * zoom,
                     _ => {
@@ -180,13 +180,14 @@ fn paint_spec_preview(
                         x += pr.width() + 5.0 * zoom;
                     }
                     "field" | "menu" => {
-                        let disp = format!("{} ▾", if default.is_empty() { "..." } else { default });
-                        let g = painter.layout_no_wrap(disp.clone(), pill_font.clone(), Color32::WHITE);
-                        let pw = (g.size().x + 12.0 * zoom).max(28.0 * zoom);
+                        let disp = if default.is_empty() { "..." } else { default };
+                        let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
+                        let pw = (g.size().x + 20.0 * zoom).max(32.0 * zoom);
                         let pr = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(pw, pill_h));
                         painter.rect_filled(pr, Rounding::same(pill_h * 0.35), Color32::from_rgba_unmultiplied(0, 0, 0, 52));
                         painter.rect_stroke(pr, Rounding::same(pill_h * 0.35), Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 70)));
-                        painter.text(pr.center(), Align2::CENTER_CENTER, &disp, pill_font.clone(), Color32::WHITE);
+                        painter.text(Pos2::new(pr.min.x + 6.5 * zoom, pr.center().y), Align2::LEFT_CENTER, disp, pill_font.clone(), Color32::WHITE);
+                        crate::reporters::draw_dropdown_arrow(painter, Pos2::new(pr.max.x - 8.5 * zoom, pr.center().y), 6.5 * zoom, Color32::WHITE);
                         x += pw + 5.0 * zoom;
                     }
                     "color" => {

@@ -177,7 +177,7 @@
     },
     "next": null,
     "opcode": "sensing_keypressed",
-    "parent": null,
+    "parent": "blk_47",
     "shadow": false,
     "topLevel": false
   },

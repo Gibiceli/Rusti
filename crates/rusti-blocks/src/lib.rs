@@ -6,6 +6,7 @@ pub mod inline_inputs;
 pub mod layout;
 pub mod ops;
 pub mod palette;
+pub mod reporters;
 pub mod shapes;
 pub mod snap;
 
@@ -79,5 +80,54 @@ mod tests {
         assert!(is_monotone_x(&bottom));
         assert!(top.iter().any(|p| p.y > rect.min.y + 3.0));
         assert!(bottom.iter().all(|p| p.y <= rect.max.y + 0.01));
+    }
+
+    #[test]
+    fn nested_boolean_expands_parent_and_ejects_without_deleting() {
+        use rusti_player::project::BlockDef;
+        use serde_json::json;
+        use std::collections::HashMap;
+        let cat = BlockCatalog::load_embedded().unwrap();
+        let mut blocks = HashMap::from([
+            ("k1".into(), BlockDef {
+                opcode: "sensing_keypressed".into(), next: None, parent: Some("or1".into()),
+                inputs: HashMap::from([("KEY_OPTION".into(), json!([1, [10, "d"]]))]),
+                fields: HashMap::new(), shadow: false, top_level: false,
+            }),
+            ("or1".into(), BlockDef {
+                opcode: "operator_or".into(), next: None, parent: Some("if1".into()),
+                inputs: HashMap::from([("OPERAND1".into(), json!([2, "k1"]))]),
+                fields: HashMap::new(), shadow: false, top_level: false,
+            }),
+            ("if1".into(), BlockDef {
+                opcode: "control_if".into(), next: None, parent: None,
+                inputs: HashMap::from([("CONDITION".into(), json!([2, "or1"]))]),
+                fields: HashMap::new(), shadow: false, top_level: true,
+            }),
+            ("k2".into(), BlockDef {
+                opcode: "sensing_keypressed".into(), next: None, parent: None,
+                inputs: HashMap::from([("KEY_OPTION".into(), json!([1, [10, "a"]]))]),
+                fields: HashMap::new(), shadow: false, top_level: true,
+            }),
+        ]);
+        let (w_nested, h_nested) = reporters::measure_block_header("if1", &cat, &blocks, 1.0, 0);
+        assert!(h_nested > 30.0, "control_if debe crecer en alto con booleano anidado");
+        assert!(w_nested > 180.0, "control_if debe crecer en ancho con operator_or");
+
+        let target = reporters::SlotDropTarget {
+            parent_id: "if1".into(), slot_name: "CONDITION".into(),
+            rect: Rect::from_min_size(Pos2::ZERO, Vec2::new(40.0, 20.0)),
+            is_boolean: true, occupied_id: Some("or1".into()),
+        };
+        let (mut dropped, mut z) = (HashMap::new(), Vec::new());
+        let ejected = reporters::apply_expr_drop("k2", &target, &mut blocks, &mut dropped, &mut z, Pos2::new(10.0, 10.0));
+        assert_eq!(ejected.as_deref(), Some("or1"));
+        assert!(blocks["or1"].top_level && blocks["or1"].parent.is_none());
+        assert!(dropped.contains_key("or1"));
+        assert_eq!(blocks["if1"].inputs["CONDITION"], json!([2, "k2"]));
+
+        reporters::detach_expr_from_parent("k2", "if1", "CONDITION", &mut blocks, &cat);
+        assert!(!blocks["if1"].inputs.contains_key("CONDITION"));
+        assert!(blocks["k2"].top_level && blocks["k2"].parent.is_none());
     }
 }

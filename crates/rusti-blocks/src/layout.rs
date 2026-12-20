@@ -68,7 +68,7 @@ fn layout_stack_inner(
     }
     let start_y = cursor.y;
     let base_w = 276.0 * zoom;
-    let header_h = 30.0 * zoom;
+    let base_header_h = 30.0 * zoom;
 
     while let Some(id) = cur_id.take() {
         if !visited.insert(id.clone()) {
@@ -87,8 +87,18 @@ fn layout_stack_inner(
         }
 
         let pos = *cursor;
-        let min_w = crate::inline_inputs::estimate_header_width(block, spec, blocks, zoom);
-        let width = (base_w - (depth as f32) * 8.0 * zoom).max(min_w).max(168.0 * zoom);
+        let (measured_w, measured_h) =
+            crate::reporters::measure_block_header(&id, catalog, blocks, zoom, 0);
+        let header_h = if crate::reporters::is_expr_shape(shape) {
+            measured_h
+        } else {
+            measured_h.max(base_header_h)
+        };
+        let mut width = if crate::reporters::is_expr_shape(shape) {
+            measured_w
+        } else {
+            (base_w - (depth as f32) * 8.0 * zoom).max(measured_w).max(168.0 * zoom)
+        };
 
         let (sub1, sub1_h, sub2, sub2_h, total_h) = match shape {
             BlockShape::CBlock => {
@@ -160,6 +170,18 @@ fn layout_stack_inner(
             }
             _ => (Vec::new(), 0.0, Vec::new(), 0.0, header_h),
         };
+
+        // Si un bloque C envuelve hijos más anchos, estira también el ancho del brazo C.
+        if matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
+            let max_child_w = sub1
+                .iter()
+                .chain(sub2.iter())
+                .map(|c| c.width)
+                .fold(0.0_f32, f32::max);
+            if max_child_w > 0.0 {
+                width = width.max(m.c_col_w + max_child_w + 6.0 * zoom);
+            }
+        }
 
         out.push(BlockLayout {
             id: id.clone(),

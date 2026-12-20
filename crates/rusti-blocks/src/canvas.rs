@@ -1,10 +1,11 @@
 use crate::catalog::{BlockCatalog, BlockShape};
 use crate::context_menu::{self, BlockContextMenu};
 use crate::drag::{self, ActiveStackDrag};
-use crate::inline_inputs::{self, InlineInputState, InlineKind};
+use crate::inline_inputs::{InlineInputState, InlineKind};
 use crate::layout::BlockLayout;
 use crate::ops;
 use crate::palette;
+use crate::reporters::{self, ExprRegistry, SlotDropTarget};
 use crate::shapes;
 use crate::snap::{self, SnapTarget};
 use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui, Vec2};
@@ -23,6 +24,7 @@ pub struct BlocksCanvas {
     pub active_drag: Option<ActiveStackDrag>,
     pub inline_inputs: InlineInputState,
     pub context_menu: Option<BlockContextMenu>,
+    pub exprs: ExprRegistry,
 }
 
 impl Default for BlocksCanvas {
@@ -31,7 +33,7 @@ impl Default for BlocksCanvas {
             pan: Vec2::new(32.0, 28.0), zoom: 1.0, selected_category: "motion".to_string(),
             selected_block_id: None, dragging_opcode: None, dropped_positions: HashMap::new(),
             z_order: Vec::new(), active_drag: None, inline_inputs: InlineInputState::default(),
-            context_menu: None,
+            context_menu: None, exprs: ExprRegistry::default(),
         }
     }
 }
@@ -45,11 +47,7 @@ impl BlocksCanvas {
         blocks: &mut HashMap<String, BlockDef>,
     ) -> bool {
         let mut modified = false;
-        if self.active_drag.as_ref().is_some_and(|d| !blocks.contains_key(&d.root_id)) {
-            self.active_drag = None;
-        }
-
-        // Header toolbar
+        if self.active_drag.as_ref().is_some_and(|d| !blocks.contains_key(&d.root_id)) { self.active_drag = None; }
         ui.horizontal(|ui| {
             ui.strong(format!("Bloques · {}", object_name));
             ui.separator();
@@ -62,27 +60,19 @@ impl BlocksCanvas {
             });
         });
         ui.separator();
-
-        // Category selector strip
         ui.horizontal_wrapped(|ui| {
             for cat in &catalog.categories {
-                let (fill, _) = catalog.colors_for_opcode(
-                    catalog.blocks_in_category(&cat.id).first().map(|b| b.opcode.as_str()).unwrap_or(""),
-                );
-                let active = self.selected_category == cat.id;
+                let (fill, _) = catalog.colors_for_opcode(catalog.blocks_in_category(&cat.id).first().map(|b| b.opcode.as_str()).unwrap_or(""));
                 let btn = egui::Button::new(egui::RichText::new(&cat.name).size(11.0).color(Color32::WHITE))
-                    .fill(if active { fill } else { fill.gamma_multiply(0.55) })
-                    .rounding(Rounding::same(5.0));
-                if ui.add(btn).clicked() {
-                    self.selected_category = cat.id.clone();
-                }
+                    .fill(if self.selected_category == cat.id { fill } else { fill.gamma_multiply(0.55) }).rounding(Rounding::same(5.0));
+                if ui.add(btn).clicked() { self.selected_category = cat.id.clone(); }
             }
         });
         ui.add_space(4.0);
 
         // Left palette panel + right pan/zoom canvas
         let (mut canvas_rect, mut palette_rect) = (Rect::NOTHING, Rect::NOTHING);
-        let mut palette_snap: Option<SnapTarget> = None;
+        let (mut palette_snap, mut expr_drop) = (None::<SnapTarget>, None::<SlotDropTarget>);
         let row_h = ui.available_height().max(180.0);
         ui.horizontal_top(|ui| {
             palette_rect = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
@@ -114,16 +104,27 @@ impl BlocksCanvas {
             if response.drag_started() && !press_on_input && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() && self.active_drag.is_none() {
                 if let Some(pos) = press_origin {
                     let single_only = ui.input(|i| i.modifiers.alt);
-                    if let Some((drag_state, detached)) = drag::try_begin_drag(
+                    if let Some(eh) = self.exprs.hit_test_embedded(pos).cloned() {
+                        drag::pin_auto_positions(&origins, &mut self.dropped_positions, rect.min, self.pan, self.zoom);
+                        reporters::detach_expr_from_parent(&eh.block_id, &eh.parent_id, &eh.slot_name, blocks, catalog);
+                        let ow = (eh.rect.min - rect.min - self.pan) / self.zoom;
+                        let wp = Pos2::new(ow.x, ow.y);
+                        self.dropped_positions.insert(eh.block_id.clone(), wp);
+                        drag::bring_to_front(&mut self.z_order, &eh.block_id);
+                        self.selected_block_id = Some(eh.block_id.clone());
+                        self.active_drag = Some(ActiveStackDrag {
+                            root_id: eh.block_id.clone(), grab_offset: (pos - rect.min - self.pan) / self.zoom - ow,
+                            world_pos: wp, subtree_ids: drag::collect_subtree_ids(&eh.block_id, blocks), snap_target: None,
+                        });
+                        modified = true;
+                        (origins, layouts_by_stack) = drag::layout_all_stacks(blocks, &self.dropped_positions, &self.z_order, self.active_drag.as_ref().map(|a| a.root_id.as_str()), rect.min, self.pan, self.zoom, catalog);
+                    } else if let Some((drag_state, detached)) = drag::try_begin_drag(
                         pos, &origins, &layouts_by_stack, blocks, &mut self.dropped_positions,
                         &mut self.z_order, &mut self.selected_block_id, rect.min, self.pan, self.zoom, single_only,
                     ) {
                         if detached { modified = true; }
                         self.active_drag = Some(drag_state);
-                        (origins, layouts_by_stack) = drag::layout_all_stacks(
-                            blocks, &self.dropped_positions, &self.z_order, self.active_drag.as_ref().map(|a| a.root_id.as_str()),
-                            rect.min, self.pan, self.zoom, catalog,
-                        );
+                        (origins, layouts_by_stack) = drag::layout_all_stacks(blocks, &self.dropped_positions, &self.z_order, self.active_drag.as_ref().map(|a| a.root_id.as_str()), rect.min, self.pan, self.zoom, catalog);
                     }
                 }
             }
@@ -202,29 +203,30 @@ impl BlocksCanvas {
             painter.rect_filled(rect, 6.0, ui.visuals().extreme_bg_color);
             self.draw_dot_grid(&painter, rect, ui.visuals().widgets.noninteractive.bg_stroke.color);
             self.inline_inputs.hits.clear();
+            self.exprs.clear();
 
             if layouts_by_stack.is_empty() {
-                painter.text(
-                    rect.center(),
-                    Align2::CENTER_CENTER,
-                    "Arrastra un bloque desde la paleta izquierda",
-                    FontId::proportional(13.0),
-                    ui.visuals().weak_text_color(),
-                );
+                painter.text(rect.center(), Align2::CENTER_CENTER, "Arrastra un bloque desde la paleta izquierda", FontId::proportional(13.0), ui.visuals().weak_text_color());
             } else {
                 let drag_id = self.active_drag.as_ref().map(|d| d.root_id.clone());
                 for (id, layouts) in &layouts_by_stack {
-                    if drag_id.as_deref() != Some(id.as_str()) {
-                        self.paint_layouts(&painter, catalog, blocks, layouts);
+                    if drag_id.as_deref() != Some(id.as_str()) { self.paint_layouts(&painter, catalog, blocks, layouts); }
+                }
+                if let Some(ptr) = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos()) {
+                    if let Some(d) = self.active_drag.as_ref() {
+                        let sh = blocks.get(&d.root_id).map(|b| drag::block_shape(b, catalog)).unwrap_or(BlockShape::Stack);
+                        expr_drop = reporters::find_expr_drop_target(ptr, sh, &d.subtree_ids, &self.exprs, blocks, catalog);
+                    } else if let Some(op) = self.dragging_opcode.as_deref() {
+                        let sh = catalog.get_block(op).map(|s| s.shape).unwrap_or(BlockShape::Stack);
+                        expr_drop = reporters::find_expr_drop_target(ptr, sh, &std::collections::HashSet::new(), &self.exprs, blocks, catalog);
                     }
                 }
+                if let Some(ed) = expr_drop.as_ref() { reporters::draw_expr_drop_highlight(&painter, ed, self.zoom); }
                 if let Some(target) = self.active_drag.as_ref().and_then(|d| d.snap_target.as_ref()).or(palette_snap.as_ref()) {
                     snap::draw_snap_preview(&painter, target, self.zoom);
                 }
                 if let Some(did) = drag_id.as_deref() {
-                    if let Some((_, layouts)) = layouts_by_stack.iter().find(|(id, _)| id == did) {
-                        self.paint_layouts(&painter, catalog, blocks, layouts);
-                    }
+                    if let Some((_, layouts)) = layouts_by_stack.iter().find(|(id, _)| id == did) { self.paint_layouts(&painter, catalog, blocks, layouts); }
                 }
             }
 
@@ -255,6 +257,9 @@ impl BlocksCanvas {
                 if over_trash {
                     if ops::delete_stack(&active.root_id, blocks, &mut self.dropped_positions, &mut self.z_order) > 0 { modified = true; }
                     if self.selected_block_id.as_deref() == Some(active.root_id.as_str()) { self.selected_block_id = None; }
+                } else if let Some(ref ed) = expr_drop {
+                    reporters::apply_expr_drop(&active.root_id, ed, blocks, &mut self.dropped_positions, &mut self.z_order, active.world_pos);
+                    modified = true;
                 } else if drag::finish_drag(active, blocks, &mut self.dropped_positions, &mut self.z_order, catalog) {
                     modified = true;
                 }
@@ -278,12 +283,12 @@ impl BlocksCanvas {
                     if canvas_rect.contains(pos) {
                         if let Some(spec) = catalog.get_block(&opcode) {
                             let new_id = palette::instantiate_block(spec, blocks);
-                            let snapped = palette_snap.as_ref().is_some_and(|t| {
-                                snap::apply_snap(&new_id, t, blocks, &mut self.dropped_positions, &mut self.z_order, catalog)
-                            });
-                            if !snapped {
-                                let world = (pos - canvas_rect.min - self.pan) / self.zoom;
-                                self.dropped_positions.insert(new_id.clone(), Pos2::new(world.x, world.y));
+                            let world = (pos - canvas_rect.min - self.pan) / self.zoom;
+                            let world_pos = Pos2::new(world.x, world.y);
+                            if let Some(ref ed) = expr_drop {
+                                reporters::apply_expr_drop(&new_id, ed, blocks, &mut self.dropped_positions, &mut self.z_order, world_pos);
+                            } else if !palette_snap.as_ref().is_some_and(|t| snap::apply_snap(&new_id, t, blocks, &mut self.dropped_positions, &mut self.z_order, catalog)) {
+                                self.dropped_positions.insert(new_id.clone(), world_pos);
                                 drag::bring_to_front(&mut self.z_order, &new_id);
                             }
                             self.selected_block_id = Some(new_id);
@@ -324,12 +329,12 @@ impl BlocksCanvas {
             match item.shape {
                 BlockShape::CBlock => {
                     shapes::draw_c_block_shape(painter, hdr, item.sub1_h, None, item.is_cap_bottom, self.zoom, fill, stroke);
-                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
+                    reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, 0);
                     self.paint_layouts(painter, catalog, blocks, &item.sub1);
                 }
                 BlockShape::CElse => {
                     shapes::draw_c_block_shape(painter, hdr, item.sub1_h, Some(item.sub2_h), item.is_cap_bottom, self.zoom, fill, stroke);
-                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
+                    reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, 0);
                     let mid_y = hdr.max.y + item.sub1_h + m.mid_bar_h * 0.5;
                     painter.text(Pos2::new(hdr.min.x + 10.0 * self.zoom, mid_y), Align2::LEFT_CENTER, "si no", mid_font.clone(), Color32::WHITE);
                     self.paint_layouts(painter, catalog, blocks, &item.sub1);
@@ -337,7 +342,7 @@ impl BlocksCanvas {
                 }
                 _ => {
                     shapes::draw_block_shape(painter, hdr, item.shape, self.zoom, fill, stroke);
-                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
+                    reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, 0);
                 }
             }
         }

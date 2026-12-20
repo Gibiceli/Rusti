@@ -257,7 +257,7 @@ pub fn paint_block_header(
             LabelSegment::Slot(name) => {
                 let (kind, is_field, val) = resolve_slot(block, spec, &name, blocks);
                 let disp = if kind == InlineKind::Dropdown {
-                    format!("{} ▾", if val.is_empty() { "..." } else { &val })
+                    if val.is_empty() { "...".to_string() } else { val.clone() }
                 } else if val.is_empty() { " ".to_string() } else { val.clone() };
                 let g = painter.layout_no_wrap(disp.clone(), pill_font.clone(), Color32::WHITE);
                 let pill_w = if kind == InlineKind::EmptyBool { 28.0 * zoom } else { (g.size().x + 12.0 * zoom).max(26.0 * zoom) };
@@ -271,7 +271,8 @@ pub fn paint_block_header(
                     InlineKind::Dropdown => {
                         painter.rect_filled(pr, Rounding::same(pill_h * 0.35), Color32::from_rgba_unmultiplied(0, 0, 0, 52));
                         painter.rect_stroke(pr, Rounding::same(pill_h * 0.35), Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 70)));
-                        painter.text(pr.center(), Align2::CENTER_CENTER, &disp, pill_font.clone(), Color32::WHITE);
+                        painter.text(Pos2::new(pr.min.x + 7.0 * zoom, pr.center().y), Align2::LEFT_CENTER, &disp, pill_font.clone(), Color32::WHITE);
+                        crate::reporters::draw_dropdown_arrow(painter, Pos2::new(pr.max.x - 8.5 * zoom, pr.center().y), 7.0 * zoom, Color32::WHITE);
                     }
                     InlineKind::Connected => {
                         painter.rect_filled(pr, Rounding::same(pill_h * 0.5), Color32::from_rgba_unmultiplied(0, 0, 0, 72));
