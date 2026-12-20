@@ -1,0 +1,9 @@
+/target
+/penguinmod-vanilla
+/rusti-mod
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+
+

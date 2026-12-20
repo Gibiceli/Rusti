@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rusti": {
+      "command": "F:\\Rusti-target\\debug\\rusti-mcp.exe",
+      "args": ["--project", "C:\\Users\\Usuario\\Rusti\\examples\\demo_rusti_folder"]
+    }
+  }
+}

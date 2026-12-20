@@ -1,0 +1,44 @@
+{
+  "broadcasts": {},
+  "comments": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1.0,
+      "dataFormat": "svg",
+      "file": "costumes/estrella.svg",
+      "name": "estrella",
+      "rotationCenterX": 24.0,
+      "rotationCenterY": 24.0
+    }
+  ],
+  "currentCostume": 0,
+  "customVars": [],
+  "direction": 179.94600000020094,
+  "draggable": false,
+  "extensionData": {},
+  "folder": "Coleccionables",
+  "hitbox": {
+    "debugVisible": true,
+    "height": 36,
+    "isTrigger": true,
+    "offsetX": 0,
+    "offsetY": 0,
+    "radius": 18,
+    "shape": "box",
+    "width": 36
+  },
+  "id": "b]XoEc[wxbl.R;h3T8ez",
+  "isStage": false,
+  "layerOrder": 3,
+  "lists": {},
+  "name": "Estrella",
+  "rotationStyle": "all around",
+  "size": 100,
+  "sounds": [],
+  "tags": [],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": 145,
+  "y": 45
+}

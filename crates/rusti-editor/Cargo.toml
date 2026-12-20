@@ -1,0 +1,12 @@
+[package]
+name = "rusti-editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eframe = { version = "0.30", default-features = false, features = ["glow", "default_fonts"] }
+rusti-player = { path = "../rusti-player", default-features = false }
+rusti-blocks = { path = "../rusti-blocks" }
+rfd = "0.15"
+serde_json.workspace = true

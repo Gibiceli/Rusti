@@ -1,0 +1,49 @@
+{
+  "object_id": "orb_star",
+  "custom_blocks": [],
+  "stacks": [
+    {
+      "id": "st_orb_update",
+      "x": 24.0,
+      "y": 24.0,
+      "hat": { "hat": "on_update" },
+      "blocks": [
+        {
+          "id": "b_check_touch",
+          "op": "if",
+          "condition": { "expr": "touching", "target": "player" },
+          "then_blocks": [
+            {
+              "id": "b_add_score",
+              "op": "change_var",
+              "name": "puntos",
+              "delta": { "expr": "literal", "value": 1 },
+              "global": true
+            },
+            {
+              "id": "b_move_random",
+              "op": "set_position",
+              "x": {
+                "expr": "random",
+                "min": { "expr": "literal", "value": -220 },
+                "max": { "expr": "literal", "value": 220 }
+              },
+              "y": {
+                "expr": "random",
+                "min": { "expr": "literal", "value": -120 },
+                "max": { "expr": "literal", "value": 120 }
+              }
+            },
+            {
+              "id": "b_log_hit",
+              "op": "log",
+              "message": { "expr": "literal", "value": "¡Estrella recogida! +1 punto" }
+            }
+          ],
+          "else_blocks": []
+        }
+      ]
+    }
+  ]
+}
+

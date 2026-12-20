@@ -1,0 +1,53 @@
+# Rusti Native — Micro-Tareas Atómicas
+
+Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo Orquesta), manteniendo cada archivo `.rs` ≤ 350 líneas, sin `wgpu`, sin `Rc`/`RefCell`, y con `cargo test --workspace` en verde al cerrar.
+
+---
+
+## Fase 1 — Editor Visual de Bloques (`crates/rusti-blocks`)
+
+- [ ] **Tarea 1.1 — Geometría Scratch de bloques Hat, Stack y Cap en `egui::Painter`:** crear `crates/rusti-blocks/src/shapes.rs` para dibujar muescas superior/inferior reales, sombrero curvo en `Hat` y base plana en `Cap`, reemplazando los rectángulos simples de `canvas.rs`.
+- [ ] **Tarea 1.2 — Bloques C (`control_forever`, `control_if`, `control_if_else`) con altura dinámica:** calcular medidas recursivas (layout pass puro sobre `HashMap<String, BlockDef>`) para dibujar brazos C que envuelvan exactamente `SUBSTACK` y `SUBSTACK2`.
+- [ ] **Tarea 1.3 — Paleta lateral y creación de bloques por arrastre:** añadir panel izquierdo de paleta filtrada por `selected_category` que permita arrastrar un `BlockSpec` de `assets/blocks_catalog.json` al lienzo generando un nuevo ID en `HashMap<String, BlockDef>`.
+- [ ] **Tarea 1.4 — Drag & drop de pilas y snapping magnético (`parent`/`next`/`SUBSTACK`):** mover pilas completas, calcular zona de encaje más cercana con vista previa de sombra y reconectar enlaces por ID sin referencias circulares.
+- [ ] **Tarea 1.5 — Inputs editables inline y guardado automático a `blocks.json`:** editar números, textos y menús desplegables directamente en cada bloque y persistir `objects/<Name>/blocks.json` desde `rusti-editor` actualizando `last_sig`.
+- [ ] **Tarea 1.6 — Reporteros ovalados y Booleanos hexagonales con auto-estiramiento y expulsión:** soportar encaje de `reporter`/`boolean` dentro de slots de inputs, expandiendo el ancho del bloque padre y expulsando el reporter previo al lienzo al soltar uno nuevo.
+- [ ] **Tarea 1.7 — Borrado, duplicado y menú contextual de bloques:** clic derecho (duplicar pila, eliminar bloque/pila) + papelera al arrastrar a la paleta + test unitario de integridad de enlaces (`parent`/`next`) tras editar.
+
+---
+
+## Fase 1.5 — UX del Editor y Exportación (`crates/rusti-editor`)
+
+- [ ] **Tarea 1.8 — Árbol real de carpetas y gestión de objetos en `rusti-editor`:** reemplazar la lista plana (`Dango [Jugador]`) por carpetas colapsables reales basadas en `object.folder`, botones para crear/duplicar/eliminar/renombrar objetos y carpetas, y reordenamiento respetando `objectsOrder` en `project.rusti.json`.
+- [ ] **Tarea 1.9 — Editor visual de Hitbox con vista previa 1:1 en `rusti-editor`:** añadir un botón "Editar Hitbox visual" en `inspector.rs` que abra una ventana modal con el disfraz real del objeto renderizado con zoom y la hitbox roja translúcida superpuesta en vivo al cambiar forma, tamaño, radio u offset (similar al modal anterior).
+- [ ] **Tarea 1.10 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
+
+---
+
+## Fase 2 — Bloque A: Núcleo de Juego 2D (`crates/rusti-player`)
+
+- [ ] **Tarea 2.1 — Pool de instancias/clones dinámicos por ID (`HashMap<u64, Instance>`) y cola diferida:** añadir `instance_create`, `instance_destroy`, `instance_exists`, `instance_count`, `depth` por instancia, etiquetas/grupos (`tags`) y variables locales por instancia (aplicando spawns/destroys al final del tick).
+- [ ] **Tarea 2.2 — Bloques de Matemática 2D:** implementar en `vm.rs` y `assets/blocks_catalog.json`: `lerp`, `clamp`, `lengthdir_x`, `lengthdir_y`, `point_direction`, `point_distance`, `choose`, `sign`, `random_range` y `merge_color` + tests unitarios.
+- [ ] **Tarea 2.3 — Input avanzado (`just_pressed`, `just_released`) y colisiones por grupo y línea:** añadir historial de teclas frame-anterior en `InputState`, `collision_group(tag)` y `collision_line(x1, y1, x2, y2, tag)` en `physics.rs` + tests.
+- [ ] **Tarea 2.4 — Audio nativo en Rust con `kira`:** crear `crates/rusti-player/src/audio.rs` (opcional bajo feature o siempre disponible en player) soportando `.wav`/`.ogg`, loop, `pitch`, rampas de volumen (`fade`), `pause`/`resume`, `stop` y `track_position` para sincronizar ataques con música.
+- [ ] **Tarea 2.5 — Listas y diccionarios en `vm.rs`:** soportar operaciones de listas (`add`, `get`, `delete`, `len`, `shuffle`) y mapas clave-valor (`map_set`, `map_get`, `map_has`) para diálogos, inventario y patrones de jefes.
+
+---
+
+## Fase 3 — Bloque B: Renderizado GPU Avanzado y Texto (`crates/rusti-player`)
+
+- [ ] **Tarea 3.1 — Propiedades visuales por instancia (`alpha`, `scale_x`, `scale_y`, `tint` RGB, flash/fog blanco):** extender `SpriteState` y `renderer.rs` para aplicar tinte por vértice, opacidad, escala no uniforme y flash de daño sin romper compatibilidad con `.rusti`.
+- [ ] **Tarea 3.2 — Blend modes (`normal`, `add`, `subtract`) y primitivas 2D:** añadir comandos de dibujo (`draw_rect`, `draw_line`, `draw_circle`, `draw_triangle`) y soporte de blend modes en OpenGL `glow`.
+- [ ] **Tarea 3.3 — Nine-Slice y capa `Draw GUI` fija:** añadir metadato `nineSlice: { l, r, t, b }` a disfraces para escalar cajas RPG sin deformar bordes, y pase de dibujo `Draw GUI` independiente de la cámara.
+- [ ] **Tarea 3.4 — Surfaces / FBO (`surface_create`, `set_target`, `draw_surface`):** crear manejador de framebuffers OpenGL `glow` en `crates/rusti-player/src/surface.rs` para recortar cajas de batalla, reflejos y trails.
+- [ ] **Tarea 3.5 — Renderizado de Texto con fuentes bitmap/pixel:** crear `crates/rusti-player/src/text.rs` con fuentes bitmap, alineación (`halign`/`valign`), `string_width`, word-wrap y soporte para efecto máquina de escribir.
+
+---
+
+## Fase 4 — Bloque C: Sprites/Animaciones (XML/Atlas) y Escenas + Tilemap tipo GameMaker (`rusti-editor` + `rusti-player`)
+
+- [ ] **Tarea 4.1 — Modelo de Atlas/XML (`TextureAtlas` Sparrow/Starling) y SpriteStrips:** crear parser XML ligero en `rusti-player` que lea `<SubTexture name x y width height frameX frameY/>` y guarde animaciones nombradas con `fps` propio (Delta Time) en `object.json`.
+- [ ] **Tarea 4.2 — Editor nativo de Sprites y Animaciones en `rusti-editor`:** vista previa animada en vivo, importador de XML/SpriteStrip, selector visual de pivote (`ox, oy`), edición de Nine-Slice y hitbox superpuesta sobre el frame real.
+- [ ] **Tarea 4.3 — Múltiples Escenas (Rooms) con capas por `depth`:** añadir carpeta `rooms/<nombre>.room.json` con resolución configurable (`640×480`, `1280×720`, etc.), lista de capas (`Background`, `Tilemap`, `Instances`, `GUI`) y opcode `room_goto`.
+- [ ] **Tarea 4.4 — Editor nativo de Escenas y Tilemap tipo GameMaker en `rusti-editor`:** lienzo de sala con paleta de tilesets de imagen (recorte por grid + flip/mirror/rotate), pintura con brocha/relleno por capa y colocación visual de instancias iniciales.
+

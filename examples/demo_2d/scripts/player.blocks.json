@@ -1,0 +1,156 @@
+{
+  "object_id": "player",
+  "custom_blocks": [
+    {
+      "name": "mover_con_teclado",
+      "params": [],
+      "description": "Control suave con WASD y flechas usando delta time"
+    }
+  ],
+  "stacks": [
+    {
+      "id": "st_start",
+      "x": 24.0,
+      "y": 24.0,
+      "hat": { "hat": "on_start" },
+      "blocks": [
+        {
+          "id": "b_log_start",
+          "op": "log",
+          "message": { "expr": "literal", "value": "Demo Rusti iniciado a 60+ FPS nativos" }
+        }
+      ]
+    },
+    {
+      "id": "st_update",
+      "x": 24.0,
+      "y": 140.0,
+      "hat": { "hat": "on_update" },
+      "blocks": [
+        {
+          "id": "b_call_move",
+          "op": "call_custom",
+          "name": "mover_con_teclado",
+          "args": []
+        },
+        {
+          "id": "b_bounce",
+          "op": "bounce_on_edge"
+        }
+      ]
+    },
+    {
+      "id": "st_custom_move",
+      "x": 24.0,
+      "y": 280.0,
+      "hat": { "hat": "on_custom", "name": "mover_con_teclado", "params": [] },
+      "blocks": [
+        {
+          "id": "b_right",
+          "op": "if",
+          "condition": {
+            "expr": "binary",
+            "op": "or",
+            "left": { "expr": "key_down", "key": "d" },
+            "right": { "expr": "key_down", "key": "right" }
+          },
+          "then_blocks": [
+            {
+              "id": "b_mr",
+              "op": "move_by",
+              "dx": {
+                "expr": "binary",
+                "op": "mul",
+                "left": { "expr": "var", "name": "velocidad" },
+                "right": { "expr": "delta_time" }
+              },
+              "dy": { "expr": "literal", "value": 0.0 }
+            }
+          ],
+          "else_blocks": []
+        },
+        {
+          "id": "b_left",
+          "op": "if",
+          "condition": {
+            "expr": "binary",
+            "op": "or",
+            "left": { "expr": "key_down", "key": "a" },
+            "right": { "expr": "key_down", "key": "left" }
+          },
+          "then_blocks": [
+            {
+              "id": "b_ml",
+              "op": "move_by",
+              "dx": {
+                "expr": "unary",
+                "op": "neg",
+                "operand": {
+                  "expr": "binary",
+                  "op": "mul",
+                  "left": { "expr": "var", "name": "velocidad" },
+                  "right": { "expr": "delta_time" }
+                }
+              },
+              "dy": { "expr": "literal", "value": 0.0 }
+            }
+          ],
+          "else_blocks": []
+        },
+        {
+          "id": "b_up",
+          "op": "if",
+          "condition": {
+            "expr": "binary",
+            "op": "or",
+            "left": { "expr": "key_down", "key": "w" },
+            "right": { "expr": "key_down", "key": "up" }
+          },
+          "then_blocks": [
+            {
+              "id": "b_mu",
+              "op": "move_by",
+              "dx": { "expr": "literal", "value": 0.0 },
+              "dy": {
+                "expr": "unary",
+                "op": "neg",
+                "operand": {
+                  "expr": "binary",
+                  "op": "mul",
+                  "left": { "expr": "var", "name": "velocidad" },
+                  "right": { "expr": "delta_time" }
+                }
+              }
+            }
+          ],
+          "else_blocks": []
+        },
+        {
+          "id": "b_down",
+          "op": "if",
+          "condition": {
+            "expr": "binary",
+            "op": "or",
+            "left": { "expr": "key_down", "key": "s" },
+            "right": { "expr": "key_down", "key": "down" }
+          },
+          "then_blocks": [
+            {
+              "id": "b_md",
+              "op": "move_by",
+              "dx": { "expr": "literal", "value": 0.0 },
+              "dy": {
+                "expr": "binary",
+                "op": "mul",
+                "left": { "expr": "var", "name": "velocidad" },
+                "right": { "expr": "delta_time" }
+              }
+            }
+          ],
+          "else_blocks": []
+        }
+      ]
+    }
+  ]
+}
+

@@ -1,0 +1,25 @@
+{
+  "object_id": "hud_score",
+  "custom_blocks": [],
+  "stacks": [
+    {
+      "id": "st_hud_update",
+      "x": 24.0,
+      "y": 24.0,
+      "hat": { "hat": "on_update" },
+      "blocks": [
+        {
+          "id": "b_set_score_text",
+          "op": "set_text",
+          "text": {
+            "expr": "binary",
+            "op": "concat",
+            "left": { "expr": "literal", "value": "Puntos: " },
+            "right": { "expr": "global_var", "name": "puntos" }
+          }
+        }
+      ]
+    }
+  ]
+}
+

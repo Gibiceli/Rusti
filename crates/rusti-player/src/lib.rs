@@ -1,0 +1,260 @@
+pub mod costume;
+pub mod physics;
+pub mod project;
+pub mod vm;
+
+#[cfg(feature = "gui")]
+pub mod renderer;
+
+pub use project::{HitboxConfig, RustiProject, TilemapData};
+pub use vm::RustiEngine;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::collections::HashMap;
+    use std::path::Path;
+
+    fn make_engine_with_blocks(
+        hitbox: HitboxConfig,
+        blocks_json: serde_json::Value,
+    ) -> RustiEngine {
+        let mut blocks = HashMap::new();
+        for (id, val) in blocks_json.as_object().unwrap() {
+            let opcode = val["opcode"].as_str().unwrap().to_string();
+            let next = val.get("next").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let parent = val.get("parent").and_then(|v| v.as_str()).map(|s| s.to_string());
+            let inputs = val
+                .get("inputs")
+                .and_then(|v| v.as_object())
+                .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default();
+            let fields = val
+                .get("fields")
+                .and_then(|v| v.as_object())
+                .map(|m| m.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default();
+            let top_level = val.get("topLevel").and_then(|v| v.as_bool()).unwrap_or(false);
+            blocks.insert(
+                id.clone(),
+                project::BlockDef {
+                    opcode,
+                    next,
+                    parent,
+                    inputs,
+                    fields,
+                    top_level,
+                    shadow: false,
+                },
+            );
+        }
+
+        let sprite = project::SpriteDef {
+            name: "Dango".to_string(),
+            is_stage: false,
+            folder: "Jugador".to_string(),
+            hitbox,
+            x: 0.0,
+            y: 0.0,
+            size: 100.0,
+            direction: 90.0,
+            visible: true,
+            layer_order: 1,
+            current_costume: 0,
+            rotation_style: "all around".to_string(),
+            variables: HashMap::new(),
+            costumes: Vec::new(),
+            blocks,
+        };
+
+        let proj = RustiProject {
+            name: "Test".to_string(),
+            root_path: Path::new(".").to_path_buf(),
+            settings: project::ProjectSettings::default(),
+            objects: vec![sprite],
+            tilemaps: vec![project::TilemapData {
+                name: "m1".to_string(),
+                tile_size: 32.0,
+                cols: 15,
+                rows: 12,
+                palette: vec![
+                    project::TilePaletteEntry {
+                        id: 0,
+                        name: "Vacío".to_string(),
+                        color: None,
+                        solid: false,
+                    },
+                    project::TilePaletteEntry {
+                        id: 1,
+                        name: "Piedra".to_string(),
+                        color: Some("#4a5d54".to_string()),
+                        solid: true,
+                    },
+                ],
+                layers: vec![project::TileLayer {
+                    id: "colision".to_string(),
+                    name: "Colisión".to_string(),
+                    visible: true,
+                    solid: true,
+                    data: vec![0; 15 * 12],
+                }],
+            }],
+        };
+
+        RustiEngine::from_project(proj)
+    }
+
+    #[test]
+    fn delta_time_moves_same_distance_at_30_60_120_fps() {
+        let blocks = json!({
+            "hat": { "opcode": "event_whenflagclicked", "next": "loop", "topLevel": true },
+            "loop": { "opcode": "control_forever", "parent": "hat", "inputs": { "SUBSTACK": [2, "mv"] } },
+            "mv": { "opcode": "rustiTime_moveWithDt", "parent": "loop", "inputs": { "PX_SEG": [1, [4, "180"]] } }
+        });
+
+        let mut distances = Vec::new();
+        for fps in [30usize, 60, 120] {
+            let mut eng = make_engine_with_blocks(HitboxConfig::default(), blocks.clone());
+            eng.start_green_flag();
+            let dt = 1.0 / (fps as f32);
+            for _ in 0..fps {
+                eng.step(dt);
+            }
+            distances.push(eng.sprites[0].x);
+        }
+
+        for d in &distances {
+            assert!(
+                (*d - 180.0).abs() < 0.1,
+                "Expected ~180px after 1s, got {} (all: {:?})",
+                d,
+                distances
+            );
+        }
+    }
+
+    #[test]
+    fn optional_hitbox_none_never_bounces_and_circle_bounces_at_border() {
+        let blocks = json!({
+            "hat": { "opcode": "event_whenflagclicked", "next": "bounce", "topLevel": true },
+            "bounce": { "opcode": "motion_ifonedgebounce", "parent": "hat" }
+        });
+
+        // shape = none -> never bounces even far past edge
+        let mut eng_none = make_engine_with_blocks(HitboxConfig::default(), blocks.clone());
+        eng_none.sprites[0].x = 230.0;
+        eng_none.sprites[0].direction = 90.0;
+        eng_none.start_green_flag();
+        eng_none.step(1.0 / 60.0);
+        assert_eq!(eng_none.sprites[0].x, 230.0);
+        assert_eq!(eng_none.sprites[0].direction, 90.0);
+
+        // shape = circle (radius 25) at x=230 -> right edge 255 > 240 -> bounces to x=215, dir=-90
+        let circle_hb = HitboxConfig {
+            shape: "circle".to_string(),
+            radius: 25.0,
+            ..Default::default()
+        };
+        let mut eng_circle = make_engine_with_blocks(circle_hb, blocks);
+        eng_circle.sprites[0].x = 230.0;
+        eng_circle.sprites[0].direction = 90.0;
+        eng_circle.start_green_flag();
+        eng_circle.step(1.0 / 60.0);
+        assert!((eng_circle.sprites[0].x - 215.0).abs() < 0.1);
+        assert!((eng_circle.sprites[0].direction + 90.0).abs() < 0.1);
+    }
+
+    #[test]
+    fn tilemap_solid_collision_and_camera_smooth_follow() {
+        let hb = HitboxConfig {
+            shape: "box".to_string(),
+            width: 30.0,
+            height: 30.0,
+            ..Default::default()
+        };
+        let blocks = json!({
+            "hat": { "opcode": "event_whenflagclicked", "next": "cam", "topLevel": true },
+            "cam": {
+                "opcode": "pmCamera_followTargetSmooth",
+                "parent": "hat",
+                "inputs": {
+                    "TARGET": [1, [10, "Dango"]],
+                    "SMOOTH": [1, [4, "0.5"]]
+                }
+            }
+        });
+        let mut eng = make_engine_with_blocks(hb, blocks);
+        eng.sprites[0].x = 100.0;
+        eng.sprites[0].y = 40.0;
+        eng.start_green_flag();
+        eng.step(1.0 / 60.0);
+        assert!((eng.camera.x - 50.0).abs() < 0.1);
+        assert!((eng.camera.y - 20.0).abs() < 0.1);
+
+        // Air cell is not solid
+        assert!(!physics::is_hitbox_touching_solid(
+            0.0,
+            0.0,
+            100.0,
+            &eng.sprites[0].hitbox,
+            &eng.tilemaps[0]
+        ));
+        // Place solid tile at world (0,0)
+        let (col, row) = physics::world_to_tile(0.0, 0.0, &eng.tilemaps[0]);
+        eng.tilemaps[0].set_tile("colision", col, row, 1);
+        assert!(physics::is_hitbox_touching_solid(
+            0.0,
+            0.0,
+            100.0,
+            &eng.sprites[0].hitbox,
+            &eng.tilemaps[0]
+        ));
+    }
+
+    #[test]
+    fn rasterizes_dango_svg_with_real_colors() {
+        let dango_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/demo_rusti_folder/objects/Dango/costumes/dango.svg");
+        let img = costume::load_costume_image(&dango_path, "svg");
+        assert!(img.width >= 64 && img.height >= 64);
+
+        let mut opaque_count = 0usize;
+        let mut found_pink = false;
+        let mut found_yellow = false;
+        let mut found_green = false;
+        for px in img.rgba.chunks_exact(4) {
+            if px[3] > 200 {
+                opaque_count += 1;
+                if px[0] > 235 && px[1] > 160 && px[2] > 210 {
+                    found_pink = true;
+                }
+                if px[0] > 235 && px[1] > 200 && px[2] < 155 {
+                    found_yellow = true;
+                }
+                if px[0] < 190 && px[1] > 195 && px[2] < 160 {
+                    found_green = true;
+                }
+            }
+        }
+        assert!(opaque_count > 500, "Expected opaque dango pixels, got {}", opaque_count);
+        assert!(found_pink, "Expected pink dango ball (#fcb1e3)");
+        assert!(found_yellow, "Expected yellow dango ball (#ffd983)");
+        assert!(found_green, "Expected green dango ball (#a6d388)");
+    }
+
+    #[test]
+    fn loads_demo_rusti_folder_cleanly() {
+        let demo_path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/demo_rusti_folder");
+        if demo_path.is_dir() {
+            let mut eng = RustiEngine::load_from_folder(&demo_path).unwrap();
+            assert!(!eng.sprites.is_empty());
+            eng.start_green_flag();
+            eng.step(1.0 / 60.0);
+            let snap = eng.snapshot_json();
+            assert_eq!(snap["ticks"], 1);
+        }
+    }
+}
+

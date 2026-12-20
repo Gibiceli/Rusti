@@ -1,0 +1,154 @@
+{
+  "hat_flag": {
+    "opcode": "event_whenflagclicked",
+    "next": "loop_main",
+    "parent": null,
+    "inputs": {},
+    "fields": {},
+    "shadow": false,
+    "topLevel": true,
+    "x": 80,
+    "y": 60
+  },
+  "loop_main": {
+    "opcode": "control_forever",
+    "next": null,
+    "parent": "hat_flag",
+    "inputs": {
+      "SUBSTACK": [2, "if_right"]
+    },
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  },
+
+  "if_right": {
+    "opcode": "control_if",
+    "next": "if_left",
+    "parent": "loop_main",
+    "inputs": {
+      "CONDITION": [2, "or_right"],
+      "SUBSTACK": [2, "move_right"]
+    },
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  },
+  "or_right": {
+    "opcode": "operator_or",
+    "inputs": {
+      "OPERAND1": [2, "key_arrow_right"],
+      "OPERAND2": [2, "key_d"]
+    },
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_arrow_right": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha derecha"]] }, "fields": {} },
+  "key_d": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "d"]] }, "fields": {} },
+  "move_right": {
+    "opcode": "rustiTime_changeXYWithDt",
+    "next": null,
+    "inputs": { "VX": [1, [4, "200"]], "VY": [1, [4, "0"]] },
+    "fields": {}
+  },
+
+  "if_left": {
+    "opcode": "control_if",
+    "next": "if_up",
+    "parent": "if_right",
+    "inputs": {
+      "CONDITION": [2, "or_left"],
+      "SUBSTACK": [2, "move_left"]
+    },
+    "fields": {}
+  },
+  "or_left": {
+    "opcode": "operator_or",
+    "inputs": {
+      "OPERAND1": [2, "key_arrow_left"],
+      "OPERAND2": [2, "key_a"]
+    },
+    "fields": {}
+  },
+  "key_arrow_left": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha izquierda"]] }, "fields": {} },
+  "key_a": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "a"]] }, "fields": {} },
+  "move_left": {
+    "opcode": "rustiTime_changeXYWithDt",
+    "next": null,
+    "inputs": { "VX": [1, [4, "-200"]], "VY": [1, [4, "0"]] },
+    "fields": {}
+  },
+
+  "if_up": {
+    "opcode": "control_if",
+    "next": "if_down",
+    "parent": "if_left",
+    "inputs": {
+      "CONDITION": [2, "or_up"],
+      "SUBSTACK": [2, "move_up"]
+    },
+    "fields": {}
+  },
+  "or_up": {
+    "opcode": "operator_or",
+    "inputs": {
+      "OPERAND1": [2, "key_arrow_up"],
+      "OPERAND2": [2, "key_w"]
+    },
+    "fields": {}
+  },
+  "key_arrow_up": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha arriba"]] }, "fields": {} },
+  "key_w": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "w"]] }, "fields": {} },
+  "move_up": {
+    "opcode": "rustiTime_changeXYWithDt",
+    "next": null,
+    "inputs": { "VX": [1, [4, "0"]], "VY": [1, [4, "200"]] },
+    "fields": {}
+  },
+
+  "if_down": {
+    "opcode": "control_if",
+    "next": "edge_bounce",
+    "parent": "if_up",
+    "inputs": {
+      "CONDITION": [2, "or_down"],
+      "SUBSTACK": [2, "move_down"]
+    },
+    "fields": {}
+  },
+  "or_down": {
+    "opcode": "operator_or",
+    "inputs": {
+      "OPERAND1": [2, "key_arrow_down"],
+      "OPERAND2": [2, "key_s"]
+    },
+    "fields": {}
+  },
+  "key_arrow_down": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha abajo"]] }, "fields": {} },
+  "key_s": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "s"]] }, "fields": {} },
+  "move_down": {
+    "opcode": "rustiTime_changeXYWithDt",
+    "next": null,
+    "inputs": { "VX": [1, [4, "0"]], "VY": [1, [4, "-200"]] },
+    "fields": {}
+  },
+
+  "edge_bounce": {
+    "opcode": "motion_ifonedgebounce",
+    "next": "cam_follow",
+    "parent": "if_down",
+    "inputs": {},
+    "fields": {}
+  },
+  "cam_follow": {
+    "opcode": "pmCamera_followTargetSmooth",
+    "next": null,
+    "parent": "edge_bounce",
+    "inputs": {
+      "TARGET": [1, [10, "Dango"]],
+      "SMOOTH": [1, [4, "0.08"]]
+    },
+    "fields": {}
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "broadcasts": {},
+  "comments": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/nube.svg",
+      "name": "nube",
+      "rotationCenterX": 48,
+      "rotationCenterY": 24
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 90,
+  "draggable": false,
+  "folder": "Decoracion",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 48.0,
+    "isTrigger": false,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 24.0,
+    "shape": "none",
+    "width": 96.0
+  },
+  "isStage": false,
+  "layerOrder": 1,
+  "lists": {},
+  "name": "Nube",
+  "rotationStyle": "don't rotate",
+  "size": 100,
+  "sounds": [],
+  "tags": [
+    "decor"
+  ],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": -180,
+  "y": 125
+}

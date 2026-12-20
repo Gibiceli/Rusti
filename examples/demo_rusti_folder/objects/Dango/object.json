@@ -1,0 +1,47 @@
+{
+  "broadcasts": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/dango.svg",
+      "name": "dango",
+      "rotationCenterX": 44,
+      "rotationCenterY": 44
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 90.0,
+  "draggable": false,
+  "folder": "Jugador",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 52.0,
+    "isTrigger": false,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 24.0,
+    "shape": "none",
+    "width": 52.0
+  },
+  "isStage": false,
+  "layerOrder": 2,
+  "lists": {},
+  "name": "Dango",
+  "rotationStyle": "all around",
+  "size": 100.0,
+  "sounds": [],
+  "tags": [
+    "player"
+  ],
+  "variables": {
+    "var_velocidad": [
+      "velocidad",
+      200
+    ]
+  },
+  "visible": true,
+  "volume": 100,
+  "x": -110.0,
+  "y": 40.0
+}

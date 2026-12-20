@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rusti-core",
+    "crates/rusti-runtime",
+    "crates/rusti-editor",
+    "crates/rusti-mcp",
+    "crates/rusti-player",
+    "crates/rusti-desktop",
+    "crates/rusti-blocks",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+thiserror = "2.0"
+uuid = { version = "1.11", features = ["v4", "serde"] }
+

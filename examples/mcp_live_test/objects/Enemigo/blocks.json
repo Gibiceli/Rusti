@@ -1,0 +1,157 @@
+{
+  "%": {
+    "fields": {
+      "VARIABLE": [
+        "golpes",
+        "v_golpes",
+        ""
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          4,
+          "1"
+        ]
+      ]
+    },
+    "next": "(",
+    "opcode": "data_changevariableby",
+    "parent": "u",
+    "shadow": false,
+    "topLevel": false
+  },
+  "(": {
+    "fields": {},
+    "inputs": {
+      "BROADCAST_INPUT": [
+        1,
+        [
+          11,
+          "golpe",
+          "b_golpe"
+        ]
+      ]
+    },
+    "next": "ar",
+    "opcode": "event_broadcast",
+    "parent": "%",
+    "shadow": false,
+    "topLevel": false
+  },
+  ")": {
+    "fields": {},
+    "inputs": {},
+    "next": "u",
+    "opcode": "motion_ifonedgebounce",
+    "parent": "*",
+    "shadow": false,
+    "topLevel": false
+  },
+  "*": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "175"
+        ]
+      ]
+    },
+    "next": ")",
+    "opcode": "rustiTime_moveWithDt",
+    "parent": "+",
+    "shadow": false,
+    "topLevel": false
+  },
+  "+": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "*"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "a",
+    "shadow": false,
+    "topLevel": false
+  },
+  ",": {
+    "fields": {},
+    "inputs": {
+      "TOUCHINGOBJECTMENU": [
+        1,
+        "as"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_touchingobject",
+    "parent": "u",
+    "shadow": false,
+    "topLevel": false
+  },
+  "a": {
+    "fields": {},
+    "inputs": {},
+    "next": "+",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "ar": {
+    "fields": {},
+    "inputs": {
+      "DURATION": [
+        1,
+        [
+          4,
+          "0.6"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "control_wait",
+    "parent": "(",
+    "shadow": false,
+    "topLevel": false
+  },
+  "as": {
+    "fields": {
+      "TOUCHINGOBJECTMENU": [
+        "Dango",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_touchingobjectmenu",
+    "parent": ",",
+    "shadow": true,
+    "topLevel": false
+  },
+  "u": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        ","
+      ],
+      "SUBSTACK": [
+        2,
+        "%"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": ")",
+    "shadow": false,
+    "topLevel": false
+  }
+}

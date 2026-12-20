@@ -1,0 +1,52 @@
+{
+  "broadcasts": {
+    "b_golpe": "golpe",
+    "b_punto": "punto"
+  },
+  "comments": {},
+  "costumes": [
+    {
+      "dataFormat": "svg",
+      "file": "costumes/backdrop1.svg",
+      "name": "backdrop1",
+      "rotationCenterX": 240.0,
+      "rotationCenterY": 180.0
+    }
+  ],
+  "currentCostume": 0,
+  "customVars": [],
+  "extensionData": {},
+  "folder": "",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 64,
+    "isTrigger": false,
+    "offsetX": 0,
+    "offsetY": 0,
+    "radius": 32,
+    "shape": "none",
+    "width": 64
+  },
+  "id": "3^IyL~*Ch|`MZ%Uzndw8",
+  "isStage": true,
+  "layerOrder": 0,
+  "lists": {},
+  "name": "Stage",
+  "sounds": [],
+  "tags": [],
+  "tempo": 60,
+  "textToSpeechLanguage": null,
+  "variables": {
+    "v_golpes": [
+      "golpes",
+      35
+    ],
+    "v_puntos": [
+      "puntos",
+      0
+    ]
+  },
+  "videoState": "on",
+  "videoTransparency": 50,
+  "volume": 100
+}

@@ -1,0 +1,15 @@
+{
+  "id": "hud_score",
+  "name": "Marcador",
+  "folder": "UI",
+  "parent": null,
+  "visible": true,
+  "z_index": 20,
+  "transform": { "x": 0.0, "y": -165.0, "rotation": 0.0, "scale_x": 1.0, "scale_y": 1.0 },
+  "color": { "r": 99, "g": 179, "b": 123, "a": 255 },
+  "visual": { "kind": "text", "content": "Puntos: 0", "font_size": 24.0 },
+  "collider": null,
+  "variables": {},
+  "tags": ["ui"]
+}
+

@@ -1,0 +1,15 @@
+{
+  "id": "orb_star",
+  "name": "Estrella",
+  "folder": "Juego",
+  "parent": null,
+  "visible": true,
+  "z_index": 5,
+  "transform": { "x": 120.0, "y": 20.0, "rotation": 0.0, "scale_x": 1.0, "scale_y": 1.0 },
+  "color": { "r": 212, "g": 163, "b": 89, "a": 255 },
+  "visual": { "kind": "circle", "radius": 20.0 },
+  "collider": { "width": 40.0, "height": 40.0, "is_trigger": true },
+  "variables": {},
+  "tags": ["collectible"]
+}
+

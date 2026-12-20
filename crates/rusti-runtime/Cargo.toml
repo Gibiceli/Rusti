@@ -1,0 +1,10 @@
+[package]
+name = "rusti-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusti-core = { path = "../rusti-core" }
+serde.workspace = true
+

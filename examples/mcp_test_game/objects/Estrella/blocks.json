@@ -1,0 +1,222 @@
+{
+  "add_pt": {
+    "fields": {
+      "VARIABLE": [
+        "puntos",
+        "v_puntos"
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          4,
+          "1"
+        ]
+      ]
+    },
+    "next": "bcast_pt",
+    "opcode": "data_changevariableby",
+    "parent": "if_touch",
+    "shadow": false,
+    "topLevel": false
+  },
+  "bcast_pt": {
+    "fields": {},
+    "inputs": {
+      "BROADCAST_INPUT": [
+        1,
+        [
+          11,
+          "punto",
+          "b_punto"
+        ]
+      ]
+    },
+    "next": "tp_star",
+    "opcode": "event_broadcast",
+    "parent": "add_pt",
+    "shadow": false,
+    "topLevel": false
+  },
+  "hat_flag": {
+    "fields": {},
+    "inputs": {},
+    "next": "loop_star",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "if_touch": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "touch_dango"
+      ],
+      "SUBSTACK": [
+        2,
+        "add_pt"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "spin_star",
+    "shadow": false,
+    "topLevel": false
+  },
+  "loop_star": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "spin_star"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "hat_flag",
+    "shadow": false,
+    "topLevel": false
+  },
+  "rx": {
+    "fields": {},
+    "inputs": {
+      "FROM": [
+        1,
+        [
+          4,
+          "-190"
+        ]
+      ],
+      "TO": [
+        1,
+        [
+          4,
+          "190"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_random",
+    "parent": "tp_star",
+    "shadow": false,
+    "topLevel": false
+  },
+  "ry": {
+    "fields": {},
+    "inputs": {
+      "FROM": [
+        1,
+        [
+          4,
+          "-130"
+        ]
+      ],
+      "TO": [
+        1,
+        [
+          4,
+          "130"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_random",
+    "parent": "tp_star",
+    "shadow": false,
+    "topLevel": false
+  },
+  "spin_dt": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "90"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_speedWithDt",
+    "parent": "spin_star",
+    "shadow": false,
+    "topLevel": false
+  },
+  "spin_star": {
+    "fields": {},
+    "inputs": {
+      "DEGREES": [
+        3,
+        "spin_dt",
+        [
+          4,
+          "15"
+        ]
+      ]
+    },
+    "next": "if_touch",
+    "opcode": "motion_turnright",
+    "parent": "loop_star",
+    "shadow": false,
+    "topLevel": false
+  },
+  "touch_dango": {
+    "fields": {},
+    "inputs": {
+      "TOUCHINGOBJECTMENU": [
+        1,
+        "touch_dango_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_touchingobject",
+    "parent": "if_touch",
+    "shadow": false,
+    "topLevel": false
+  },
+  "touch_dango_menu": {
+    "fields": {
+      "TOUCHINGOBJECTMENU": [
+        "Dango",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_touchingobjectmenu",
+    "parent": "touch_dango",
+    "shadow": true,
+    "topLevel": false
+  },
+  "tp_star": {
+    "fields": {},
+    "inputs": {
+      "X": [
+        3,
+        "rx",
+        [
+          4,
+          "0"
+        ]
+      ],
+      "Y": [
+        3,
+        "ry",
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_gotoxy",
+    "parent": "bcast_pt",
+    "shadow": false,
+    "topLevel": false
+  }
+}

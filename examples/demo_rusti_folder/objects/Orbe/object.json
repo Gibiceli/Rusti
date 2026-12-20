@@ -1,0 +1,42 @@
+{
+  "broadcasts": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/orbe.svg",
+      "name": "orbe",
+      "rotationCenterX": 24,
+      "rotationCenterY": 24
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 62.0,
+  "draggable": false,
+  "folder": "Demo",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 40.0,
+    "isTrigger": true,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 20.0,
+    "shape": "circle",
+    "width": 40.0
+  },
+  "isStage": false,
+  "layerOrder": 3,
+  "lists": {},
+  "name": "Orbe",
+  "rotationStyle": "all around",
+  "size": 100.0,
+  "sounds": [],
+  "tags": [
+    "patrol"
+  ],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": 90.0,
+  "y": 90.0
+}

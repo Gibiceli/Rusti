@@ -1,0 +1,26 @@
+{
+  "extensions": [
+    "pmCamera",
+    "rustiTime"
+  ],
+  "format": "rusti-project",
+  "formatVersion": 1,
+  "meta": {
+    "agent": "Rusti-MCP",
+    "semver": "3.0.0",
+    "vm": "0.2.0"
+  },
+  "monitors": [],
+  "name": "Dango Collector (MCP Test)",
+  "objectsOrder": [
+    "Stage",
+    "Nube",
+    "Dango",
+    "Estrella",
+    "Enemigo"
+  ],
+  "settings": {
+    "fpsMode": "delta_time",
+    "targetFps": 60
+  }
+}

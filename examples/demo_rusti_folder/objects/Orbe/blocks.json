@@ -1,0 +1,45 @@
+{
+  "hat_flag": {
+    "opcode": "event_whenflagclicked",
+    "next": "patrol_loop",
+    "parent": null,
+    "inputs": {},
+    "fields": {},
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "patrol_loop": {
+    "opcode": "control_forever",
+    "next": null,
+    "parent": "hat_flag",
+    "inputs": {
+      "SUBSTACK": [2, "patrol_move"]
+    },
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  },
+  "patrol_move": {
+    "opcode": "rustiTime_moveWithDt",
+    "next": "patrol_bounce",
+    "parent": "patrol_loop",
+    "inputs": {
+      "PX_SEG": [1, [4, "160"]]
+    },
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  },
+  "patrol_bounce": {
+    "opcode": "motion_ifonedgebounce",
+    "next": null,
+    "parent": "patrol_move",
+    "inputs": {},
+    "fields": {},
+    "shadow": false,
+    "topLevel": false
+  }
+}
+

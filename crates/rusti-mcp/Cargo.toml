@@ -1,0 +1,13 @@
+[package]
+name = "rusti-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rusti-core = { path = "../rusti-core" }
+rusti-runtime = { path = "../rusti-runtime" }
+rusti-player = { path = "../rusti-player", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+

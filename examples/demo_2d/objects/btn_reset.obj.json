@@ -1,0 +1,15 @@
+{
+  "id": "btn_reset",
+  "name": "Botón Reiniciar",
+  "folder": "UI",
+  "parent": null,
+  "visible": true,
+  "z_index": 25,
+  "transform": { "x": 0.0, "y": 195.0, "rotation": 0.0, "scale_x": 1.0, "scale_y": 1.0 },
+  "color": { "r": 155, "g": 126, "b": 222, "a": 255 },
+  "visual": { "kind": "button", "label": "Reiniciar Puntos", "width": 170.0, "height": 40.0 },
+  "collider": { "width": 170.0, "height": 40.0, "is_trigger": true },
+  "variables": {},
+  "tags": ["ui", "button"]
+}
+

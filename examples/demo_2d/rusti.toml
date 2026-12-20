@@ -1,0 +1,10 @@
+name = "Demo 2D Rusti"
+version = "0.1.0"
+mode = "game2d"
+viewport_width = 960
+viewport_height = 540
+start_scene = "main"
+
+[globals]
+puntos = 0
+

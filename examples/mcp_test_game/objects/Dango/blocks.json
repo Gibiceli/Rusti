@@ -1,0 +1,1190 @@
+{
+  "cam_follow": {
+    "fields": {},
+    "inputs": {
+      "SMOOTH": [
+        1,
+        [
+          4,
+          "0.10"
+        ]
+      ],
+      "TARGET": [
+        1,
+        "cam_follow_menu"
+      ]
+    },
+    "next": "if_zi",
+    "opcode": "pmCamera_followTargetSmooth",
+    "parent": "edge_bounce",
+    "shadow": false,
+    "topLevel": false
+  },
+  "cam_follow_menu": {
+    "fields": {
+      "FOLLOW_TARGETS": [
+        "Dango",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "pmCamera_menu_FOLLOW_TARGETS",
+    "parent": "cam_follow",
+    "shadow": true,
+    "topLevel": false
+  },
+  "cam_reset": {
+    "fields": {},
+    "inputs": {},
+    "next": null,
+    "opcode": "pmCamera_resetCamera",
+    "parent": "if_cr",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_if": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "d_or"
+      ],
+      "SUBSTACK": [
+        2,
+        "d_mv"
+      ]
+    },
+    "next": "edge_bounce",
+    "opcode": "control_if",
+    "parent": "u_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_if_sp": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "d_ksp"
+      ],
+      "SUBSTACK": [
+        2,
+        "d_mv_sp"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "d_mv",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_k1": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "d_k1_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "d_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_k1_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "down arrow",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "d_k1",
+    "shadow": true,
+    "topLevel": false
+  },
+  "d_k2": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "d_k2_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "d_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_k2_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "s",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "d_k2",
+    "shadow": true,
+    "topLevel": false
+  },
+  "d_ksp": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "d_ksp_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "d_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_ksp_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "space",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "d_ksp",
+    "shadow": true,
+    "topLevel": false
+  },
+  "d_mv": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "-220"
+        ]
+      ]
+    },
+    "next": "d_if_sp",
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "d_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_mv_sp": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "-120"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "d_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "d_or": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "d_k1"
+      ],
+      "OPERAND2": [
+        2,
+        "d_k2"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": "d_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "dt_zi": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "60"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_speedWithDt",
+    "parent": "zoom_in",
+    "shadow": false,
+    "topLevel": false
+  },
+  "dt_zo": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "-60"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_speedWithDt",
+    "parent": "zoom_out",
+    "shadow": false,
+    "topLevel": false
+  },
+  "edge_bounce": {
+    "fields": {},
+    "inputs": {},
+    "next": "cam_follow",
+    "opcode": "motion_ifonedgebounce",
+    "parent": "d_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "golpe_goto": {
+    "fields": {},
+    "inputs": {
+      "X": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "Y": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": "golpe_small",
+    "opcode": "motion_gotoxy",
+    "parent": "hat_golpe",
+    "shadow": false,
+    "topLevel": false
+  },
+  "golpe_norm": {
+    "fields": {},
+    "inputs": {
+      "SIZE": [
+        1,
+        [
+          4,
+          "100"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "looks_setsizeto",
+    "parent": "golpe_wait",
+    "shadow": false,
+    "topLevel": false
+  },
+  "golpe_small": {
+    "fields": {},
+    "inputs": {
+      "SIZE": [
+        1,
+        [
+          4,
+          "85"
+        ]
+      ]
+    },
+    "next": "golpe_wait",
+    "opcode": "looks_setsizeto",
+    "parent": "golpe_goto",
+    "shadow": false,
+    "topLevel": false
+  },
+  "golpe_wait": {
+    "fields": {},
+    "inputs": {
+      "DURATION": [
+        1,
+        [
+          4,
+          "0.25"
+        ]
+      ]
+    },
+    "next": "golpe_norm",
+    "opcode": "control_wait",
+    "parent": "golpe_small",
+    "shadow": false,
+    "topLevel": false
+  },
+  "hat_flag": {
+    "fields": {},
+    "inputs": {},
+    "next": "loop_main",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 40
+  },
+  "hat_golpe": {
+    "fields": {
+      "BROADCAST_OPTION": [
+        "golpe",
+        "b_golpe"
+      ]
+    },
+    "inputs": {},
+    "next": "golpe_goto",
+    "opcode": "event_whenbroadcastreceived",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 520,
+    "y": 40
+  },
+  "hat_punto": {
+    "fields": {
+      "BROADCAST_OPTION": [
+        "punto",
+        "b_punto"
+      ]
+    },
+    "inputs": {},
+    "next": "punto_big",
+    "opcode": "event_whenbroadcastreceived",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 520,
+    "y": 260
+  },
+  "if_cr": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "k_c"
+      ],
+      "SUBSTACK": [
+        2,
+        "cam_reset"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "if_zo",
+    "shadow": false,
+    "topLevel": false
+  },
+  "if_zi": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "k_e"
+      ],
+      "SUBSTACK": [
+        2,
+        "zoom_in"
+      ]
+    },
+    "next": "if_zo",
+    "opcode": "control_if",
+    "parent": "cam_follow",
+    "shadow": false,
+    "topLevel": false
+  },
+  "if_zo": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "k_q"
+      ],
+      "SUBSTACK": [
+        2,
+        "zoom_out"
+      ]
+    },
+    "next": "if_cr",
+    "opcode": "control_if",
+    "parent": "if_zi",
+    "shadow": false,
+    "topLevel": false
+  },
+  "k_c": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "k_c_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "if_cr",
+    "shadow": false,
+    "topLevel": false
+  },
+  "k_c_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "c",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "k_c",
+    "shadow": true,
+    "topLevel": false
+  },
+  "k_e": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "k_e_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "if_zi",
+    "shadow": false,
+    "topLevel": false
+  },
+  "k_e_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "e",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "k_e",
+    "shadow": true,
+    "topLevel": false
+  },
+  "k_q": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "k_q_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "if_zo",
+    "shadow": false,
+    "topLevel": false
+  },
+  "k_q_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "q",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "k_q",
+    "shadow": true,
+    "topLevel": false
+  },
+  "l_if": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "l_or"
+      ],
+      "SUBSTACK": [
+        2,
+        "l_mv"
+      ]
+    },
+    "next": "u_if",
+    "opcode": "control_if",
+    "parent": "r_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_if_sp": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "l_ksp"
+      ],
+      "SUBSTACK": [
+        2,
+        "l_mv_sp"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "l_mv",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_k1": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "l_k1_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "l_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_k1_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "left arrow",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "l_k1",
+    "shadow": true,
+    "topLevel": false
+  },
+  "l_k2": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "l_k2_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "l_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_k2_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "a",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "l_k2",
+    "shadow": true,
+    "topLevel": false
+  },
+  "l_ksp": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "l_ksp_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "l_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_ksp_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "space",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "l_ksp",
+    "shadow": true,
+    "topLevel": false
+  },
+  "l_mv": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "-220"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": "l_if_sp",
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "l_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_mv_sp": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "-120"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "l_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "l_or": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "l_k1"
+      ],
+      "OPERAND2": [
+        2,
+        "l_k2"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": "l_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "loop_main": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "r_if"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "hat_flag",
+    "shadow": false,
+    "topLevel": false
+  },
+  "punto_big": {
+    "fields": {},
+    "inputs": {
+      "SIZE": [
+        1,
+        [
+          4,
+          "118"
+        ]
+      ]
+    },
+    "next": "punto_wait",
+    "opcode": "looks_setsizeto",
+    "parent": "hat_punto",
+    "shadow": false,
+    "topLevel": false
+  },
+  "punto_norm": {
+    "fields": {},
+    "inputs": {
+      "SIZE": [
+        1,
+        [
+          4,
+          "100"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "looks_setsizeto",
+    "parent": "punto_wait",
+    "shadow": false,
+    "topLevel": false
+  },
+  "punto_wait": {
+    "fields": {},
+    "inputs": {
+      "DURATION": [
+        1,
+        [
+          4,
+          "0.15"
+        ]
+      ]
+    },
+    "next": "punto_norm",
+    "opcode": "control_wait",
+    "parent": "punto_big",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_if": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "r_or"
+      ],
+      "SUBSTACK": [
+        2,
+        "r_mv"
+      ]
+    },
+    "next": "l_if",
+    "opcode": "control_if",
+    "parent": "loop_main",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_if_sp": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "r_ksp"
+      ],
+      "SUBSTACK": [
+        2,
+        "r_mv_sp"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "r_mv",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_k1": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "r_k1_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "r_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_k1_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "right arrow",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "r_k1",
+    "shadow": true,
+    "topLevel": false
+  },
+  "r_k2": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "r_k2_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "r_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_k2_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "d",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "r_k2",
+    "shadow": true,
+    "topLevel": false
+  },
+  "r_ksp": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "r_ksp_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "r_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_ksp_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "space",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "r_ksp",
+    "shadow": true,
+    "topLevel": false
+  },
+  "r_mv": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "220"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": "r_if_sp",
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "r_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_mv_sp": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "120"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "r_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r_or": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "r_k1"
+      ],
+      "OPERAND2": [
+        2,
+        "r_k2"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": "r_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_if": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "u_or"
+      ],
+      "SUBSTACK": [
+        2,
+        "u_mv"
+      ]
+    },
+    "next": "d_if",
+    "opcode": "control_if",
+    "parent": "l_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_if_sp": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "u_ksp"
+      ],
+      "SUBSTACK": [
+        2,
+        "u_mv_sp"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "u_mv",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_k1": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "u_k1_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "u_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_k1_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "up arrow",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "u_k1",
+    "shadow": true,
+    "topLevel": false
+  },
+  "u_k2": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "u_k2_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "u_or",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_k2_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "w",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "u_k2",
+    "shadow": true,
+    "topLevel": false
+  },
+  "u_ksp": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        "u_ksp_menu"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": "u_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_ksp_menu": {
+    "fields": {
+      "KEY_OPTION": [
+        "space",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_keyoptions",
+    "parent": "u_ksp",
+    "shadow": true,
+    "topLevel": false
+  },
+  "u_mv": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "220"
+        ]
+      ]
+    },
+    "next": "u_if_sp",
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "u_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_mv_sp": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "120"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "u_if_sp",
+    "shadow": false,
+    "topLevel": false
+  },
+  "u_or": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "u_k1"
+      ],
+      "OPERAND2": [
+        2,
+        "u_k2"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": "u_if",
+    "shadow": false,
+    "topLevel": false
+  },
+  "zoom_in": {
+    "fields": {},
+    "inputs": {
+      "ZOOM": [
+        3,
+        "dt_zi",
+        [
+          4,
+          "10"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "pmCamera_changeSize",
+    "parent": "if_zi",
+    "shadow": false,
+    "topLevel": false
+  },
+  "zoom_out": {
+    "fields": {},
+    "inputs": {
+      "ZOOM": [
+        3,
+        "dt_zo",
+        [
+          4,
+          "-10"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "pmCamera_changeSize",
+    "parent": "if_zo",
+    "shadow": false,
+    "topLevel": false
+  }
+}

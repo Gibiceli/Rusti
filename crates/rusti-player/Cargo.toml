@@ -1,0 +1,25 @@
+[package]
+name = "rusti-player"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+eframe = { version = "0.30", default-features = false, features = ["glow", "default_fonts"], optional = true }
+
+[lib]
+name = "rusti_player"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rusti-player"
+path = "src/main.rs"
+required-features = ["gui"]
+

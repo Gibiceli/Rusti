@@ -1,0 +1,15 @@
+{
+  "id": "hud_title",
+  "name": "Título",
+  "folder": "UI",
+  "parent": null,
+  "visible": true,
+  "z_index": 20,
+  "transform": { "x": 0.0, "y": -200.0, "rotation": 0.0, "scale_x": 1.0, "scale_y": 1.0 },
+  "color": { "r": 238, "g": 241, "b": 246, "a": 255 },
+  "visual": { "kind": "text", "content": "Mueve con WASD o Flechas y atrapa la estrella", "font_size": 18.0 },
+  "collider": null,
+  "variables": {},
+  "tags": ["ui"]
+}
+

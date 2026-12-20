@@ -1,0 +1,17 @@
+{
+  "format": "rusti-project",
+  "formatVersion": 1,
+  "name": "Demo Rusti Live (GPU)",
+  "settings": {
+    "fpsMode": "delta_time",
+    "targetFps": 60
+  },
+  "objectsOrder": ["Stage", "Dango", "Orbe"],
+  "monitors": [],
+  "extensions": [],
+  "meta": {
+    "semver": "3.0.0",
+    "vm": "0.2.0",
+    "agent": "Rusti"
+  }
+}

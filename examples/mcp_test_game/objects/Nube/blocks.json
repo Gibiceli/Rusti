@@ -1,0 +1,113 @@
+{
+  "gt_edge": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        3,
+        "x_now",
+        [
+          10,
+          ""
+        ]
+      ],
+      "OPERAND2": [
+        1,
+        [
+          10,
+          "260"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_gt",
+    "parent": "if_wrap",
+    "shadow": false,
+    "topLevel": false
+  },
+  "hat_flag": {
+    "fields": {},
+    "inputs": {},
+    "next": "loop_cl",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "if_wrap": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "gt_edge"
+      ],
+      "SUBSTACK": [
+        2,
+        "wrap_x"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "mv_cl",
+    "shadow": false,
+    "topLevel": false
+  },
+  "loop_cl": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "mv_cl"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "hat_flag",
+    "shadow": false,
+    "topLevel": false
+  },
+  "mv_cl": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "45"
+        ]
+      ]
+    },
+    "next": "if_wrap",
+    "opcode": "rustiTime_moveWithDt",
+    "parent": "loop_cl",
+    "shadow": false,
+    "topLevel": false
+  },
+  "wrap_x": {
+    "fields": {},
+    "inputs": {
+      "X": [
+        1,
+        [
+          4,
+          "-260"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_setx",
+    "parent": "if_wrap",
+    "shadow": false,
+    "topLevel": false
+  },
+  "x_now": {
+    "fields": {},
+    "inputs": {},
+    "next": null,
+    "opcode": "motion_xposition",
+    "parent": "gt_edge",
+    "shadow": false,
+    "topLevel": false
+  }
+}

@@ -1,0 +1,228 @@
+{
+  "!": {
+    "fields": {
+      "VARIABLE": [
+        "puntos",
+        "v_puntos",
+        ""
+      ]
+    },
+    "inputs": {
+      "VALUE": [
+        1,
+        [
+          4,
+          "1"
+        ]
+      ]
+    },
+    "next": "#",
+    "opcode": "data_changevariableby",
+    "parent": "s",
+    "shadow": false,
+    "topLevel": false
+  },
+  "#": {
+    "fields": {},
+    "inputs": {
+      "BROADCAST_INPUT": [
+        1,
+        [
+          11,
+          "punto",
+          "b_punto"
+        ]
+      ]
+    },
+    "next": "t",
+    "opcode": "event_broadcast",
+    "parent": "!",
+    "shadow": false,
+    "topLevel": false
+  },
+  "Y": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "r"
+      ]
+    },
+    "mutation": {
+      "children": [],
+      "hasbreak": "false",
+      "tagName": "mutation"
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "a",
+    "shadow": false,
+    "topLevel": false
+  },
+  "Z": {
+    "fields": {},
+    "inputs": {
+      "TOUCHINGOBJECTMENU": [
+        1,
+        "ao"
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_touchingobject",
+    "parent": "s",
+    "shadow": false,
+    "topLevel": false
+  },
+  "a": {
+    "fields": {},
+    "inputs": {},
+    "next": "Y",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "an": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "90"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_speedWithDt",
+    "parent": "r",
+    "shadow": false,
+    "topLevel": false
+  },
+  "ao": {
+    "fields": {
+      "TOUCHINGOBJECTMENU": [
+        "Dango",
+        "7#{P10@4=~3k1z!^7iIz"
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "sensing_touchingobjectmenu",
+    "parent": "Z",
+    "shadow": true,
+    "topLevel": false
+  },
+  "ap": {
+    "fields": {},
+    "inputs": {
+      "FROM": [
+        1,
+        [
+          4,
+          "-190"
+        ]
+      ],
+      "TO": [
+        1,
+        [
+          4,
+          "190"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_random",
+    "parent": "t",
+    "shadow": false,
+    "topLevel": false
+  },
+  "aq": {
+    "fields": {},
+    "inputs": {
+      "FROM": [
+        1,
+        [
+          4,
+          "-130"
+        ]
+      ],
+      "TO": [
+        1,
+        [
+          4,
+          "130"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_random",
+    "parent": "t",
+    "shadow": false,
+    "topLevel": false
+  },
+  "r": {
+    "fields": {},
+    "inputs": {
+      "DEGREES": [
+        3,
+        "an",
+        [
+          4,
+          "15"
+        ]
+      ]
+    },
+    "next": "s",
+    "opcode": "motion_turnright",
+    "parent": "Y",
+    "shadow": false,
+    "topLevel": false
+  },
+  "s": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "Z"
+      ],
+      "SUBSTACK": [
+        2,
+        "!"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "r",
+    "shadow": false,
+    "topLevel": false
+  },
+  "t": {
+    "fields": {},
+    "inputs": {
+      "X": [
+        3,
+        "ap",
+        [
+          4,
+          "0"
+        ]
+      ],
+      "Y": [
+        3,
+        "aq",
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_gotoxy",
+    "parent": "#",
+    "shadow": false,
+    "topLevel": false
+  }
+}

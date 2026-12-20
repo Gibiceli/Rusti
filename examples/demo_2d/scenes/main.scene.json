@@ -1,0 +1,7 @@
+{
+  "id": "main",
+  "name": "Nivel 1 — Recolector",
+  "background": { "r": 22, "g": 24, "b": 29, "a": 255 },
+  "objects": ["hud_title", "hud_score", "btn_reset", "orb_star", "player"]
+}
+

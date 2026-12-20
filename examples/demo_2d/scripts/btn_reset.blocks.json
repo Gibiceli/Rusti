@@ -1,0 +1,27 @@
+{
+  "object_id": "btn_reset",
+  "custom_blocks": [],
+  "stacks": [
+    {
+      "id": "st_btn_click",
+      "x": 24.0,
+      "y": 24.0,
+      "hat": { "hat": "on_clicked" },
+      "blocks": [
+        {
+          "id": "b_reset_var",
+          "op": "set_var",
+          "name": "puntos",
+          "value": { "expr": "literal", "value": 0 },
+          "global": true
+        },
+        {
+          "id": "b_log_reset",
+          "op": "log",
+          "message": { "expr": "literal", "value": "Marcador reiniciado a 0" }
+        }
+      ]
+    }
+  ]
+}
+

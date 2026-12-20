@@ -1,0 +1,34 @@
+{
+  "name": "Stage",
+  "isStage": true,
+  "folder": "",
+  "tags": [],
+  "hitbox": {
+    "shape": "none",
+    "width": 64,
+    "height": 64,
+    "radius": 32,
+    "offsetX": 0,
+    "offsetY": 0,
+    "isTrigger": false
+  },
+  "variables": {
+    "var_puntos": ["puntos", 0]
+  },
+  "lists": {},
+  "broadcasts": {},
+  "currentCostume": 0,
+  "volume": 100,
+  "layerOrder": 0,
+  "costumes": [
+    {
+      "name": "backdrop1",
+      "dataFormat": "svg",
+      "file": "costumes/backdrop1.svg",
+      "rotationCenterX": 240,
+      "rotationCenterY": 180
+    }
+  ],
+  "sounds": []
+}
+

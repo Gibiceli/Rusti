@@ -1,0 +1,113 @@
+{
+  "-": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        3,
+        "at",
+        [
+          10,
+          ""
+        ]
+      ],
+      "OPERAND2": [
+        1,
+        [
+          10,
+          "260"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_gt",
+    "parent": "v",
+    "shadow": false,
+    "topLevel": false
+  },
+  ".": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "/"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "a",
+    "shadow": false,
+    "topLevel": false
+  },
+  "/": {
+    "fields": {},
+    "inputs": {
+      "PX_SEG": [
+        1,
+        [
+          4,
+          "45"
+        ]
+      ]
+    },
+    "next": "v",
+    "opcode": "rustiTime_moveWithDt",
+    "parent": ".",
+    "shadow": false,
+    "topLevel": false
+  },
+  "a": {
+    "fields": {},
+    "inputs": {},
+    "next": ".",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 60,
+    "y": 60
+  },
+  "at": {
+    "fields": {},
+    "inputs": {},
+    "next": null,
+    "opcode": "motion_xposition",
+    "parent": "-",
+    "shadow": false,
+    "topLevel": false
+  },
+  "au": {
+    "fields": {},
+    "inputs": {
+      "X": [
+        1,
+        [
+          4,
+          "-260"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_setx",
+    "parent": "v",
+    "shadow": false,
+    "topLevel": false
+  },
+  "v": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "-"
+      ],
+      "SUBSTACK": [
+        2,
+        "au"
+      ]
+    },
+    "next": null,
+    "opcode": "control_if",
+    "parent": "/",
+    "shadow": false,
+    "topLevel": false
+  }
+}

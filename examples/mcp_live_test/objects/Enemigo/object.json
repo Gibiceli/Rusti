@@ -1,0 +1,44 @@
+{
+  "broadcasts": {},
+  "comments": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1.0,
+      "dataFormat": "svg",
+      "file": "costumes/enemigo.svg",
+      "name": "enemigo",
+      "rotationCenterX": 24.0,
+      "rotationCenterY": 32.0
+    }
+  ],
+  "currentCostume": 0,
+  "customVars": [],
+  "direction": -127.99999999999996,
+  "draggable": false,
+  "extensionData": {},
+  "folder": "Enemigos",
+  "hitbox": {
+    "debugVisible": true,
+    "height": 52,
+    "isTrigger": false,
+    "offsetX": 0,
+    "offsetY": 0,
+    "radius": 17,
+    "shape": "capsule",
+    "width": 34
+  },
+  "id": "H%I@cR`H*j=FA7phzA_k",
+  "isStage": false,
+  "layerOrder": 4,
+  "lists": {},
+  "name": "Enemigo",
+  "rotationStyle": "don't rotate",
+  "size": 100,
+  "sounds": [],
+  "tags": [],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": 18.850054062798247,
+  "y": 28.525113020692384
+}
