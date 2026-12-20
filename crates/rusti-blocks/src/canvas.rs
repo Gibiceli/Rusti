@@ -1,4 +1,7 @@
 use crate::catalog::{BlockCatalog, BlockShape};
+use crate::layout::{layout_stack, BlockLayout};
+use crate::palette;
+use crate::shapes;
 use egui::{Align2, Color32, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui, Vec2};
 use rusti_player::project::BlockDef;
 use serde_json::Value;
@@ -10,6 +13,8 @@ pub struct BlocksCanvas {
     pub zoom: f32,
     pub selected_category: String,
     pub selected_block_id: Option<String>,
+    pub dragging_opcode: Option<String>,
+    pub dropped_positions: HashMap<String, Pos2>,
 }
 
 impl Default for BlocksCanvas {
@@ -19,6 +24,8 @@ impl Default for BlocksCanvas {
             zoom: 1.0,
             selected_category: "motion".to_string(),
             selected_block_id: None,
+            dragging_opcode: None,
+            dropped_positions: HashMap::new(),
         }
     }
 }
@@ -29,9 +36,11 @@ impl BlocksCanvas {
         ui: &mut Ui,
         catalog: &BlockCatalog,
         object_name: &str,
-        blocks: &HashMap<String, BlockDef>,
-    ) {
-        // Header toolbar: category filter + pan/zoom controls
+        blocks: &mut HashMap<String, BlockDef>,
+    ) -> bool {
+        let mut modified = false;
+
+        // Header toolbar
         ui.horizontal(|ui| {
             ui.strong(format!("Bloques · {}", object_name));
             ui.separator();
@@ -52,7 +61,7 @@ impl BlocksCanvas {
         });
         ui.separator();
 
-        // Compact category palette strip on top (Phase 1 will add drag-from-palette)
+        // Category selector strip
         ui.horizontal_wrapped(|ui| {
             for cat in &catalog.categories {
                 let (fill, _) = catalog.colors_for_opcode(
@@ -77,69 +86,112 @@ impl BlocksCanvas {
         });
         ui.add_space(4.0);
 
-        // Interactive pan/zoom canvas rendered via egui::Painter (zero OpenGL dependency)
-        let avail = ui.available_size().max(Vec2::new(200.0, 180.0));
-        let (rect, response) = ui.allocate_exact_size(avail, Sense::click_and_drag());
-        let painter = ui.painter_at(rect);
+        // Left palette panel + right pan/zoom canvas
+        let mut canvas_rect = Rect::NOTHING;
+        let row_h = ui.available_height().max(180.0);
+        ui.horizontal_top(|ui| {
+            ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
+                palette::show_palette_panel(
+                    ui,
+                    catalog,
+                    &self.selected_category,
+                    &mut self.dragging_opcode,
+                );
+            });
+            ui.separator();
 
-        // Pan on drag, zoom on scroll wheel
-        if response.dragged() {
-            self.pan += response.drag_delta();
-        }
-        if response.hovered() {
-            let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll.abs() > 0.5 {
-                let factor = if scroll > 0.0 { 1.08 } else { 1.0 / 1.08 };
-                self.zoom = (self.zoom * factor).clamp(0.45, 2.2);
+            let avail = ui.available_size().max(Vec2::new(200.0, 180.0));
+            let (rect, response) = ui.allocate_exact_size(avail, Sense::click_and_drag());
+            canvas_rect = rect;
+            let painter = ui.painter_at(rect);
+
+            if response.dragged() && self.dragging_opcode.is_none() {
+                self.pan += response.drag_delta();
+            }
+            if response.hovered() {
+                let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+                if scroll.abs() > 0.5 {
+                    let factor = if scroll > 0.0 { 1.08 } else { 1.0 / 1.08 };
+                    self.zoom = (self.zoom * factor).clamp(0.45, 2.2);
+                }
+            }
+
+            let bg = ui.visuals().extreme_bg_color;
+            painter.rect_filled(rect, 6.0, bg);
+            self.draw_dot_grid(&painter, rect, ui.visuals().widgets.noninteractive.bg_stroke.color);
+
+            let mut tops: Vec<(&String, &BlockDef)> = blocks
+                .iter()
+                .filter(|(_, b)| b.top_level && !b.shadow)
+                .collect();
+            tops.sort_by(|a, b| a.0.cmp(b.0));
+
+            if tops.is_empty() {
+                painter.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    "Arrastra un bloque desde la paleta izquierda",
+                    FontId::proportional(13.0),
+                    ui.visuals().weak_text_color(),
+                );
+            } else {
+                let col_w = 290.0 * self.zoom;
+                let mut visited = HashSet::new();
+                let mut auto_col = 0usize;
+                for (top_id, _) in &tops {
+                    let origin = if let Some(drop_pos) = self.dropped_positions.get(*top_id) {
+                        rect.min + self.pan + drop_pos.to_vec2() * self.zoom
+                    } else {
+                        let o = rect.min
+                            + self.pan
+                            + Vec2::new((auto_col as f32) * (col_w + 28.0 * self.zoom), 0.0);
+                        auto_col += 1;
+                        o
+                    };
+                    let (layouts, _) =
+                        layout_stack(top_id, origin, catalog, blocks, self.zoom, &mut visited);
+                    self.paint_layouts(&painter, catalog, blocks, &layouts);
+                }
+            }
+
+            let border_col = if self.dragging_opcode.is_some()
+                && ui
+                    .ctx()
+                    .pointer_hover_pos()
+                    .is_some_and(|p| rect.contains(p))
+            {
+                Color32::from_rgb(92, 180, 138)
+            } else {
+                ui.visuals().widgets.noninteractive.bg_stroke.color
+            };
+            painter.rect_stroke(rect, 6.0, Stroke::new(1.2_f32, border_col));
+        });
+
+        // Handle palette drag ghost & drop onto canvas
+        if let Some(opcode) = self.dragging_opcode.clone() {
+            let ctx = ui.ctx();
+            let pointer_pos = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
+            if let Some(pos) = pointer_pos {
+                palette::draw_drag_ghost(ctx, catalog, &opcode, pos, self.zoom);
+            }
+            if ctx.input(|i| i.pointer.any_released()) {
+                if let Some(pos) = pointer_pos {
+                    if canvas_rect.contains(pos) {
+                        if let Some(spec) = catalog.get_block(&opcode) {
+                            let new_id = palette::instantiate_block(spec, blocks);
+                            let world = (pos - canvas_rect.min - self.pan) / self.zoom;
+                            self.dropped_positions
+                                .insert(new_id.clone(), Pos2::new(world.x, world.y));
+                            self.selected_block_id = Some(new_id);
+                            modified = true;
+                        }
+                    }
+                }
+                self.dragging_opcode = None;
             }
         }
 
-        // Canvas background + dot grid
-        let bg = ui.visuals().extreme_bg_color;
-        painter.rect_filled(rect, 6.0, bg);
-        self.draw_dot_grid(&painter, rect, ui.visuals().widgets.noninteractive.bg_stroke.color);
-
-        // Collect top-level non-shadow blocks in deterministic order
-        let mut tops: Vec<(&String, &BlockDef)> = blocks
-            .iter()
-            .filter(|(_, b)| b.top_level && !b.shadow)
-            .collect();
-        tops.sort_by(|a, b| a.0.cmp(b.0));
-
-        if tops.is_empty() {
-            painter.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                "Sin bloques en este objeto (arrastra para mover, rueda para zoom)",
-                FontId::proportional(13.0),
-                ui.visuals().weak_text_color(),
-            );
-            return;
-        }
-
-        // Draw each top-level stack in columns so none overlap
-        let col_w = 290.0 * self.zoom;
-        let mut visited = HashSet::new();
-        for (col_idx, (top_id, _)) in tops.iter().enumerate() {
-            let origin = rect.min
-                + self.pan
-                + Vec2::new((col_idx as f32) * (col_w + 28.0 * self.zoom), 0.0);
-            self.draw_stack(
-                &painter,
-                catalog,
-                blocks,
-                top_id,
-                origin,
-                0,
-                &mut visited,
-            );
-        }
-
-        painter.rect_stroke(
-            rect,
-            6.0,
-            Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color),
-        );
+        modified
     }
 
     fn draw_dot_grid(&self, painter: &egui::Painter, rect: Rect, color: Color32) {
@@ -158,114 +210,84 @@ impl BlocksCanvas {
         }
     }
 
-    fn draw_stack(
+    fn paint_layouts(
         &self,
         painter: &egui::Painter,
         catalog: &BlockCatalog,
         blocks: &HashMap<String, BlockDef>,
-        start_id: &str,
-        mut cursor: Pos2,
-        depth: usize,
-        visited: &mut HashSet<String>,
-    ) -> f32 {
-        if depth > 12 {
-            return 0.0;
-        }
-        let start_y = cursor.y;
-        let mut cur_id = Some(start_id.to_string());
-        let block_h = 30.0 * self.zoom;
-        let block_w = 276.0 * self.zoom;
-        let indent = 18.0 * self.zoom;
+        layouts: &[BlockLayout],
+    ) {
+        let m = shapes::BlockMetrics::scaled(self.zoom);
+        let font = FontId::proportional((11.5 * self.zoom).clamp(8.5, 18.0));
+        let mid_font = FontId::proportional((10.5 * self.zoom).clamp(8.0, 16.0));
 
-        while let Some(id) = cur_id {
-            if !visited.insert(id.clone()) {
-                break;
-            }
-            let Some(block) = blocks.get(&id) else {
-                break;
+        for item in layouts {
+            let Some(block) = blocks.get(&item.id) else {
+                continue;
             };
             let (fill, stroke_col) = catalog.colors_for_opcode(&block.opcode);
             let spec = catalog.get_block(&block.opcode);
-            let shape = spec.map(|s| s.shape).unwrap_or(BlockShape::Stack);
-            let text = format_block_summary(block, spec.map(|s| s.label.as_str()), blocks);
+            let raw_text = format_block_summary(block, spec.map(|s| s.label.as_str()), blocks);
+            let header_rect =
+                Rect::from_min_size(item.pos, Vec2::new(item.width, item.header_h));
+            let stroke = Stroke::new(1.2_f32, stroke_col);
 
-            let rounding = match shape {
-                BlockShape::Hat => Rounding {
-                    nw: 14.0 * self.zoom,
-                    ne: 14.0 * self.zoom,
-                    sw: 4.0 * self.zoom,
-                    se: 4.0 * self.zoom,
-                },
-                BlockShape::Reporter | BlockShape::Boolean => Rounding::same(block_h * 0.5),
-                _ => Rounding::same(5.0 * self.zoom),
-            };
-
-            let w = (block_w - (depth as f32) * 10.0 * self.zoom).max(160.0 * self.zoom);
-            let b_rect = Rect::from_min_size(cursor, Vec2::new(w, block_h));
-            painter.rect(b_rect, rounding, fill, Stroke::new(1.2_f32, stroke_col));
-
-            let font = FontId::proportional((11.5 * self.zoom).clamp(8.5, 18.0));
-            painter.text(
-                Pos2::new(b_rect.min.x + 10.0 * self.zoom, b_rect.center().y),
-                Align2::LEFT_CENTER,
-                text,
-                font,
-                Color32::WHITE,
-            );
-
-            cursor.y += block_h + 2.0 * self.zoom;
-
-            // Render nested SUBSTACK / SUBSTACK2 for C-blocks cleanly
-            for sub_key in ["SUBSTACK", "SUBSTACK2"] {
-                if let Some(sub_id) = extract_input_block_id(&block.inputs, sub_key) {
-                    let bar_start = cursor.y;
-                    let sub_h = self.draw_stack(
-                        painter,
-                        catalog,
-                        blocks,
-                        &sub_id,
-                        Pos2::new(cursor.x + indent, cursor.y),
-                        depth + 1,
-                        visited,
+            match item.shape {
+                BlockShape::CBlock => {
+                    shapes::draw_c_block_shape(
+                        painter, header_rect, item.sub1_h, None, item.is_cap_bottom, self.zoom,
+                        fill, stroke,
                     );
-                    let bar_rect = Rect::from_min_size(
-                        Pos2::new(cursor.x, bar_start - 2.0 * self.zoom),
-                        Vec2::new(8.0 * self.zoom, (sub_h + 4.0 * self.zoom).max(10.0 * self.zoom)),
+                    painter.text(
+                        Pos2::new(header_rect.min.x + 10.0 * self.zoom, header_rect.center().y + 1.5 * self.zoom),
+                        Align2::LEFT_CENTER, raw_text, font.clone(), Color32::WHITE,
                     );
-                    painter.rect_filled(bar_rect, 2.0, fill);
-                    cursor.y += sub_h + 4.0 * self.zoom;
+                    self.paint_layouts(painter, catalog, blocks, &item.sub1);
+                }
+                BlockShape::CElse => {
+                    shapes::draw_c_block_shape(
+                        painter, header_rect, item.sub1_h, Some(item.sub2_h), item.is_cap_bottom,
+                        self.zoom, fill, stroke,
+                    );
+                    let header_text = raw_text.split(" / ").next().unwrap_or(&raw_text).to_string();
+                    painter.text(
+                        Pos2::new(header_rect.min.x + 10.0 * self.zoom, header_rect.center().y + 1.5 * self.zoom),
+                        Align2::LEFT_CENTER, header_text, font.clone(), Color32::WHITE,
+                    );
+                    let mid_y = header_rect.max.y + item.sub1_h + m.mid_bar_h * 0.5;
+                    painter.text(
+                        Pos2::new(header_rect.min.x + 10.0 * self.zoom, mid_y),
+                        Align2::LEFT_CENTER, "si no", mid_font.clone(), Color32::WHITE,
+                    );
+                    self.paint_layouts(painter, catalog, blocks, &item.sub1);
+                    self.paint_layouts(painter, catalog, blocks, &item.sub2);
+                }
+                _ => {
+                    shapes::draw_block_shape(painter, header_rect, item.shape, self.zoom, fill, stroke);
+                    let text_y_offset = match item.shape {
+                        BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean => 0.0,
+                        _ => 1.5 * self.zoom,
+                    };
+                    painter.text(
+                        Pos2::new(header_rect.min.x + 10.0 * self.zoom, header_rect.center().y + text_y_offset),
+                        Align2::LEFT_CENTER, raw_text, font.clone(), Color32::WHITE,
+                    );
                 }
             }
-
-            cur_id = block.next.clone();
         }
-
-        (cursor.y - start_y).max(0.0)
     }
-}
-
-fn extract_input_block_id(inputs: &HashMap<String, Value>, key: &str) -> Option<String> {
-    let arr = inputs.get(key)?.as_array()?;
-    if arr.len() >= 2 {
-        return arr[1].as_str().map(|s| s.to_string());
-    }
-    None
 }
 
 fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) -> String {
-    let Some(arr) = val.as_array() else {
-        return String::new();
-    };
+    let Some(arr) = val.as_array() else { return String::new() };
     if arr.len() < 2 {
         return String::new();
     }
     if let Some(bid) = arr[1].as_str() {
         if let Some(child) = blocks.get(bid) {
             if let Some(fv) = child.fields.values().next() {
-                if let Some(farr) = fv.as_array() {
-                    if let Some(s) = farr.first().and_then(|v| v.as_str()) {
-                        return s.to_string();
-                    }
+                if let Some(s) = fv.as_array().and_then(|a| a.first()).and_then(|v| v.as_str()) {
+                    return s.to_string();
                 }
             }
             return child.opcode.clone();
@@ -291,11 +313,7 @@ fn format_block_summary(
 ) -> String {
     let mut text = label_opt.unwrap_or(&block.opcode).to_string();
     for (k, v) in &block.fields {
-        let val = v
-            .as_array()
-            .and_then(|a| a.first())
-            .and_then(|x| x.as_str())
-            .unwrap_or("");
+        let val = v.as_array().and_then(|a| a.first()).and_then(|x| x.as_str()).unwrap_or("");
         text = text.replace(&format!("[{}]", k), val);
     }
     for (k, v) in &block.inputs {
@@ -314,4 +332,3 @@ fn format_block_summary(
     }
     text
 }
-

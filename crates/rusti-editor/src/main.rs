@@ -27,11 +27,12 @@ struct RustiEditorApp {
     last_sig: u64,
     last_poll: Instant,
     external_player: Option<Child>,
+    did_maximize: bool,
     status: String,
 }
 
 impl RustiEditorApp {
-    fn new(cc: &eframe::CreationContext<'_>, project_path: PathBuf) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>, project_path: PathBuf, windowed: bool) -> Self {
         let theme = EditorTheme::Dark;
         apply_theme(&cc.egui_ctx, theme);
         let catalog = BlockCatalog::load_embedded().expect("blocks_catalog.json válido");
@@ -56,6 +57,7 @@ impl RustiEditorApp {
             last_sig,
             last_poll: Instant::now(),
             external_player: None,
+            did_maximize: windowed,
             status,
         }
     }
@@ -105,6 +107,10 @@ impl Drop for RustiEditorApp {
 
 impl eframe::App for RustiEditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if !self.did_maximize {
+            self.did_maximize = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+        }
         self.poll_mcp_live_reload();
         ctx.request_repaint_after(Duration::from_millis(600));
 
@@ -240,9 +246,19 @@ impl eframe::App for RustiEditorApp {
 
         // Central panel: rusti-blocks canvas
         egui::CentralPanel::default().show(ctx, |ui| {
-            if let Some(obj) = self.viewport.engine.project.objects.get(self.selected_idx) {
-                self.blocks_canvas
-                    .show(ui, &self.catalog, &obj.name, &obj.blocks);
+            if let Some(obj) = self
+                .viewport
+                .engine
+                .project
+                .objects
+                .get_mut(self.selected_idx)
+            {
+                if self
+                    .blocks_canvas
+                    .show(ui, &self.catalog, &obj.name, &mut obj.blocks)
+                {
+                    self.status = format!("Bloque añadido a {}", obj.name);
+                }
             } else {
                 ui.centered_and_justified(|ui| {
                     ui.label("Abre una carpeta .rusti para inspeccionar sus bloques.");
@@ -288,6 +304,7 @@ fn main() -> eframe::Result<()> {
     let (project_path, windowed) = parse_args();
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
+        persist_window: false,
         viewport: egui::ViewportBuilder::default()
             .with_title("Rusti — Editor Nativo (OpenGL Glow)")
             .with_inner_size([1280.0, 760.0])
@@ -299,6 +316,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Rusti Native Editor",
         options,
-        Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path)))),
+        Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path, windowed)))),
     )
 }

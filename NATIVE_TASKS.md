@@ -6,9 +6,9 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Fase 1 — Editor Visual de Bloques (`crates/rusti-blocks`)
 
-- [ ] **Tarea 1.1 — Geometría Scratch de bloques Hat, Stack y Cap en `egui::Painter`:** crear `crates/rusti-blocks/src/shapes.rs` para dibujar muescas superior/inferior reales, sombrero curvo en `Hat` y base plana en `Cap`, reemplazando los rectángulos simples de `canvas.rs`.
-- [ ] **Tarea 1.2 — Bloques C (`control_forever`, `control_if`, `control_if_else`) con altura dinámica:** calcular medidas recursivas (layout pass puro sobre `HashMap<String, BlockDef>`) para dibujar brazos C que envuelvan exactamente `SUBSTACK` y `SUBSTACK2`.
-- [ ] **Tarea 1.3 — Paleta lateral y creación de bloques por arrastre:** añadir panel izquierdo de paleta filtrada por `selected_category` que permita arrastrar un `BlockSpec` de `assets/blocks_catalog.json` al lienzo generando un nuevo ID en `HashMap<String, BlockDef>`.
+- [x] **Tarea 1.1 — Geometría Scratch de bloques Hat, Stack y Cap en `egui::Painter`:** crear `crates/rusti-blocks/src/shapes.rs` para dibujar muescas superior/inferior reales, sombrero curvo en `Hat` y base plana en `Cap`, reemplazando los rectángulos simples de `canvas.rs`.
+- [x] **Tarea 1.2 — Bloques C (`control_forever`, `control_if`, `control_if_else`) con altura dinámica:** calcular medidas recursivas (layout pass puro sobre `HashMap<String, BlockDef>`) para dibujar brazos C que envuelvan exactamente `SUBSTACK` y `SUBSTACK2`.
+- [x] **Tarea 1.3 — Paleta lateral y creación de bloques por arrastre:** añadir panel izquierdo de paleta filtrada por `selected_category` que permita arrastrar un `BlockSpec` de `assets/blocks_catalog.json` al lienzo generando un nuevo ID en `HashMap<String, BlockDef>`.
 - [ ] **Tarea 1.4 — Drag & drop de pilas y snapping magnético (`parent`/`next`/`SUBSTACK`):** mover pilas completas, calcular zona de encaje más cercana con vista previa de sombra y reconectar enlaces por ID sin referencias circulares.
 - [ ] **Tarea 1.5 — Inputs editables inline y guardado automático a `blocks.json`:** editar números, textos y menús desplegables directamente en cada bloque y persistir `objects/<Name>/blocks.json` desde `rusti-editor` actualizando `last_sig`.
 - [ ] **Tarea 1.6 — Reporteros ovalados y Booleanos hexagonales con auto-estiramiento y expulsión:** soportar encaje de `reporter`/`boolean` dentro de slots de inputs, expandiendo el ancho del bloque padre y expulsando el reporter previo al lienzo al soltar uno nuevo.

@@ -1,5 +1,8 @@
 pub mod canvas;
 pub mod catalog;
+pub mod layout;
+pub mod palette;
+pub mod shapes;
 
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
@@ -7,8 +10,13 @@ pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, T
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui::{Pos2, Rect, Vec2};
     use rusti_player::RustiProject;
     use std::path::Path;
+
+    fn is_monotone_x(pts: &[Pos2]) -> bool {
+        pts.windows(2).all(|w| w[1].x + 1e-4 >= w[0].x)
+    }
 
     #[test]
     fn loads_embedded_blocks_catalog_with_all_categories() {
@@ -37,5 +45,34 @@ mod tests {
             }
         }
     }
-}
 
+    #[test]
+    fn hat_has_curved_dome_and_bottom_notch() {
+        let rect = Rect::from_min_size(Pos2::new(20.0, 40.0), Vec2::new(220.0, 32.0));
+        let (top, bottom) = shapes::build_block_edges(rect, BlockShape::Hat, 1.0);
+        assert!(is_monotone_x(&top));
+        assert!(is_monotone_x(&bottom));
+        assert!(top.iter().any(|p| p.y < rect.min.y - 6.0));
+        assert!(bottom.iter().any(|p| p.y > rect.max.y + 3.0));
+    }
+
+    #[test]
+    fn stack_has_top_and_bottom_notches() {
+        let rect = Rect::from_min_size(Pos2::new(20.0, 40.0), Vec2::new(220.0, 30.0));
+        let (top, bottom) = shapes::build_block_edges(rect, BlockShape::Stack, 1.0);
+        assert!(is_monotone_x(&top));
+        assert!(is_monotone_x(&bottom));
+        assert!(top.iter().any(|p| p.y > rect.min.y + 3.0));
+        assert!(bottom.iter().any(|p| p.y > rect.max.y + 3.0));
+    }
+
+    #[test]
+    fn cap_has_top_notch_and_flat_bottom() {
+        let rect = Rect::from_min_size(Pos2::new(20.0, 40.0), Vec2::new(220.0, 30.0));
+        let (top, bottom) = shapes::build_block_edges(rect, BlockShape::Cap, 1.0);
+        assert!(is_monotone_x(&top));
+        assert!(is_monotone_x(&bottom));
+        assert!(top.iter().any(|p| p.y > rect.min.y + 3.0));
+        assert!(bottom.iter().all(|p| p.y <= rect.max.y + 0.01));
+    }
+}
