@@ -75,6 +75,42 @@ pub fn save_sprite_inspector_to_disk(project_root: &Path, sprite: &SpriteDef) ->
     fs::write(&obj_path, pretty).map_err(|e| format!("Error guardando {}: {}", obj_path.display(), e))
 }
 
+/// Persists `sprite.blocks` back into `objects/<Name>/blocks.json` while preserving extra fields per block (e.g. `x`, `y`).
+pub fn save_blocks_to_disk(project_root: &Path, sprite: &SpriteDef) -> Result<(), String> {
+    let objects_root = project_root.join("objects");
+    let target_dir = find_object_dir(&objects_root, &sprite.name)
+        .ok_or_else(|| format!("No se encontró carpeta para '{}'", sprite.name))?;
+    let blk_path = target_dir.join("blocks.json");
+
+    let existing: serde_json::Map<String, Value> = fs::read_to_string(&blk_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+
+    let mut out = serde_json::Map::new();
+    let mut ids: Vec<&String> = sprite.blocks.keys().collect();
+    ids.sort();
+    for id in ids {
+        let blk = &sprite.blocks[id];
+        let mut obj = existing
+            .get(id)
+            .and_then(|v| v.as_object().cloned())
+            .unwrap_or_default();
+        obj.insert("opcode".to_string(), json!(blk.opcode));
+        obj.insert("next".to_string(), json!(blk.next));
+        obj.insert("parent".to_string(), json!(blk.parent));
+        obj.insert("inputs".to_string(), json!(blk.inputs));
+        obj.insert("fields".to_string(), json!(blk.fields));
+        obj.insert("shadow".to_string(), json!(blk.shadow));
+        obj.insert("topLevel".to_string(), json!(blk.top_level));
+        out.insert(id.clone(), Value::Object(obj));
+    }
+
+    let pretty = serde_json::to_string_pretty(&Value::Object(out)).map_err(|e| e.to_string())?;
+    fs::write(&blk_path, pretty).map_err(|e| format!("Error guardando {}: {}", blk_path.display(), e))
+}
+
 fn find_object_dir(objects_root: &Path, sprite_name: &str) -> Option<PathBuf> {
     let direct = objects_root.join(sprite_name);
     if direct.join("object.json").is_file() {

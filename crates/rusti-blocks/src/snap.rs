@@ -43,19 +43,54 @@ pub fn find_snap_target(
 ) -> Option<SnapTarget> {
     let drag_blk = blocks.get(&drag.root_id)?;
     let d_shape = block_shape(drag_blk, catalog);
-    if matches!(d_shape, BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean) {
-        return None;
-    }
-
     let (_, drag_ends_in_cap) = find_tail_info(&drag.root_id, blocks, catalog);
     let drag_total_h =
         layout_stack(&drag.root_id, Pos2::ZERO, catalog, blocks, zoom, &mut HashSet::new()).1;
+    find_snap_target_inner(d_shape, drag_ends_in_cap, drag_total_h, &drag.subtree_ids, drag_screen_pos, other_stacks, blocks, zoom)
+}
+
+/// Igual que `find_snap_target`, pero para un bloque nuevo arrastrado desde la paleta.
+pub fn find_snap_target_for_opcode(
+    opcode: &str,
+    drag_screen_pos: Pos2,
+    other_stacks: &[Vec<BlockLayout>],
+    blocks: &HashMap<String, BlockDef>,
+    catalog: &BlockCatalog,
+    zoom: f32,
+) -> Option<SnapTarget> {
+    let spec = catalog.get_block(opcode)?;
+    let m = BlockMetrics::scaled(zoom);
+    let header_h = 30.0 * zoom;
+    let drag_ends_in_cap = spec.shape == BlockShape::Cap || opcode == "control_forever";
+    let drag_total_h = match spec.shape {
+        BlockShape::CBlock => header_h + m.min_cavity_h + m.bottom_arm_h,
+        BlockShape::CElse => header_h + m.min_cavity_h + m.mid_bar_h + m.min_cavity_h + m.bottom_arm_h,
+        _ => header_h,
+    };
+    let empty = HashSet::new();
+    find_snap_target_inner(spec.shape, drag_ends_in_cap, drag_total_h, &empty, drag_screen_pos, other_stacks, blocks, zoom)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn find_snap_target_inner(
+    d_shape: BlockShape,
+    drag_ends_in_cap: bool,
+    drag_total_h: f32,
+    subtree_ids: &HashSet<String>,
+    drag_screen_pos: Pos2,
+    other_stacks: &[Vec<BlockLayout>],
+    blocks: &HashMap<String, BlockDef>,
+    zoom: f32,
+) -> Option<SnapTarget> {
+    if matches!(d_shape, BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean) {
+        return None;
+    }
     let m = BlockMetrics::scaled(zoom);
     let max_dist = SNAP_RADIUS * zoom.max(0.25);
     let mut best: Option<(f32, SnapTarget)> = None;
 
     for layouts in other_stacks {
-        scan_candidates(layouts, drag, drag_screen_pos, drag_total_h, drag_ends_in_cap, blocks, &m, zoom, max_dist, &mut best);
+        scan_candidates(layouts, subtree_ids, drag_screen_pos, drag_total_h, drag_ends_in_cap, blocks, &m, zoom, max_dist, &mut best);
     }
     best.map(|(_, t)| t)
 }
@@ -68,12 +103,12 @@ fn consider(best: &mut Option<(f32, SnapTarget)>, max_dist: f32, dist: f32, targ
 
 #[allow(clippy::too_many_arguments)]
 fn scan_candidates(
-    layouts: &[BlockLayout], drag: &ActiveStackDrag, drag_pos: Pos2, drag_total_h: f32,
+    layouts: &[BlockLayout], subtree_ids: &HashSet<String>, drag_pos: Pos2, drag_total_h: f32,
     drag_ends_in_cap: bool, blocks: &HashMap<String, BlockDef>, m: &BlockMetrics,
     zoom: f32, max_dist: f32, best: &mut Option<(f32, SnapTarget)>,
 ) {
     for item in layouts {
-        if drag.subtree_ids.contains(&item.id) {
+        if subtree_ids.contains(&item.id) {
             continue;
         }
         let Some(blk) = blocks.get(&item.id) else { continue };
@@ -111,8 +146,8 @@ fn scan_candidates(
             consider(best, max_dist, drag_pos.distance(origin), SnapTarget { kind: SnapKind::Before { next_id: item.id.clone() }, preview_pos: item.pos, preview_w: item.width });
         }
 
-        scan_candidates(&item.sub1, drag, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
-        scan_candidates(&item.sub2, drag, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
+        scan_candidates(&item.sub1, subtree_ids, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
+        scan_candidates(&item.sub2, subtree_ids, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
     }
 }
 

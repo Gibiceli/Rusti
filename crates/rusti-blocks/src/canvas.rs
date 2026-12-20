@@ -1,12 +1,12 @@
 use crate::catalog::{BlockCatalog, BlockShape};
 use crate::drag::{self, ActiveStackDrag};
+use crate::inline_inputs::{self, InlineInputState, InlineKind};
 use crate::layout::BlockLayout;
 use crate::palette;
 use crate::shapes;
-use crate::snap;
+use crate::snap::{self, SnapTarget};
 use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui, Vec2};
 use rusti_player::project::BlockDef;
-use serde_json::Value;
 use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
@@ -19,6 +19,7 @@ pub struct BlocksCanvas {
     pub dropped_positions: HashMap<String, Pos2>,
     pub z_order: Vec<String>,
     pub active_drag: Option<ActiveStackDrag>,
+    pub inline_inputs: InlineInputState,
 }
 
 impl Default for BlocksCanvas {
@@ -32,6 +33,7 @@ impl Default for BlocksCanvas {
             dropped_positions: HashMap::new(),
             z_order: Vec::new(),
             active_drag: None,
+            inline_inputs: InlineInputState::default(),
         }
     }
 }
@@ -89,6 +91,7 @@ impl BlocksCanvas {
 
         // Left palette panel + right pan/zoom canvas
         let mut canvas_rect = Rect::NOTHING;
+        let mut palette_snap: Option<SnapTarget> = None;
         let row_h = ui.available_height().max(180.0);
         ui.horizontal_top(|ui| {
             ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
@@ -114,10 +117,11 @@ impl BlocksCanvas {
                 rect.min, self.pan, self.zoom, catalog,
             );
 
-            // Start dragging an existing block from the canvas (never pan at the same time).
-            if response.drag_started() && self.dragging_opcode.is_none() && self.active_drag.is_none() {
-                let press_pos = ui.input(|i| i.pointer.press_origin()).or_else(|| response.interact_pointer_pos());
-                if let Some(pos) = press_pos {
+            // Start dragging an existing block from the canvas (never on editable inline inputs).
+            let press_origin = ui.input(|i| i.pointer.press_origin()).or_else(|| response.interact_pointer_pos());
+            let press_on_input = press_origin.is_some_and(|p| self.inline_inputs.hit_test(p).is_some());
+            if response.drag_started() && !press_on_input && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() && self.active_drag.is_none() {
+                if let Some(pos) = press_origin {
                     if let Some((drag_state, detached)) = drag::try_begin_drag(
                         pos, &origins, &layouts_by_stack, blocks, &mut self.dropped_positions,
                         &mut self.z_order, &mut self.selected_block_id, rect.min, self.pan, self.zoom,
@@ -133,11 +137,16 @@ impl BlocksCanvas {
             }
 
             if response.clicked() && self.active_drag.is_none() {
-                let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
-                self.selected_block_id = response
-                    .interact_pointer_pos()
-                    .and_then(|p| drag::hit_test_stacks(p, &only, self.zoom))
-                    .map(|h| h.id);
+                if let Some(p) = response.interact_pointer_pos() {
+                    if let Some(hit) = self.inline_inputs.hit_test(p).cloned() {
+                        self.selected_block_id = Some(hit.block_id.clone());
+                        self.inline_inputs.begin_edit(&hit);
+                    } else {
+                        self.inline_inputs.cancel();
+                        let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
+                        self.selected_block_id = drag::hit_test_stacks(p, &only, self.zoom).map(|h| h.id);
+                    }
+                }
             }
 
             // Move dragged stack OR pan empty canvas (mutually exclusive).
@@ -155,25 +164,41 @@ impl BlocksCanvas {
                     );
                 }
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-            } else if response.dragged() && self.dragging_opcode.is_none() {
+            } else if response.dragged() && !press_on_input && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() {
                 self.pan += response.drag_delta();
                 (_, layouts_by_stack) = drag::layout_all_stacks(
                     blocks, &self.dropped_positions, &self.z_order, None, rect.min, self.pan, self.zoom, catalog,
                 );
             } else if response.hovered() && self.dragging_opcode.is_none() {
                 if let Some(p) = ui.ctx().pointer_hover_pos() {
-                    let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
-                    if drag::hit_test_stacks(p, &only, self.zoom).is_some() {
-                        ui.ctx().set_cursor_icon(CursorIcon::Grab);
+                    if let Some(hit) = self.inline_inputs.hit_test(p) {
+                        ui.ctx().set_cursor_icon(if hit.kind == InlineKind::Dropdown { CursorIcon::PointingHand } else { CursorIcon::Text });
+                    } else {
+                        let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
+                        if drag::hit_test_stacks(p, &only, self.zoom).is_some() {
+                            ui.ctx().set_cursor_icon(CursorIcon::Grab);
+                        }
                     }
                 }
             }
 
             let _ = &origins;
 
+            // Compute live snap target when dragging a new block from the palette over the canvas.
+            if let Some(opcode) = self.dragging_opcode.as_deref() {
+                if let Some(pos) = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos()) {
+                    if rect.contains(pos) {
+                        let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
+                        let drag_screen = pos - Vec2::new(24.0, 14.0 * self.zoom);
+                        palette_snap = snap::find_snap_target_for_opcode(opcode, drag_screen, &only, blocks, catalog, self.zoom);
+                    }
+                }
+            }
+
             // Paint background, grid, non-dragged stacks, snap preview, then dragged stack on top.
             painter.rect_filled(rect, 6.0, ui.visuals().extreme_bg_color);
             self.draw_dot_grid(&painter, rect, ui.visuals().widgets.noninteractive.bg_stroke.color);
+            self.inline_inputs.hits.clear();
 
             if layouts_by_stack.is_empty() {
                 painter.text(
@@ -184,16 +209,16 @@ impl BlocksCanvas {
                     ui.visuals().weak_text_color(),
                 );
             } else {
-                let drag_id = self.active_drag.as_ref().map(|d| d.root_id.as_str());
+                let drag_id = self.active_drag.as_ref().map(|d| d.root_id.clone());
                 for (id, layouts) in &layouts_by_stack {
-                    if drag_id != Some(id.as_str()) {
+                    if drag_id.as_deref() != Some(id.as_str()) {
                         self.paint_layouts(&painter, catalog, blocks, layouts);
                     }
                 }
-                if let Some(target) = self.active_drag.as_ref().and_then(|d| d.snap_target.as_ref()) {
+                if let Some(target) = self.active_drag.as_ref().and_then(|d| d.snap_target.as_ref()).or(palette_snap.as_ref()) {
                     snap::draw_snap_preview(&painter, target, self.zoom);
                 }
-                if let Some(did) = drag_id {
+                if let Some(did) = drag_id.as_deref() {
                     if let Some((_, layouts)) = layouts_by_stack.iter().find(|(id, _)| id == did) {
                         self.paint_layouts(&painter, catalog, blocks, layouts);
                     }
@@ -210,6 +235,11 @@ impl BlocksCanvas {
             painter.rect_stroke(rect, 6.0, Stroke::new(1.2_f32, border_col));
         });
 
+        // Finalize active inline edit (TextEdit or Dropdown popup).
+        if self.inline_inputs.show_active_editor(ui.ctx(), blocks) {
+            modified = true;
+        }
+
         // Finalize stack drag on pointer release (apply snap or keep free position on top).
         if self.active_drag.is_some() && ui.ctx().input(|i| i.pointer.any_released()) {
             if let Some(active) = self.active_drag.take() {
@@ -219,7 +249,7 @@ impl BlocksCanvas {
             }
         }
 
-        // Handle palette drag ghost & drop onto canvas (always placed on top).
+        // Handle palette drag ghost & drop onto canvas (snap directly if target is valid).
         if let Some(opcode) = self.dragging_opcode.clone() {
             let ctx = ui.ctx();
             let pointer_pos = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
@@ -231,9 +261,14 @@ impl BlocksCanvas {
                     if canvas_rect.contains(pos) {
                         if let Some(spec) = catalog.get_block(&opcode) {
                             let new_id = palette::instantiate_block(spec, blocks);
-                            let world = (pos - canvas_rect.min - self.pan) / self.zoom;
-                            self.dropped_positions.insert(new_id.clone(), Pos2::new(world.x, world.y));
-                            drag::bring_to_front(&mut self.z_order, &new_id);
+                            let snapped = palette_snap.as_ref().is_some_and(|t| {
+                                snap::apply_snap(&new_id, t, blocks, &mut self.dropped_positions, &mut self.z_order, catalog)
+                            });
+                            if !snapped {
+                                let world = (pos - canvas_rect.min - self.pan) / self.zoom;
+                                self.dropped_positions.insert(new_id.clone(), Pos2::new(world.x, world.y));
+                                drag::bring_to_front(&mut self.z_order, &new_id);
+                            }
                             self.selected_block_id = Some(new_id);
                             modified = true;
                         }
@@ -261,26 +296,23 @@ impl BlocksCanvas {
         }
     }
 
-    fn paint_layouts(&self, painter: &egui::Painter, catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>, layouts: &[BlockLayout]) {
+    fn paint_layouts(&mut self, painter: &egui::Painter, catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>, layouts: &[BlockLayout]) {
         let m = shapes::BlockMetrics::scaled(self.zoom);
-        let font = FontId::proportional((11.5 * self.zoom).clamp(8.5, 18.0));
         let mid_font = FontId::proportional((10.5 * self.zoom).clamp(8.0, 16.0));
         for item in layouts {
             let Some(block) = blocks.get(&item.id) else { continue };
             let (fill, stroke_col) = catalog.colors_for_opcode(&block.opcode);
-            let raw_text = format_block_summary(block, catalog.get_block(&block.opcode).map(|s| s.label.as_str()), blocks);
             let hdr = Rect::from_min_size(item.pos, Vec2::new(item.width, item.header_h));
             let stroke = Stroke::new(1.2_f32, stroke_col);
             match item.shape {
                 BlockShape::CBlock => {
                     shapes::draw_c_block_shape(painter, hdr, item.sub1_h, None, item.is_cap_bottom, self.zoom, fill, stroke);
-                    painter.text(Pos2::new(hdr.min.x + 10.0 * self.zoom, hdr.center().y + 1.5 * self.zoom), Align2::LEFT_CENTER, raw_text, font.clone(), Color32::WHITE);
+                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
                     self.paint_layouts(painter, catalog, blocks, &item.sub1);
                 }
                 BlockShape::CElse => {
                     shapes::draw_c_block_shape(painter, hdr, item.sub1_h, Some(item.sub2_h), item.is_cap_bottom, self.zoom, fill, stroke);
-                    let header_text = raw_text.split(" / ").next().unwrap_or(&raw_text).to_string();
-                    painter.text(Pos2::new(hdr.min.x + 10.0 * self.zoom, hdr.center().y + 1.5 * self.zoom), Align2::LEFT_CENTER, header_text, font.clone(), Color32::WHITE);
+                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
                     let mid_y = hdr.max.y + item.sub1_h + m.mid_bar_h * 0.5;
                     painter.text(Pos2::new(hdr.min.x + 10.0 * self.zoom, mid_y), Align2::LEFT_CENTER, "si no", mid_font.clone(), Color32::WHITE);
                     self.paint_layouts(painter, catalog, blocks, &item.sub1);
@@ -288,57 +320,9 @@ impl BlocksCanvas {
                 }
                 _ => {
                     shapes::draw_block_shape(painter, hdr, item.shape, self.zoom, fill, stroke);
-                    let y_off = if matches!(item.shape, BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean) { 0.0 } else { 1.5 * self.zoom };
-                    painter.text(Pos2::new(hdr.min.x + 10.0 * self.zoom, hdr.center().y + y_off), Align2::LEFT_CENTER, raw_text, font.clone(), Color32::WHITE);
+                    inline_inputs::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, self.zoom, &mut self.inline_inputs.hits);
                 }
             }
         }
     }
-}
-
-fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) -> String {
-    let Some(arr) = val.as_array() else { return String::new() };
-    if arr.len() < 2 { return String::new(); }
-    if let Some(bid) = arr[1].as_str() {
-        if let Some(child) = blocks.get(bid) {
-            if let Some(fv) = child.fields.values().next() {
-                if let Some(s) = fv.as_array().and_then(|a| a.first()).and_then(|v| v.as_str()) {
-                    return s.to_string();
-                }
-            }
-            return child.opcode.clone();
-        }
-        return bid.to_string();
-    }
-    if let Some(lit) = arr[1].as_array() {
-        if lit.len() >= 2 {
-            return match &lit[1] {
-                Value::String(s) => s.clone(),
-                Value::Number(n) => n.to_string(),
-                other => other.to_string(),
-            };
-        }
-    }
-    String::new()
-}
-
-fn format_block_summary(block: &BlockDef, label_opt: Option<&str>, blocks: &HashMap<String, BlockDef>) -> String {
-    let mut text = label_opt.unwrap_or(&block.opcode).to_string();
-    for (k, v) in &block.fields {
-        let val = v.as_array().and_then(|a| a.first()).and_then(|x| x.as_str()).unwrap_or("");
-        text = text.replace(&format!("[{}]", k), val);
-    }
-    for (k, v) in &block.inputs {
-        if k == "SUBSTACK" || k == "SUBSTACK2" { continue; }
-        let preview = resolve_input_preview(v, blocks);
-        if !preview.is_empty() {
-            text = text.replace(&format!("[{}]", k), &preview);
-        }
-    }
-    if text.chars().count() > 42 {
-        let mut s: String = text.chars().take(40).collect();
-        s.push_str("...");
-        return s;
-    }
-    text
 }

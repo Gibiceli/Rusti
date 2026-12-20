@@ -1,154 +1,470 @@
 {
-  "hat_flag": {
-    "opcode": "event_whenflagclicked",
-    "next": "loop_main",
-    "parent": null,
-    "inputs": {},
+  "blk_25": {
     "fields": {},
+    "inputs": {
+      "STEPS": [
+        1,
+        [
+          4,
+          "10"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "pmCamera_moveSteps",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_26": {
+    "fields": {},
+    "inputs": {
+      "Y": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_sety",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "cam_follow": {
+    "fields": {},
+    "inputs": {
+      "SMOOTH": [
+        1,
+        [
+          4,
+          "0.08"
+        ]
+      ],
+      "TARGET": [
+        1,
+        [
+          10,
+          "Dango"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "pmCamera_followTargetSmooth",
+    "parent": "edge_bounce",
+    "shadow": false,
+    "topLevel": false
+  },
+  "edge_bounce": {
+    "fields": {},
+    "inputs": {},
+    "next": "cam_follow",
+    "opcode": "motion_ifonedgebounce",
+    "parent": "if_down",
+    "shadow": false,
+    "topLevel": false
+  },
+  "hat_flag": {
+    "fields": {},
+    "inputs": {},
+    "next": "loop_main",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
     "shadow": false,
     "topLevel": true,
     "x": 80,
     "y": 60
   },
-  "loop_main": {
-    "opcode": "control_forever",
-    "next": null,
-    "parent": "hat_flag",
-    "inputs": {
-      "SUBSTACK": [2, "if_right"]
-    },
+  "if_down": {
     "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "or_down"
+      ],
+      "SUBSTACK": [
+        2,
+        "move_down"
+      ]
+    },
+    "next": "edge_bounce",
+    "opcode": "control_if",
+    "parent": "if_up",
     "shadow": false,
     "topLevel": false
   },
-
-  "if_right": {
-    "opcode": "control_if",
-    "next": "if_left",
-    "parent": "loop_main",
-    "inputs": {
-      "CONDITION": [2, "or_right"],
-      "SUBSTACK": [2, "move_right"]
-    },
+  "if_left": {
     "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "or_left"
+      ],
+      "SUBSTACK": [
+        2,
+        "move_left"
+      ]
+    },
+    "next": "if_up",
+    "opcode": "control_if",
+    "parent": "if_right",
+    "shadow": false,
+    "topLevel": false
+  },
+  "if_right": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "or_right"
+      ],
+      "SUBSTACK": [
+        2,
+        "move_right"
+      ]
+    },
+    "next": "if_left",
+    "opcode": "control_if",
+    "parent": "loop_main",
+    "shadow": false,
+    "topLevel": false
+  },
+  "if_up": {
+    "fields": {},
+    "inputs": {
+      "CONDITION": [
+        2,
+        "or_up"
+      ],
+      "SUBSTACK": [
+        2,
+        "move_up"
+      ]
+    },
+    "next": "if_down",
+    "opcode": "control_if",
+    "parent": "if_left",
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_a": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "a"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_arrow_down": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "flecha abajo"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_arrow_left": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "flecha izquierda"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_arrow_right": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "flecha derecha"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_arrow_up": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "flecha arriba"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_d": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "d"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_s": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "s"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "key_w": {
+    "fields": {},
+    "inputs": {
+      "KEY_OPTION": [
+        1,
+        [
+          10,
+          "w"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "sensing_keypressed",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "loop_main": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "if_right"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "hat_flag",
+    "shadow": false,
+    "topLevel": false
+  },
+  "move_down": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "400"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "move_left": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "-400"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "move_right": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "400"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "if_right",
+    "shadow": false,
+    "topLevel": false
+  },
+  "move_up": {
+    "fields": {},
+    "inputs": {
+      "VX": [
+        1,
+        [
+          4,
+          "0"
+        ]
+      ],
+      "VY": [
+        1,
+        [
+          4,
+          "400"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "rustiTime_changeXYWithDt",
+    "parent": "if_up",
+    "shadow": false,
+    "topLevel": false
+  },
+  "or_down": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "key_arrow_down"
+      ],
+      "OPERAND2": [
+        2,
+        "key_s"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
+  },
+  "or_left": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "key_arrow_left"
+      ],
+      "OPERAND2": [
+        2,
+        "key_a"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": null,
     "shadow": false,
     "topLevel": false
   },
   "or_right": {
-    "opcode": "operator_or",
-    "inputs": {
-      "OPERAND1": [2, "key_arrow_right"],
-      "OPERAND2": [2, "key_d"]
-    },
     "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "key_arrow_right"
+      ],
+      "OPERAND2": [
+        2,
+        "key_d"
+      ]
+    },
+    "next": null,
+    "opcode": "operator_or",
+    "parent": null,
     "shadow": false,
     "topLevel": false
   },
-  "key_arrow_right": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha derecha"]] }, "fields": {} },
-  "key_d": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "d"]] }, "fields": {} },
-  "move_right": {
-    "opcode": "rustiTime_changeXYWithDt",
-    "next": null,
-    "inputs": { "VX": [1, [4, "200"]], "VY": [1, [4, "0"]] },
-    "fields": {}
-  },
-
-  "if_left": {
-    "opcode": "control_if",
-    "next": "if_up",
-    "parent": "if_right",
-    "inputs": {
-      "CONDITION": [2, "or_left"],
-      "SUBSTACK": [2, "move_left"]
-    },
-    "fields": {}
-  },
-  "or_left": {
-    "opcode": "operator_or",
-    "inputs": {
-      "OPERAND1": [2, "key_arrow_left"],
-      "OPERAND2": [2, "key_a"]
-    },
-    "fields": {}
-  },
-  "key_arrow_left": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha izquierda"]] }, "fields": {} },
-  "key_a": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "a"]] }, "fields": {} },
-  "move_left": {
-    "opcode": "rustiTime_changeXYWithDt",
-    "next": null,
-    "inputs": { "VX": [1, [4, "-200"]], "VY": [1, [4, "0"]] },
-    "fields": {}
-  },
-
-  "if_up": {
-    "opcode": "control_if",
-    "next": "if_down",
-    "parent": "if_left",
-    "inputs": {
-      "CONDITION": [2, "or_up"],
-      "SUBSTACK": [2, "move_up"]
-    },
-    "fields": {}
-  },
   "or_up": {
+    "fields": {},
+    "inputs": {
+      "OPERAND1": [
+        2,
+        "key_arrow_up"
+      ],
+      "OPERAND2": [
+        2,
+        "key_w"
+      ]
+    },
+    "next": null,
     "opcode": "operator_or",
-    "inputs": {
-      "OPERAND1": [2, "key_arrow_up"],
-      "OPERAND2": [2, "key_w"]
-    },
-    "fields": {}
-  },
-  "key_arrow_up": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha arriba"]] }, "fields": {} },
-  "key_w": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "w"]] }, "fields": {} },
-  "move_up": {
-    "opcode": "rustiTime_changeXYWithDt",
-    "next": null,
-    "inputs": { "VX": [1, [4, "0"]], "VY": [1, [4, "200"]] },
-    "fields": {}
-  },
-
-  "if_down": {
-    "opcode": "control_if",
-    "next": "edge_bounce",
-    "parent": "if_up",
-    "inputs": {
-      "CONDITION": [2, "or_down"],
-      "SUBSTACK": [2, "move_down"]
-    },
-    "fields": {}
-  },
-  "or_down": {
-    "opcode": "operator_or",
-    "inputs": {
-      "OPERAND1": [2, "key_arrow_down"],
-      "OPERAND2": [2, "key_s"]
-    },
-    "fields": {}
-  },
-  "key_arrow_down": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "flecha abajo"]] }, "fields": {} },
-  "key_s": { "opcode": "sensing_keypressed", "inputs": { "KEY_OPTION": [1, [10, "s"]] }, "fields": {} },
-  "move_down": {
-    "opcode": "rustiTime_changeXYWithDt",
-    "next": null,
-    "inputs": { "VX": [1, [4, "0"]], "VY": [1, [4, "-200"]] },
-    "fields": {}
-  },
-
-  "edge_bounce": {
-    "opcode": "motion_ifonedgebounce",
-    "next": "cam_follow",
-    "parent": "if_down",
-    "inputs": {},
-    "fields": {}
-  },
-  "cam_follow": {
-    "opcode": "pmCamera_followTargetSmooth",
-    "next": null,
-    "parent": "edge_bounce",
-    "inputs": {
-      "TARGET": [1, [10, "Dango"]],
-      "SMOOTH": [1, [4, "0.08"]]
-    },
-    "fields": {}
+    "parent": null,
+    "shadow": false,
+    "topLevel": false
   }
 }

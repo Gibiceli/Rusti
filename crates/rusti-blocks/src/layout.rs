@@ -87,7 +87,8 @@ fn layout_stack_inner(
         }
 
         let pos = *cursor;
-        let width = (base_w - (depth as f32) * 8.0 * zoom).max(168.0 * zoom);
+        let min_w = crate::inline_inputs::estimate_header_width(block, spec, blocks, zoom);
+        let width = (base_w - (depth as f32) * 8.0 * zoom).max(min_w).max(168.0 * zoom);
 
         let (sub1, sub1_h, sub2, sub2_h, total_h) = match shape {
             BlockShape::CBlock => {

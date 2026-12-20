@@ -7,7 +7,7 @@ use eframe::egui::{self, Color32, RichText, Rounding};
 use inspector::show_inspector;
 use project_io::{
     compute_folder_signature, launch_external_player, pick_rusti_folder,
-    save_sprite_inspector_to_disk, stop_external_player,
+    save_blocks_to_disk, save_sprite_inspector_to_disk, stop_external_player,
 };
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::RustiProject;
@@ -257,7 +257,13 @@ impl eframe::App for RustiEditorApp {
                     .blocks_canvas
                     .show(ui, &self.catalog, &obj.name, &mut obj.blocks)
                 {
-                    self.status = format!("Bloque añadido a {}", obj.name);
+                    match save_blocks_to_disk(&self.project_path, obj) {
+                        Ok(()) => {
+                            self.last_sig = compute_folder_signature(&self.project_path);
+                            self.status = format!("Bloques guardados: {}", obj.name);
+                        }
+                        Err(e) => self.status = e,
+                    }
                 }
             } else {
                 ui.centered_and_justified(|ui| {
