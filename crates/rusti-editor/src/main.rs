@@ -227,7 +227,7 @@ impl eframe::App for RustiEditorApp {
 
         // Left panel: Object Tree
         egui::SidePanel::left("rusti_objects_panel")
-            .default_width(225.0)
+            .resizable(true).default_width(240.0).min_width(180.0).max_width(360.0)
             .show(ctx, |ui| {
                 if let Some(act) = self.object_tree.show(
                     ctx, ui, &self.viewport.engine.project.objects,
