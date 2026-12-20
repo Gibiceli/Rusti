@@ -1,5 +1,5 @@
 use eframe::egui::{
-    self, Color32, ColorImage, Key, Mesh, Pos2, Rect, RichText, Shape, Stroke, TextureHandle,
+    self, Color32, ColorImage, Mesh, Pos2, Rect, RichText, Shape, Stroke, TextureHandle,
     TextureOptions, Ui, Vec2,
 };
 use rusti_player::costume::{load_costume_image, parse_hex_color};
@@ -142,23 +142,7 @@ impl StageViewport {
 
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
         ctx.input(|i| {
-            let keys: &[(Key, &str)] = &[
-                (Key::ArrowRight, "right arrow"),
-                (Key::ArrowLeft, "left arrow"),
-                (Key::ArrowUp, "up arrow"),
-                (Key::ArrowDown, "down arrow"),
-                (Key::D, "d"),
-                (Key::A, "a"),
-                (Key::W, "w"),
-                (Key::S, "s"),
-                (Key::Space, "space"),
-                (Key::E, "e"),
-                (Key::Q, "q"),
-                (Key::C, "c"),
-            ];
-            for (k, name) in keys {
-                self.engine.input.set_key(name, i.key_down(*k));
-            }
+            rusti_blocks::key_picker::sync_egui_keys(i, &mut self.engine.input);
             if let Some(pos) = i.pointer.hover_pos() {
                 let c = stage_rect.center();
                 let inv = 1.0 / (self.engine.camera.scale * base_scale).max(0.0001);

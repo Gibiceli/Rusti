@@ -12,18 +12,20 @@ use std::collections::HashMap;
 pub const PALETTE_WIDTH: f32 = 264.0;
 
 /// Muestra la paleta lateral izquierda filtrada por `selected_category`.
-/// Devuelve el `Rect` ocupado por el panel (usado también como zona de papelera).
+/// Devuelve el `Rect` ocupado por el panel (usado también como zona de papelera)
+/// y una solicitud opcional de globo de inspección si se hizo clic en un reporter/booleano.
 pub fn show_palette_panel(
     ui: &mut Ui,
     catalog: &BlockCatalog,
     selected_category: &str,
     dragging_opcode: &mut Option<String>,
-) -> Rect {
+) -> (Rect, Option<crate::bubble::BubbleRequest>) {
     let specs = catalog.blocks_in_category(selected_category);
     let preview_zoom = 0.86;
     let m = shapes::BlockMetrics::scaled(preview_zoom);
     let font = FontId::proportional(10.6);
     let pill_font = FontId::proportional(9.8);
+    let mut inspect_req = None;
 
     let inner = ui.vertical(|ui| {
         ui.set_width(PALETTE_WIDTH);
@@ -65,6 +67,11 @@ pub fn show_palette_panel(
 
                     if response.drag_started() {
                         *dragging_opcode = Some(spec.opcode.clone());
+                    } else if response.clicked() && crate::reporters::is_expr_shape(spec.shape) {
+                        inspect_req = Some(crate::bubble::BubbleRequest::Palette {
+                            opcode: spec.opcode.clone(),
+                            rect: body_rect,
+                        });
                     }
                     if response.hovered() {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
@@ -73,7 +80,7 @@ pub fn show_palette_panel(
                 }
             });
     });
-    inner.response.rect
+    (inner.response.rect, inspect_req)
 }
 
 /// Dibuja una vista previa flotante del bloque mientras se arrastra hacia el lienzo.

@@ -46,29 +46,26 @@ pub struct InlineInputState {
 
 impl InlineInputState {
     pub fn is_editing(&self) -> bool { self.active.is_some() }
-    pub fn hit_test(&self, pos: Pos2) -> Option<&InputSlotHit> {
-        self.hits.iter().rev().find(|h| h.rect.contains(pos) && is_editable(h.kind))
-    }
+    pub fn hit_test(&self, pos: Pos2) -> Option<&InputSlotHit> { self.hits.iter().rev().find(|h| h.rect.contains(pos) && is_editable(h.kind)) }
     pub fn begin_edit(&mut self, hit: &InputSlotHit) {
         if !is_editable(hit.kind) { return; }
         self.active = Some(ActiveInlineEdit {
             block_id: hit.block_id.clone(), slot_name: hit.slot_name.clone(),
             is_field: hit.is_field, kind: hit.kind, opcode: hit.opcode.clone(),
-            buffer: hit.value.clone(), original: hit.value.clone(),
-            anchor: hit.rect, focus_requested: false,
+            buffer: hit.value.clone(), original: hit.value.clone(), anchor: hit.rect, focus_requested: false,
         });
     }
     pub fn cancel(&mut self) { self.active = None; }
-
     pub fn show_active_editor(&mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
-        if !blocks.contains_key(&edit.block_id) || ctx.input(|i| i.key_pressed(Key::Escape)) {
-            return false;
-        }
-        let mut committed: Option<String> = None;
-        let mut keep_open = true;
-
+        let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
+        if !blocks.contains_key(&edit.block_id) || (!is_key_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
+        let (mut committed, mut keep_open) = (None::<String>, true);
         match edit.kind {
+            InlineKind::Dropdown if is_key_picker => {
+                if !edit.focus_requested { crate::key_picker::reset_capture_state(ctx); edit.focus_requested = true; }
+                (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
+            }
             InlineKind::Dropdown => {
                 let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original);
                 let area_resp = egui::Area::new(Id::new("rusti_inline_dropdown"))
@@ -307,8 +304,12 @@ pub fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) ->
 }
 
 pub fn dropdown_options(opcode: &str, slot: &str, current: &str) -> Vec<String> {
+    if slot == "KEY_OPTION" {
+        let mut opts: Vec<String> = crate::key_picker::key_options().iter().map(|s| s.to_string()).collect();
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        return opts;
+    }
     let mut opts: Vec<&str> = match (opcode, slot) {
-        (_, "KEY_OPTION") => vec!["space", "flecha derecha", "flecha izquierda", "flecha arriba", "flecha abajo", "a", "d", "w", "s", "enter", "escape", "shift"],
         (_, "STOP_OPTION") => vec!["this script", "all", "other scripts in sprite"],
         ("operator_mathop", "OPERATOR") => vec!["abs", "floor", "ceiling", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "e ^", "10 ^"],
         (_, "TOUCHINGOBJECTMENU") => vec!["_edge_", "_mouse_"],

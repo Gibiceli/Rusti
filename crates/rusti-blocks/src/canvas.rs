@@ -1,3 +1,4 @@
+use crate::bubble::{self, BubbleRequest, InspectBubble};
 use crate::catalog::{BlockCatalog, BlockShape};
 use crate::context_menu::{self, BlockContextMenu};
 use crate::drag::{self, ActiveStackDrag};
@@ -25,6 +26,8 @@ pub struct BlocksCanvas {
     pub inline_inputs: InlineInputState,
     pub context_menu: Option<BlockContextMenu>,
     pub exprs: ExprRegistry,
+    pub inspect_bubble: Option<InspectBubble>,
+    pub pending_inspect: Option<BubbleRequest>,
 }
 
 impl Default for BlocksCanvas {
@@ -34,24 +37,26 @@ impl Default for BlocksCanvas {
             selected_block_id: None, dragging_opcode: None, dropped_positions: HashMap::new(),
             z_order: Vec::new(), active_drag: None, inline_inputs: InlineInputState::default(),
             context_menu: None, exprs: ExprRegistry::default(),
+            inspect_bubble: None, pending_inspect: None,
         }
     }
 }
 
 impl BlocksCanvas {
+    pub fn take_inspect_request(&mut self) -> Option<BubbleRequest> { self.pending_inspect.take() }
+    pub fn show_inspect_bubble(&mut self, ctx: &egui::Context, text: String, anchor: Rect) {
+        self.inspect_bubble = Some(InspectBubble::new(text, anchor, ctx.input(|i| i.time)));
+        ctx.request_repaint();
+    }
+
     pub fn show(
-        &mut self,
-        ui: &mut Ui,
-        catalog: &BlockCatalog,
-        object_name: &str,
-        blocks: &mut HashMap<String, BlockDef>,
+        &mut self, ui: &mut Ui, catalog: &BlockCatalog, object_name: &str, blocks: &mut HashMap<String, BlockDef>,
     ) -> bool {
         let mut modified = false;
+        self.pending_inspect = None;
         if self.active_drag.as_ref().is_some_and(|d| !blocks.contains_key(&d.root_id)) { self.active_drag = None; }
         ui.horizontal(|ui| {
-            ui.strong(format!("Bloques · {}", object_name));
-            ui.separator();
-            ui.label(format!("{} bloques", blocks.len()));
+            ui.strong(format!("Bloques · {}", object_name)); ui.separator(); ui.label(format!("{} bloques", blocks.len()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("Reset vista").clicked() { self.pan = Vec2::new(32.0, 28.0); self.zoom = 1.0; }
                 if ui.small_button("+").clicked() { self.zoom = (self.zoom * 1.15).clamp(0.45, 2.2); }
@@ -69,28 +74,22 @@ impl BlocksCanvas {
             }
         });
         ui.add_space(4.0);
-
-        // Left palette panel + right pan/zoom canvas
         let (mut canvas_rect, mut palette_rect) = (Rect::NOTHING, Rect::NOTHING);
         let (mut palette_snap, mut expr_drop) = (None::<SnapTarget>, None::<SlotDropTarget>);
         let row_h = ui.available_height().max(180.0);
         ui.horizontal_top(|ui| {
-            palette_rect = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
+            let (pr, req) = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
                 palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode)
             }).inner;
+            palette_rect = pr;
+            if req.is_some() { self.pending_inspect = req; }
             ui.separator();
-
-            let avail = ui.available_size().max(Vec2::new(200.0, 180.0));
-            let (rect, response) = ui.allocate_exact_size(avail, Sense::click_and_drag());
+            let (rect, response) = ui.allocate_exact_size(ui.available_size().max(Vec2::new(200.0, 180.0)), Sense::click_and_drag());
             canvas_rect = rect;
             let painter = ui.painter_at(rect);
-
             if response.hovered() {
                 let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-                if scroll.abs() > 0.5 {
-                    let factor = if scroll > 0.0 { 1.08 } else { 1.0 / 1.08 };
-                    self.zoom = (self.zoom * factor).clamp(0.45, 2.2);
-                }
+                if scroll.abs() > 0.5 { self.zoom = (self.zoom * if scroll > 0.0 { 1.08 } else { 1.0 / 1.08 }).clamp(0.45, 2.2); }
             }
 
             let (mut origins, mut layouts_by_stack) = drag::layout_all_stacks(
@@ -143,49 +142,40 @@ impl BlocksCanvas {
                 self.context_menu = None;
                 if let Some(p) = response.interact_pointer_pos() {
                     if let Some(hit) = self.inline_inputs.hit_test(p).cloned() {
-                        self.selected_block_id = Some(hit.block_id.clone());
-                        self.inline_inputs.begin_edit(&hit);
+                        self.selected_block_id = Some(hit.block_id.clone()); self.inspect_bubble = None; self.inline_inputs.begin_edit(&hit);
+                    } else if let Some(eh) = self.exprs.hit_test_embedded(p).cloned() {
+                        self.inline_inputs.cancel(); self.selected_block_id = Some(eh.block_id.clone());
+                        self.pending_inspect = Some(BubbleRequest::Block { block_id: eh.block_id, rect: eh.rect });
                     } else {
                         self.inline_inputs.cancel();
                         let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
-                        self.selected_block_id = drag::hit_test_stacks(p, &only, self.zoom).map(|h| h.id);
+                        if let Some(h) = drag::hit_test_stacks(p, &only, self.zoom) {
+                            self.selected_block_id = Some(h.id.clone());
+                            if let Some(r) = bubble::find_expr_rect(&only, &h.id) { self.pending_inspect = Some(BubbleRequest::Block { block_id: h.id, rect: r }); } else { self.inspect_bubble = None; }
+                        } else { self.selected_block_id = None; self.inspect_bubble = None; }
                     }
                 }
             }
-
-            // Move dragged stack OR pan empty canvas (mutually exclusive).
             if self.active_drag.is_some() {
                 if let Some(pos) = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos()) {
                     if let Some(active) = self.active_drag.as_mut() {
-                        drag::update_drag(
-                            active, pos, &layouts_by_stack, blocks, &mut self.dropped_positions,
-                            catalog, rect.min, self.pan, self.zoom,
-                        );
+                        drag::update_drag(active, pos, &layouts_by_stack, blocks, &mut self.dropped_positions, catalog, rect.min, self.pan, self.zoom);
                     }
-                    (_, layouts_by_stack) = drag::layout_all_stacks(
-                        blocks, &self.dropped_positions, &self.z_order, self.active_drag.as_ref().map(|a| a.root_id.as_str()),
-                        rect.min, self.pan, self.zoom, catalog,
-                    );
+                    (_, layouts_by_stack) = drag::layout_all_stacks(blocks, &self.dropped_positions, &self.z_order, self.active_drag.as_ref().map(|a| a.root_id.as_str()), rect.min, self.pan, self.zoom, catalog);
                 }
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
             } else if response.dragged() && !press_on_input && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() {
                 self.pan += response.drag_delta();
-                (_, layouts_by_stack) = drag::layout_all_stacks(
-                    blocks, &self.dropped_positions, &self.z_order, None, rect.min, self.pan, self.zoom, catalog,
-                );
+                (_, layouts_by_stack) = drag::layout_all_stacks(blocks, &self.dropped_positions, &self.z_order, None, rect.min, self.pan, self.zoom, catalog);
             } else if response.hovered() && self.dragging_opcode.is_none() {
                 if let Some(p) = ui.ctx().pointer_hover_pos() {
                     if let Some(hit) = self.inline_inputs.hit_test(p) {
                         ui.ctx().set_cursor_icon(if hit.kind == InlineKind::Dropdown { CursorIcon::PointingHand } else { CursorIcon::Text });
-                    } else {
-                        let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
-                        if drag::hit_test_stacks(p, &only, self.zoom).is_some() {
-                            ui.ctx().set_cursor_icon(CursorIcon::Grab);
-                        }
+                    } else if drag::hit_test_stacks(p, &layouts_by_stack.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>(), self.zoom).is_some() {
+                        ui.ctx().set_cursor_icon(CursorIcon::Grab);
                     }
                 }
             }
-
             let _ = &origins;
 
             // Compute live snap target when dragging a new block from the palette over the canvas.
@@ -230,20 +220,12 @@ impl BlocksCanvas {
                 }
             }
 
-            let border_col = if self.dragging_opcode.is_some()
-                && ui.ctx().pointer_hover_pos().is_some_and(|p| rect.contains(p))
-            {
+            let border_col = if self.dragging_opcode.is_some() && ui.ctx().pointer_hover_pos().is_some_and(|p| rect.contains(p)) {
                 Color32::from_rgb(92, 180, 138)
-            } else {
-                ui.visuals().widgets.noninteractive.bg_stroke.color
-            };
+            } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
             painter.rect_stroke(rect, 6.0, Stroke::new(1.2_f32, border_col));
         });
-
-        // Finalize active inline edit (TextEdit or Dropdown popup).
-        if self.inline_inputs.show_active_editor(ui.ctx(), blocks) {
-            modified = true;
-        }
+        if self.inline_inputs.show_active_editor(ui.ctx(), blocks) { modified = true; }
 
         // Finalize stack drag (drop on palette = delete stack, otherwise snap or free drop).
         let drag_ptr = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos());
@@ -300,6 +282,8 @@ impl BlocksCanvas {
             }
         }
 
+        // Paint floating Scratch-style inspection bubble on top if active.
+        bubble::paint_inspect_bubble(ui.ctx(), &mut self.inspect_bubble);
         modified
     }
 

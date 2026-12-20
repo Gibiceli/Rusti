@@ -65,7 +65,13 @@ pub fn normalize_key_name(raw: &str) -> String {
         "down arrow" | "flecha abajo" | "arrowdown" | "down" | "abajo" => "down arrow".to_string(),
         "space" | "espacio" | " " => "space".to_string(),
         "any" | "cualquiera" => "any".to_string(),
-        "enter" | "return" => "enter".to_string(),
+        "enter" | "return" | "intro" => "enter".to_string(),
+        "escape" | "esc" => "escape".to_string(),
+        "ctrl" | "control" => "ctrl".to_string(),
+        "shift" | "mayus" | "mayús" => "shift".to_string(),
+        "alt" | "option" => "alt".to_string(),
+        "tab" | "tabulador" => "tab".to_string(),
+        "backspace" | "retroceso" => "backspace".to_string(),
         other => other.to_string(),
     }
 }
@@ -1096,6 +1102,54 @@ impl RustiEngine {
         ((x >> 40) as f32) / ((1u64 << 24) as f32)
     }
 
+    /// Evalúa un bloque reportero o booleano usando el estado actual del objeto indicado,
+    /// sin mutar el estado de la simulación.
+    pub fn eval_block_preview(&self, object_name: &str, block_id: &str) -> Option<String> {
+        let sprite_idx = self
+            .project
+            .objects
+            .iter()
+            .position(|o| o.name.eq_ignore_ascii_case(object_name))?;
+        if !self.project.objects[sprite_idx].blocks.contains_key(block_id) {
+            return None;
+        }
+        let mut scratch = self.clone();
+        let val = scratch.eval_reporter(sprite_idx, block_id);
+        format_preview_value(&val)
+    }
+
+    /// Evalúa un reportero o booleano de la paleta (por `opcode` y sus inputs/fields por defecto)
+    /// usando el estado actual del objeto indicado.
+    pub fn eval_opcode_preview(
+        &self,
+        object_name: &str,
+        opcode: &str,
+        inputs: &HashMap<String, Value>,
+        fields: &HashMap<String, Value>,
+    ) -> Option<String> {
+        let sprite_idx = self
+            .project
+            .objects
+            .iter()
+            .position(|o| o.name.eq_ignore_ascii_case(object_name))?;
+        let mut scratch = self.clone();
+        let temp_id = "__rusti_preview_tmp__".to_string();
+        scratch.project.objects[sprite_idx].blocks.insert(
+            temp_id.clone(),
+            crate::project::BlockDef {
+                opcode: opcode.to_string(),
+                next: None,
+                parent: None,
+                inputs: inputs.clone(),
+                fields: fields.clone(),
+                shadow: false,
+                top_level: true,
+            },
+        );
+        let val = scratch.eval_reporter(sprite_idx, &temp_id);
+        format_preview_value(&val)
+    }
+
     pub fn snapshot_json(&self) -> Value {
         let sprites_json: Vec<Value> = self
             .sprites
@@ -1208,6 +1262,27 @@ fn val_equals(a: &Value, b: &Value) -> bool {
         return (na - nb).abs() < 1e-6;
     }
     val_to_str(a).eq_ignore_ascii_case(&val_to_str(b))
+}
+
+fn format_preview_value(v: &Value) -> Option<String> {
+    match v {
+        Value::Null => None,
+        Value::Bool(b) => Some(if *b { "true" } else { "false" }.to_string()),
+        Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                if f.fract().abs() < 1e-4 {
+                    Some(format!("{:.0}", f))
+                } else {
+                    let s = format!("{:.3}", f);
+                    Some(s.trim_end_matches('0').trim_end_matches('.').to_string())
+                }
+            } else {
+                Some(n.to_string())
+            }
+        }
+        Value::String(s) => Some(s.clone()),
+        other => Some(other.to_string()),
+    }
 }
 
 fn wrap_dir(mut d: f32) -> f32 {

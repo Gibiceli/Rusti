@@ -1,8 +1,10 @@
+pub mod bubble;
 pub mod canvas;
 pub mod catalog;
 pub mod context_menu;
 pub mod drag;
 pub mod inline_inputs;
+pub mod key_picker;
 pub mod layout;
 pub mod ops;
 pub mod palette;
@@ -10,6 +12,7 @@ pub mod reporters;
 pub mod shapes;
 pub mod snap;
 
+pub use bubble::{BubbleRequest, InspectBubble};
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
 

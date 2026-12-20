@@ -45,7 +45,7 @@
   ],
   "blocks": [
     { "opcode": "event_whenflagclicked", "category": "events", "shape": "hat", "label": "al hacer clic en bandera verde", "inputs": [] },
-    { "opcode": "event_whenkeypressed", "category": "events", "shape": "hat", "label": "al presionar tecla [KEY_OPTION]", "inputs": [{ "name": "KEY_OPTION", "kind": "field", "default": "space" }] },
+    { "opcode": "event_whenkeypressed", "category": "events", "shape": "hat", "label": "al presionar tecla [KEY_OPTION]", "inputs": [{ "name": "KEY_OPTION", "kind": "field", "default": "espacio" }] },
     { "opcode": "event_whenthisspriteclicked", "category": "events", "shape": "hat", "label": "al hacer clic en este objeto", "inputs": [] },
     { "opcode": "event_whenbroadcastreceived", "category": "events", "shape": "hat", "label": "al recibir [BROADCAST_OPTION]", "inputs": [{ "name": "BROADCAST_OPTION", "kind": "field", "default": "mensaje1" }] },
     { "opcode": "event_broadcast", "category": "events", "shape": "stack", "label": "enviar [BROADCAST_INPUT]", "inputs": [{ "name": "BROADCAST_INPUT", "kind": "string", "default": "mensaje1" }] },
@@ -81,7 +81,7 @@
     { "opcode": "looks_nextcostume", "category": "looks", "shape": "stack", "label": "siguiente disfraz", "inputs": [] },
     { "opcode": "looks_size", "category": "looks", "shape": "reporter", "label": "tamaño", "inputs": [] },
 
-    { "opcode": "sensing_keypressed", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] presionada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "space" }] },
+    { "opcode": "sensing_keypressed", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] presionada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "espacio" }] },
     { "opcode": "sensing_touchingobject", "category": "sensing", "shape": "boolean", "label": "¿tocando [TOUCHINGOBJECTMENU]?", "inputs": [{ "name": "TOUCHINGOBJECTMENU", "kind": "menu", "default": "_edge_" }] },
     { "opcode": "sensing_mousex", "category": "sensing", "shape": "reporter", "label": "posición x del ratón", "inputs": [] },
     { "opcode": "sensing_mousey", "category": "sensing", "shape": "reporter", "label": "posición y del ratón", "inputs": [] },

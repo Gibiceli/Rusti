@@ -40,11 +40,7 @@ impl RustiEditorApp {
             Ok(p) => (p, "Proyecto cargado".to_string()),
             Err(e) => (empty_fallback_project(&project_path), format!("Aviso: {}", e)),
         };
-        let selected_idx = project
-            .objects
-            .iter()
-            .position(|o| !o.is_stage)
-            .unwrap_or(0);
+        let selected_idx = project.objects.iter().position(|o| !o.is_stage).unwrap_or(0);
         let last_sig = compute_folder_signature(&project_path);
 
         Self {
@@ -201,6 +197,7 @@ impl eframe::App for RustiEditorApp {
                         let label = format!("{} {}{}", badge, obj.name, folder_tag);
                         if ui.selectable_label(self.selected_idx == idx, label).clicked() {
                             self.selected_idx = idx;
+                            self.blocks_canvas.inspect_bubble = None;
                         }
                     }
                 });
@@ -246,6 +243,8 @@ impl eframe::App for RustiEditorApp {
 
         // Central panel: rusti-blocks canvas
         egui::CentralPanel::default().show(ctx, |ui| {
+            let mut save_name: Option<String> = None;
+            let mut obj_name: Option<String> = None;
             if let Some(obj) = self
                 .viewport
                 .engine
@@ -253,15 +252,13 @@ impl eframe::App for RustiEditorApp {
                 .objects
                 .get_mut(self.selected_idx)
             {
+                obj_name = Some(obj.name.clone());
                 if self
                     .blocks_canvas
                     .show(ui, &self.catalog, &obj.name, &mut obj.blocks)
                 {
                     match save_blocks_to_disk(&self.project_path, obj) {
-                        Ok(()) => {
-                            self.last_sig = compute_folder_signature(&self.project_path);
-                            self.status = format!("Bloques guardados: {}", obj.name);
-                        }
+                        Ok(()) => save_name = Some(obj.name.clone()),
                         Err(e) => self.status = e,
                     }
                 }
@@ -269,6 +266,29 @@ impl eframe::App for RustiEditorApp {
                 ui.centered_and_justified(|ui| {
                     ui.label("Abre una carpeta .rusti para inspeccionar sus bloques.");
                 });
+            }
+            if let Some(name) = save_name {
+                self.last_sig = compute_folder_signature(&self.project_path);
+                self.status = format!("Bloques guardados: {}", name);
+            }
+            if let (Some(req), Some(name)) = (self.blocks_canvas.take_inspect_request(), obj_name) {
+                let (val, anchor) = match req {
+                    rusti_blocks::BubbleRequest::Block { block_id, rect } => {
+                        (self.viewport.engine.eval_block_preview(&name, &block_id), rect)
+                    }
+                    rusti_blocks::BubbleRequest::Palette { opcode, rect } => {
+                        let mut tmp = std::collections::HashMap::new();
+                        let v = self.catalog.get_block(&opcode).and_then(|spec| {
+                            let id = rusti_blocks::palette::instantiate_block(spec, &mut tmp);
+                            let blk = tmp.get(&id)?;
+                            self.viewport.engine.eval_opcode_preview(&name, &blk.opcode, &blk.inputs, &blk.fields)
+                        });
+                        (v, rect)
+                    }
+                };
+                if let Some(text) = val {
+                    self.blocks_canvas.show_inspect_bubble(ctx, text, anchor);
+                }
             }
         });
     }

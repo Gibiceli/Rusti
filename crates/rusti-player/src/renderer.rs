@@ -72,26 +72,30 @@ impl RustiPlayerApp {
 
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
         ctx.input(|i| {
-            let mappings: &[(Key, &str)] = &[
-                (Key::ArrowRight, "right arrow"),
-                (Key::ArrowLeft, "left arrow"),
-                (Key::ArrowUp, "up arrow"),
-                (Key::ArrowDown, "down arrow"),
-                (Key::D, "d"),
-                (Key::A, "a"),
-                (Key::W, "w"),
-                (Key::S, "s"),
-                (Key::Space, "space"),
-                (Key::Enter, "enter"),
-                (Key::E, "e"),
-                (Key::Q, "q"),
+            const KEYS: &[(Key, &str)] = &[
+                (Key::ArrowRight, "right arrow"), (Key::ArrowLeft, "left arrow"),
+                (Key::ArrowUp, "up arrow"), (Key::ArrowDown, "down arrow"),
+                (Key::Space, "space"), (Key::Enter, "enter"), (Key::Tab, "tab"),
+                (Key::Escape, "escape"), (Key::Backspace, "backspace"),
+                (Key::A, "a"), (Key::B, "b"), (Key::C, "c"), (Key::D, "d"), (Key::E, "e"),
+                (Key::F, "f"), (Key::G, "g"), (Key::H, "h"), (Key::I, "i"), (Key::J, "j"),
+                (Key::K, "k"), (Key::L, "l"), (Key::M, "m"), (Key::N, "n"), (Key::O, "o"),
+                (Key::P, "p"), (Key::Q, "q"), (Key::R, "r"), (Key::S, "s"), (Key::T, "t"),
+                (Key::U, "u"), (Key::V, "v"), (Key::W, "w"), (Key::X, "x"), (Key::Y, "y"),
                 (Key::Z, "z"),
-                (Key::X, "x"),
-                (Key::C, "c"),
+                (Key::Num0, "0"), (Key::Num1, "1"), (Key::Num2, "2"), (Key::Num3, "3"),
+                (Key::Num4, "4"), (Key::Num5, "5"), (Key::Num6, "6"), (Key::Num7, "7"),
+                (Key::Num8, "8"), (Key::Num9, "9"),
+                (Key::F1, "f1"), (Key::F2, "f2"), (Key::F3, "f3"), (Key::F4, "f4"),
+                (Key::F5, "f5"), (Key::F6, "f6"), (Key::F7, "f7"), (Key::F8, "f8"),
+                (Key::F9, "f9"), (Key::F10, "f10"), (Key::F11, "f11"), (Key::F12, "f12"),
             ];
-            for (egui_key, name) in mappings {
-                self.engine.input.set_key(name, i.key_down(*egui_key));
+            for &(egui_key, name) in KEYS {
+                self.engine.input.set_key(name, i.key_down(egui_key));
             }
+            self.engine.input.set_key("shift", i.modifiers.shift);
+            self.engine.input.set_key("ctrl", i.modifiers.ctrl || i.modifiers.command);
+            self.engine.input.set_key("alt", i.modifiers.alt);
             if let Some(pos) = i.pointer.hover_pos() {
                 let cx = stage_rect.center().x;
                 let cy = stage_rect.center().y;
