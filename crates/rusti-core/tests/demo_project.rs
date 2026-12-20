@@ -8,6 +8,7 @@ fn loads_searches_and_validates_demo_2d() {
         .unwrap()
         .parent()
         .unwrap()
+        .join("legacy")
         .join("examples")
         .join("demo_2d");
 
