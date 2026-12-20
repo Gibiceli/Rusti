@@ -1,0 +1,40 @@
+{
+  "broadcasts": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/costume1.svg",
+      "name": "costume1",
+      "rotationCenterX": 32,
+      "rotationCenterY": 32
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 90.0,
+  "draggable": false,
+  "folder": "Jugador",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 52.0,
+    "isTrigger": false,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 26.0,
+    "shape": "box",
+    "width": 52.0
+  },
+  "isStage": false,
+  "layerOrder": 3,
+  "lists": {},
+  "name": "NuevoObjeto",
+  "rotationStyle": "all around",
+  "size": 100.0,
+  "sounds": [],
+  "tags": [],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": 0.0,
+  "y": 0.0
+}

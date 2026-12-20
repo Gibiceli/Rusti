@@ -1,3 +1,4 @@
+use crate::object_io::find_object_dir;
 use rusti_player::project::SpriteDef;
 use serde_json::{json, Value};
 use std::collections::hash_map::DefaultHasher;
@@ -111,32 +112,6 @@ pub fn save_blocks_to_disk(project_root: &Path, sprite: &SpriteDef) -> Result<()
     fs::write(&blk_path, pretty).map_err(|e| format!("Error guardando {}: {}", blk_path.display(), e))
 }
 
-fn find_object_dir(objects_root: &Path, sprite_name: &str) -> Option<PathBuf> {
-    let direct = objects_root.join(sprite_name);
-    if direct.join("object.json").is_file() {
-        return Some(direct);
-    }
-    let entries = fs::read_dir(objects_root).ok()?;
-    for e in entries.flatten() {
-        let p = e.path();
-        let obj_path = p.join("object.json");
-        if obj_path.is_file() {
-            if let Ok(raw) = fs::read_to_string(&obj_path) {
-                if let Ok(v) = serde_json::from_str::<Value>(&raw) {
-                    if v.get("name")
-                        .and_then(|n| n.as_str())
-                        .map(|n| n.eq_ignore_ascii_case(sprite_name))
-                        .unwrap_or(false)
-                    {
-                        return Some(p);
-                    }
-                }
-            }
-        }
-    }
-    None
-}
-
 pub fn launch_external_player(project_root: &Path, prev_child: &mut Option<Child>) -> Result<u32, String> {
     stop_external_player(prev_child);
     let candidates = [
@@ -168,5 +143,83 @@ pub fn stop_external_player(child_slot: &mut Option<Child>) {
         let _ = c.kill();
         let _ = c.wait();
     }
+}
+
+pub fn execute_object_action(
+    project_root: &Path,
+    objects: &[SpriteDef],
+    action: crate::object_tree::ObjectAction,
+) -> Result<(String, Option<String>), String> {
+    use crate::object_io;
+    use crate::object_tree::ObjectAction;
+    let existing: Vec<String> = objects.iter().map(|o| o.name.clone()).collect();
+    let stages: Vec<String> = objects.iter().filter(|o| o.is_stage).map(|o| o.name.clone()).collect();
+    match action {
+        ObjectAction::Select(_) => unreachable!(),
+        ObjectAction::CreateObject { name, folder } => {
+            let created = object_io::create_object(project_root, &name, &folder, &existing)?;
+            Ok((format!("Creado: {}", created), Some(created)))
+        }
+        ObjectAction::RenameObject { old_name, new_name } => {
+            let renamed = object_io::rename_object(project_root, &old_name, &new_name, &existing)?;
+            Ok((format!("Renombrado: {}", renamed), Some(renamed)))
+        }
+        ObjectAction::DuplicateObject { source_name } => {
+            let dup = object_io::duplicate_object(project_root, &source_name, &existing)?;
+            Ok((format!("Duplicado: {}", dup), Some(dup)))
+        }
+        ObjectAction::DeleteObject { name } => {
+            if stages.contains(&name) {
+                return Err("No se puede eliminar Stage".to_string());
+            }
+            object_io::delete_object(project_root, &name)?;
+            Ok((format!("Eliminado: {}", name), None))
+        }
+        ObjectAction::MoveToFolder { name, folder } => {
+            object_io::set_object_folder(project_root, &name, &folder)?;
+            let label = if folder.is_empty() { "(Raíz)" } else { &folder };
+            Ok((format!("{} → {}", name, label), Some(name)))
+        }
+        ObjectAction::ReorderObject { name, delta } => {
+            if let Some(next) = object_io::reorder_object_in_list(&existing, &name, delta, &stages) {
+                object_io::save_objects_order(project_root, &next)?;
+                Ok((format!("Orden actualizado: {}", name), Some(name)))
+            } else {
+                Ok(("Sin cambio de orden".to_string(), Some(name)))
+            }
+        }
+    }
+}
+
+pub fn empty_fallback_project(root: &PathBuf) -> rusti_player::RustiProject {
+    rusti_player::RustiProject {
+        name: "Sin proyecto".to_string(),
+        root_path: root.clone(),
+        settings: Default::default(),
+        objects: Vec::new(),
+        tilemaps: Vec::new(),
+    }
+}
+
+pub fn parse_args() -> (PathBuf, bool) {
+    let mut folder = PathBuf::from("examples/demo_rusti_folder");
+    let mut windowed = false;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--project" => {
+                if let Some(v) = args.get(i + 1) {
+                    folder = PathBuf::from(v);
+                    i += 1;
+                }
+            }
+            "--windowed" => windowed = true,
+            other if !other.starts_with("--") => folder = PathBuf::from(other),
+            _ => {}
+        }
+        i += 1;
+    }
+    (folder, windowed)
 }
 

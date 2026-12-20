@@ -1,0 +1,42 @@
+{
+  "blk_1": {
+    "fields": {},
+    "inputs": {},
+    "next": "blk_2",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_2": {
+    "fields": {},
+    "inputs": {
+      "SUBSTACK": [
+        2,
+        "blk_3"
+      ]
+    },
+    "next": null,
+    "opcode": "control_forever",
+    "parent": "blk_1",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_3": {
+    "fields": {},
+    "inputs": {
+      "DEGREES": [
+        1,
+        [
+          4,
+          "15"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "motion_turnright",
+    "parent": "blk_2",
+    "shadow": false,
+    "topLevel": false
+  }
+}

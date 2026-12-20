@@ -1,13 +1,17 @@
 mod inspector;
+mod object_io;
+mod object_modals;
+mod object_tree;
 mod project_io;
 mod theme;
 mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
 use inspector::show_inspector;
+use object_tree::{ObjectAction, ObjectTreeState};
 use project_io::{
-    compute_folder_signature, launch_external_player, pick_rusti_folder,
-    save_blocks_to_disk, save_sprite_inspector_to_disk, stop_external_player,
+    compute_folder_signature, empty_fallback_project, launch_external_player, parse_args,
+    pick_rusti_folder, save_blocks_to_disk, save_sprite_inspector_to_disk, stop_external_player,
 };
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::RustiProject;
@@ -23,6 +27,7 @@ struct RustiEditorApp {
     catalog: BlockCatalog,
     blocks_canvas: BlocksCanvas,
     selected_idx: usize,
+    object_tree: ObjectTreeState,
     theme: EditorTheme,
     last_sig: u64,
     last_poll: Instant,
@@ -49,6 +54,7 @@ impl RustiEditorApp {
             catalog,
             blocks_canvas: BlocksCanvas::default(),
             selected_idx,
+            object_tree: ObjectTreeState::default(),
             theme,
             last_sig,
             last_poll: Instant::now(),
@@ -91,6 +97,39 @@ impl RustiEditorApp {
             self.last_sig = sig;
             let p = self.project_path.clone();
             self.load_folder(p, "✓ Sincronizado en vivo (MCP)");
+        }
+    }
+
+    fn apply_object_action(&mut self, action: ObjectAction) {
+        if let ObjectAction::Select(idx) = action {
+            self.selected_idx = idx;
+            self.blocks_canvas.inspect_bubble = None;
+            return;
+        }
+        let res = project_io::execute_object_action(
+            &self.project_path,
+            &self.viewport.engine.project.objects,
+            action,
+        );
+        match res {
+            Ok((msg, select_name)) => {
+                let p = self.project_path.clone();
+                self.load_folder(p, &msg);
+                if let Some(target) = select_name {
+                    if let Some(i) = self
+                        .viewport
+                        .engine
+                        .project
+                        .objects
+                        .iter()
+                        .position(|o| o.name == target)
+                    {
+                        self.selected_idx = i;
+                    }
+                }
+                self.blocks_canvas.inspect_bubble = None;
+            }
+            Err(e) => self.status = e,
         }
     }
 }
@@ -181,26 +220,17 @@ impl eframe::App for RustiEditorApp {
 
         // Left panel: Object Tree
         egui::SidePanel::left("rusti_objects_panel")
-            .default_width(205.0)
+            .default_width(215.0)
             .show(ctx, |ui| {
-                ui.add_space(4.0);
-                ui.strong("Objetos (.rusti)");
-                ui.separator();
-                egui::ScrollArea::vertical().show(ui, |ui| {
-                    for (idx, obj) in self.viewport.engine.project.objects.iter().enumerate() {
-                        let badge = if obj.is_stage { "🖼" } else { "●" };
-                        let folder_tag = if obj.folder.is_empty() {
-                            String::new()
-                        } else {
-                            format!(" [{}]", obj.folder)
-                        };
-                        let label = format!("{} {}{}", badge, obj.name, folder_tag);
-                        if ui.selectable_label(self.selected_idx == idx, label).clicked() {
-                            self.selected_idx = idx;
-                            self.blocks_canvas.inspect_bubble = None;
-                        }
-                    }
-                });
+                let action = self.object_tree.show(
+                    ctx,
+                    ui,
+                    &self.viewport.engine.project.objects,
+                    self.selected_idx,
+                );
+                if let Some(act) = action {
+                    self.apply_object_action(act);
+                }
             });
 
         // Right panel: OpenGL Viewport + Inspector
@@ -292,38 +322,6 @@ impl eframe::App for RustiEditorApp {
             }
         });
     }
-}
-
-fn empty_fallback_project(root: &PathBuf) -> RustiProject {
-    RustiProject {
-        name: "Sin proyecto".to_string(),
-        root_path: root.clone(),
-        settings: Default::default(),
-        objects: Vec::new(),
-        tilemaps: Vec::new(),
-    }
-}
-
-fn parse_args() -> (PathBuf, bool) {
-    let mut folder = PathBuf::from("examples/demo_rusti_folder");
-    let mut windowed = false;
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                if let Some(v) = args.get(i + 1) {
-                    folder = PathBuf::from(v);
-                    i += 1;
-                }
-            }
-            "--windowed" => windowed = true,
-            other if !other.starts_with("--") => folder = PathBuf::from(other),
-            _ => {}
-        }
-        i += 1;
-    }
-    (folder, windowed)
 }
 
 fn main() -> eframe::Result<()> {

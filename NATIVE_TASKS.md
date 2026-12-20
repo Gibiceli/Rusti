@@ -18,7 +18,7 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Fase 1.5 — UX del Editor y Exportación (`crates/rusti-editor`)
 
-- [ ] **Tarea 1.8 — Árbol real de carpetas y gestión de objetos en `rusti-editor`:** reemplazar la lista plana (`Dango [Jugador]`) por carpetas colapsables reales basadas en `object.folder`, botones para crear/duplicar/eliminar/renombrar objetos y carpetas, y reordenamiento respetando `objectsOrder` en `project.rusti.json`.
+- [x] **Tarea 1.8 — Árbol real de carpetas y gestión de objetos en `rusti-editor`:** reemplazar la lista plana (`Dango [Jugador]`) por carpetas colapsables reales basadas en `object.folder`, botones para crear/duplicar/eliminar/renombrar objetos y carpetas, y reordenamiento respetando `objectsOrder` en `project.rusti.json`.
 - [ ] **Tarea 1.9 — Editor visual de Hitbox con vista previa 1:1 en `rusti-editor`:** añadir un botón "Editar Hitbox visual" en `inspector.rs` que abra una ventana modal con el disfraz real del objeto renderizado con zoom y la hitbox roja translúcida superpuesta en vivo al cambiar forma, tamaño, radio u offset (similar al modal anterior).
 - [ ] **Tarea 1.10 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
 
@@ -46,8 +46,11 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Fase 4 — Bloque C: Sprites/Animaciones (XML/Atlas) y Escenas + Tilemap tipo GameMaker (`rusti-editor` + `rusti-player`)
 
-- [ ] **Tarea 4.1 — Modelo de Atlas/XML (`TextureAtlas` Sparrow/Starling) y SpriteStrips:** crear parser XML ligero en `rusti-player` que lea `<SubTexture name x y width height frameX frameY/>` y guarde animaciones nombradas con `fps` propio (Delta Time) en `object.json`.
-- [ ] **Tarea 4.2 — Editor nativo de Sprites y Animaciones en `rusti-editor`:** vista previa animada en vivo, importador de XML/SpriteStrip, selector visual de pivote (`ox, oy`), edición de Nine-Slice y hitbox superpuesta sobre el frame real.
-- [ ] **Tarea 4.3 — Múltiples Escenas (Rooms) con capas por `depth`:** añadir carpeta `rooms/<nombre>.room.json` con resolución configurable (`640×480`, `1280×720`, etc.), lista de capas (`Background`, `Tilemap`, `Instances`, `GUI`) y opcode `room_goto`.
-- [ ] **Tarea 4.4 — Editor nativo de Escenas y Tilemap tipo GameMaker en `rusti-editor`:** lienzo de sala con paleta de tilesets de imagen (recorte por grid + flip/mirror/rotate), pintura con brocha/relleno por capa y colocación visual de instancias iniciales.
+- [ ] **Tarea 4.1 — Sistema de disfraces + Importador XML (`TextureAtlas` Sparrow/Starling) y SpriteStrips:** gestión de disfraces por objeto (importar PNG/SVG, renombrar, duplicar, borrar) + parser XML ligero en `rusti-player` que lea `<SubTexture name x y width height frameX frameY/>` y guarde animaciones nombradas con `fps` propio (Delta Time) en `object.json`.
+- [ ] **Tarea 4.2 — Editor nativo de Animaciones, Pivote y Nine-Slice en `rusti-editor`:** vista previa animada en vivo, importador visual de XML/SpriteStrip, selector de pivote (`ox, oy`), edición de Nine-Slice y hitbox superpuesta sobre el frame real.
+- [ ] **Tarea 4.3 — Editor Vectorial Clásico (Base SVG) en `rusti-editor`:** lienzo vectorial con zoom/rejilla y herramientas de creación (rectángulo, círculo/elipse, línea, relleno y borde) que guarde archivos `.svg` limpios 100% compatibles con el rasterizador de `rusti-player/src/costume.rs`.
+- [ ] **Tarea 4.4 — Editor Vectorial Clásico (Selección, Capas y `<path>` Bézier):** seleccionar, mover, escalar, rotar, ordenar capas adelante/atrás, duplicar/borrar formas, herramienta de trazo/curvas Bézier (`<path>`) y `Ctrl+Z`.
+- [ ] **Tarea 4.5 — Múltiples Escenas (Rooms) con capas por `depth`:** añadir `rooms/<nombre>.room.json` con resolución configurable (`640×480`, `1280×720`, etc.), lista de capas (`Background`, `Tilemap`, `Instances`, `GUI`) y opcode `room_goto`.
+- [ ] **Tarea 4.6 — Editor nativo de Escenas (Rooms) en `rusti-editor`:** crear/editar salas, configurar resolución, gestionar capas por `depth` y colocar/mover instancias iniciales visualmente.
+- [ ] **Tarea 4.7 — Editor nativo de Tilemap tipo GameMaker en `rusti-editor`:** paleta de tilesets de imagen (recorte por grid + flip/mirror/rotate) y herramientas de pintura (brocha, goma, relleno) por capa.
 
