@@ -14,11 +14,16 @@ pub const PALETTE_WIDTH: f32 = 264.0;
 /// Muestra la paleta lateral izquierda filtrada por `selected_category`.
 /// Devuelve el `Rect` ocupado por el panel (usado también como zona de papelera)
 /// y una solicitud opcional de globo de inspección si se hizo clic en un reporter/booleano.
+#[allow(clippy::too_many_arguments)]
 pub fn show_palette_panel(
     ui: &mut Ui,
     catalog: &BlockCatalog,
     selected_category: &str,
     dragging_opcode: &mut Option<String>,
+    vars_ui: &mut crate::variables_ui::VariablesUiState,
+    vars: &[crate::variables_ui::VariableItem],
+    is_stage: bool,
+    dragging_var_name: &mut Option<String>,
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
     let specs = catalog.blocks_in_category(selected_category);
     let preview_zoom = 0.86;
@@ -40,6 +45,11 @@ pub fn show_palette_panel(
             .id_salt("rusti_blocks_palette_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if selected_category == "variables" {
+                    crate::variables_ui::show_variables_palette_section(
+                        ui, vars_ui, vars, is_stage, dragging_var_name,
+                    );
+                }
                 for spec in specs {
                     let (fill, stroke_col) = catalog.colors_for_opcode(&spec.opcode);
                     let stroke = Stroke::new(1.1_f32, stroke_col);

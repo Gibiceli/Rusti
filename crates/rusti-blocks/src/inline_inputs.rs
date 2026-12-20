@@ -56,7 +56,7 @@ impl InlineInputState {
         });
     }
     pub fn cancel(&mut self) { self.active = None; }
-    pub fn show_active_editor(&mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>) -> bool {
+    pub fn show_active_editor(&mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>, var_names: &[String]) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
         if !blocks.contains_key(&edit.block_id) || (!is_key_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
@@ -67,7 +67,7 @@ impl InlineInputState {
                 (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
             }
             InlineKind::Dropdown => {
-                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original);
+                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names);
                 let area_resp = egui::Area::new(Id::new("rusti_inline_dropdown"))
                     .order(Order::Foreground)
                     .fixed_pos(Pos2::new(edit.anchor.min.x, edit.anchor.max.y + 2.0))
@@ -303,10 +303,16 @@ pub fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) ->
     }).unwrap_or_default()
 }
 
-pub fn dropdown_options(opcode: &str, slot: &str, current: &str) -> Vec<String> {
+pub fn dropdown_options(opcode: &str, slot: &str, current: &str, var_names: &[String]) -> Vec<String> {
     if slot == "KEY_OPTION" {
         let mut opts: Vec<String> = crate::key_picker::key_options().iter().map(|s| s.to_string()).collect();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        return opts;
+    }
+    if slot == "VARIABLE" {
+        let mut opts: Vec<String> = var_names.to_vec();
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        if opts.is_empty() { opts.push("mi variable".to_string()); }
         return opts;
     }
     let mut opts: Vec<&str> = match (opcode, slot) {
@@ -315,6 +321,8 @@ pub fn dropdown_options(opcode: &str, slot: &str, current: &str) -> Vec<String> 
         (_, "TOUCHINGOBJECTMENU") => vec!["_edge_", "_mouse_"],
         (_, "TARGET") => vec!["Dango", "_mouse_"],
         (_, "COSTUME") => vec!["dango"],
+        (_, "VIS") => vec!["mostrar", "ocultar"],
+        (_, "LAYER") => vec!["ground"],
         _ => vec![],
     };
     if !current.is_empty() && !opts.contains(&current) { opts.insert(0, current); }

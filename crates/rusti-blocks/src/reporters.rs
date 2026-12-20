@@ -24,8 +24,13 @@ pub fn slot_kind_for(spec: Option<&BlockSpec>, slot: &str) -> String {
     spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot)).map(|i| i.kind.clone()).unwrap_or_else(|| "text".to_string())
 }
 pub fn slot_accepts_expr(slot_kind: &str, expr_shape: BlockShape) -> bool {
-    matches!((slot_kind, expr_shape), ("boolean" | "any", BlockShape::Boolean))
-        || (!matches!(slot_kind, "substack" | "field" | "menu") && expr_shape == BlockShape::Reporter)
+    if matches!(slot_kind, "substack" | "field") {
+        return false;
+    }
+    match slot_kind {
+        "boolean" => expr_shape == BlockShape::Boolean,
+        _ => is_expr_shape(expr_shape),
+    }
 }
 
 /// Dibuja un triangulito desplegable con `egui::Painter` (sin depender del glifo Unicode `▾`).
@@ -159,7 +164,7 @@ pub fn paint_block_header(
                         block_id: cid.clone(), parent_id: block_id.to_string(),
                         slot_name: name.clone(), rect: cr, shape: c_shape,
                     });
-                    if sk != "field" && sk != "menu" && sk != "substack" {
+                    if sk != "field" && sk != "substack" {
                         exprs.slot_targets.push(SlotDropTarget {
                             parent_id: block_id.to_string(), slot_name: name.clone(),
                             rect: cr, is_boolean: sk == "boolean", occupied_id: Some(cid.clone()),
@@ -204,7 +209,7 @@ pub fn paint_block_header(
                         r
                     }
                 };
-                if sk != "field" && sk != "menu" && sk != "substack" {
+                if sk != "field" && sk != "substack" {
                     exprs.slot_targets.push(SlotDropTarget {
                         parent_id: block_id.to_string(), slot_name: name.clone(),
                         rect: pr, is_boolean: sk == "boolean", occupied_id: None,

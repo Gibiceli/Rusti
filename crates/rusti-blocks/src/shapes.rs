@@ -348,3 +348,18 @@ fn sample_y_at_x(edge: &[Pos2], x: f32) -> f32 {
     }
     edge[edge.len() - 1].y
 }
+
+pub fn draw_dot_grid(painter: &Painter, rect: Rect, pan: egui::Vec2, zoom: f32, color: Color32) {
+    let step = (24.0 * zoom).clamp(12.0, 64.0);
+    let (ox, oy) = (pan.x.rem_euclid(step), pan.y.rem_euclid(step));
+    let dot_color = color.gamma_multiply(0.55);
+    let mut y = rect.min.y + oy;
+    while y < rect.max.y {
+        let mut x = rect.min.x + ox;
+        while x < rect.max.x {
+            painter.circle_filled(Pos2::new(x, y), 1.2, dot_color);
+            x += step;
+        }
+        y += step;
+    }
+}

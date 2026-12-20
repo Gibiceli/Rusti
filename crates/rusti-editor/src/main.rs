@@ -10,6 +10,7 @@ mod project_io;
 mod theme;
 mod tree_dnd;
 mod tree_preview;
+mod variables_io;
 mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
@@ -87,11 +88,13 @@ impl RustiEditorApp {
         self.blocks_canvas.z_order.clear();
 
         let Some(obj) = self.viewport.engine.project.objects.get(self.selected_idx) else {
-            self.selected_node_id = None;
-            self.active_script_file = None;
-            self.active_script_blocks.clear();
+            self.selected_node_id = None; self.active_script_file = None;
+            self.active_script_blocks.clear(); self.blocks_canvas.available_variables.clear();
             return;
         };
+        self.blocks_canvas.available_variables =
+            variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
+        self.blocks_canvas.is_stage_context = obj.is_stage;
         let valid = self.selected_node_id.as_deref().is_some_and(|id| obj.nodes.iter().any(|n| n.id == id));
         if !valid {
             self.selected_node_id = if auto_pick_script {
@@ -205,6 +208,13 @@ impl RustiEditorApp {
         }
     }
 
+    fn launch_external(&mut self) {
+        match launch_external_player(&self.project_path, &mut self.external_player) {
+            Ok(pid) => self.status = format!("Player externo (PID {})", pid),
+            Err(e) => self.status = e,
+        }
+    }
+
     fn show_top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("rusti_editor_top").exact_height(44.0).show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
@@ -225,12 +235,7 @@ impl RustiEditorApp {
                     if is_playing { self.viewport.stop(); self.status = "Detenido".into(); }
                     else { self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
                 }
-                if ui.button("▶ Play Externo (F5)").clicked() {
-                    match launch_external_player(&self.project_path, &mut self.external_player) {
-                        Ok(pid) => self.status = format!("Player externo (PID {})", pid),
-                        Err(e) => self.status = e,
-                    }
-                }
+                if ui.button("▶ Play Externo (F5)").clicked() { self.launch_external(); }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(&self.status).small().weak());
                 });
@@ -251,14 +256,7 @@ impl eframe::App for RustiEditorApp {
         }
         self.poll_mcp_live_reload();
         ctx.request_repaint_after(Duration::from_millis(600));
-        ctx.input(|i| {
-            if i.key_pressed(egui::Key::F5) {
-                match launch_external_player(&self.project_path, &mut self.external_player) {
-                    Ok(pid) => self.status = format!("Player externo (PID {})", pid),
-                    Err(e) => self.status = e,
-                }
-            }
-        });
+        if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
 
         self.show_top_bar(ctx);
         self.viewport.ensure_textures(ctx);
@@ -349,18 +347,22 @@ impl eframe::App for RustiEditorApp {
             );
         });
         if let Some(act) = pending_action { self.apply_object_action(act); }
+        if let Some(vact) = self.blocks_canvas.take_variable_action() {
+            match variables_io::apply_variable_action(&self.project_path, &self.viewport.engine.project.objects, self.selected_idx, vact) {
+                Ok(msg) => { let p = self.project_path.clone(); self.load_folder(p, &msg); }
+                Err(e) => self.status = e,
+            }
+        }
     }
 }
 
 fn main() -> eframe::Result<()> {
     let (project_path, windowed) = parse_args();
     let options = eframe::NativeOptions {
-        renderer: eframe::Renderer::Glow,
-        persist_window: false,
+        renderer: eframe::Renderer::Glow, persist_window: false,
         viewport: egui::ViewportBuilder::default()
             .with_title("Rusti — Editor Nativo (OpenGL Glow)")
-            .with_inner_size([1280.0, 760.0])
-            .with_min_inner_size([860.0, 560.0])
+            .with_inner_size([1280.0, 760.0]).with_min_inner_size([860.0, 560.0])
             .with_maximized(!windowed),
         ..Default::default()
     };

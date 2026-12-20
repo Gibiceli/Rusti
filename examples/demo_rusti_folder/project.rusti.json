@@ -2,7 +2,8 @@
   "extensions": [],
   "foldersOrder": [
     "Jugador",
-    "Demo"
+    "Demo",
+    "Jugador/dNGO"
   ],
   "format": "rusti-project",
   "formatVersion": 1,

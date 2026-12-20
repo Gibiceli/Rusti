@@ -56,6 +56,8 @@ pub struct BlockSpec {
     pub label: String,
     #[serde(default)]
     pub inputs: Vec<InputSpec>,
+    #[serde(default)]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,7 +123,7 @@ impl BlockCatalog {
     pub fn blocks_in_category(&self, category_id: &str) -> Vec<&BlockSpec> {
         self.blocks
             .iter()
-            .filter(|b| b.category == category_id)
+            .filter(|b| b.category == category_id && !b.hidden)
             .collect()
     }
 }

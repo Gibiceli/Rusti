@@ -13,7 +13,7 @@
   "currentCostume": 0,
   "direction": 68.0,
   "draggable": false,
-  "folder": "Jugador",
+  "folder": "Jugador/dNGO",
   "hitbox": {
     "debugVisible": false,
     "height": 52.0,

@@ -11,10 +11,12 @@ pub mod palette;
 pub mod reporters;
 pub mod shapes;
 pub mod snap;
+pub mod variables_ui;
 
 pub use bubble::{BubbleRequest, InspectBubble};
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
+pub use variables_ui::{VariableAction, VariableItem};
 
 #[cfg(test)]
 mod tests {
@@ -132,5 +134,37 @@ mod tests {
         reporters::detach_expr_from_parent("k2", "if1", "CONDITION", &mut blocks, &cat);
         assert!(!blocks["if1"].inputs.contains_key("CONDITION"));
         assert!(blocks["k2"].top_level && blocks["k2"].parent.is_none());
+    }
+}
+
+#[cfg(test)]
+mod patch_1_8d_tests {
+    use super::*;
+    use egui::{Pos2, Rect, Vec2};
+
+    #[test]
+    fn left_anchor_snap_and_permissive_slotting_work() {
+        let anchor = snap::expr_left_anchor(Pos2::new(100.0, 40.0), 24.0, 1.0);
+        assert_eq!(anchor, Pos2::new(112.0, 52.0));
+
+        assert!(reporters::slot_accepts_expr("number", BlockShape::Boolean));
+        assert!(reporters::slot_accepts_expr("string", BlockShape::Boolean));
+        assert!(reporters::slot_accepts_expr("menu", BlockShape::Reporter));
+        assert!(reporters::slot_accepts_expr("menu", BlockShape::Boolean));
+        assert!(reporters::slot_accepts_expr("boolean", BlockShape::Boolean));
+        assert!(!reporters::slot_accepts_expr("boolean", BlockShape::Reporter));
+        assert!(!reporters::slot_accepts_expr("field", BlockShape::Reporter));
+        assert!(!reporters::slot_accepts_expr("substack", BlockShape::Reporter));
+
+        let cat = BlockCatalog::load_embedded().unwrap();
+        let tilemap = cat.blocks_in_category("tilemap");
+        assert_eq!(tilemap.len(), 10);
+        assert!(cat.blocks_in_category("sensing").iter().all(|b| b.opcode != "sensing_timer"));
+        assert!(cat.get_block("sensing_timer").is_some());
+        assert!(cat.blocks_in_category("camera").iter().all(|b| b.opcode != "pmCamera_moveSteps"));
+        assert!(cat.get_block("pmCamera_moveSteps").is_some());
+
+        let r = Rect::from_min_size(Pos2::new(100.0, 40.0), Vec2::new(120.0, 24.0));
+        assert!(snap::expr_left_anchor(r.min, r.height(), 1.0).x < r.center().x);
     }
 }

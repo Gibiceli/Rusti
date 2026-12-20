@@ -171,15 +171,15 @@
         1,
         [
           10,
-          "izquierda"
+          "space"
         ]
       ]
     },
     "next": null,
     "opcode": "sensing_keypressed",
-    "parent": null,
+    "parent": "blk_47",
     "shadow": false,
-    "topLevel": true
+    "topLevel": false
   },
   "blk_36": {
     "fields": {},
@@ -398,6 +398,10 @@
   "blk_47": {
     "fields": {},
     "inputs": {
+      "OPERAND1": [
+        2,
+        "blk_35"
+      ],
       "OPERAND2": [
         2,
         "blk_37"
@@ -439,23 +443,16 @@
   "blk_50": {
     "fields": {},
     "inputs": {
-      "STRING1": [
+      "TOUCHINGOBJECTMENU": [
         1,
         [
           10,
-          "hola "
-        ]
-      ],
-      "STRING2": [
-        1,
-        [
-          10,
-          "mundo"
+          "_edge_"
         ]
       ]
     },
     "next": null,
-    "opcode": "operator_join",
+    "opcode": "sensing_touchingobject",
     "parent": null,
     "shadow": false,
     "topLevel": true
@@ -576,5 +573,43 @@
     "parent": "blk_56",
     "shadow": false,
     "topLevel": false
+  },
+  "blk_58": {
+    "fields": {},
+    "inputs": {
+      "NUM1": [
+        1,
+        [
+          4,
+          ""
+        ]
+      ],
+      "NUM2": [
+        1,
+        [
+          4,
+          ""
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "operator_add",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
+  },
+  "blk_59": {
+    "fields": {
+      "BROADCAST_OPTION": [
+        "mensaje1",
+        null
+      ]
+    },
+    "inputs": {},
+    "next": null,
+    "opcode": "event_whenbroadcastreceived",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true
   }
 }

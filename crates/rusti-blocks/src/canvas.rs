@@ -9,6 +9,7 @@ use crate::palette;
 use crate::reporters::{self, ExprRegistry, SlotDropTarget};
 use crate::shapes;
 use crate::snap::{self, SnapTarget};
+use crate::variables_ui::{VariableAction, VariableItem, VariablesUiState};
 use egui::{Align2, Color32, CursorIcon, FontId, Pos2, Rect, Rounding, Sense, Stroke, Ui, Vec2};
 use rusti_player::project::BlockDef;
 use std::collections::HashMap;
@@ -28,6 +29,10 @@ pub struct BlocksCanvas {
     pub exprs: ExprRegistry,
     pub inspect_bubble: Option<InspectBubble>,
     pub pending_inspect: Option<BubbleRequest>,
+    pub available_variables: Vec<VariableItem>,
+    pub is_stage_context: bool,
+    pub variables_ui: VariablesUiState,
+    pub dragging_var_name: Option<String>,
 }
 
 impl Default for BlocksCanvas {
@@ -38,12 +43,15 @@ impl Default for BlocksCanvas {
             z_order: Vec::new(), active_drag: None, inline_inputs: InlineInputState::default(),
             context_menu: None, exprs: ExprRegistry::default(),
             inspect_bubble: None, pending_inspect: None,
+            available_variables: Vec::new(), is_stage_context: false,
+            variables_ui: VariablesUiState::default(), dragging_var_name: None,
         }
     }
 }
 
 impl BlocksCanvas {
     pub fn take_inspect_request(&mut self) -> Option<BubbleRequest> { self.pending_inspect.take() }
+    pub fn take_variable_action(&mut self) -> Option<VariableAction> { self.variables_ui.pending_action.take() }
     pub fn show_inspect_bubble(&mut self, ctx: &egui::Context, text: String, anchor: Rect) {
         self.inspect_bubble = Some(InspectBubble::new(text, anchor, ctx.input(|i| i.time)));
         ctx.request_repaint();
@@ -85,7 +93,11 @@ impl BlocksCanvas {
         let row_h = ui.available_height().max(180.0);
         ui.horizontal_top(|ui| {
             let (pr, req) = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
-                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode)
+                palette::show_palette_panel(
+                    ui, catalog, &self.selected_category, &mut self.dragging_opcode,
+                    &mut self.variables_ui, &self.available_variables, self.is_stage_context,
+                    &mut self.dragging_var_name,
+                )
             }).inner;
             palette_rect = pr;
             if req.is_some() { self.pending_inspect = req; }
@@ -197,7 +209,7 @@ impl BlocksCanvas {
 
             // Paint background, grid, non-dragged stacks, snap preview, then dragged stack on top.
             painter.rect_filled(rect, 6.0, ui.visuals().extreme_bg_color);
-            self.draw_dot_grid(&painter, rect, ui.visuals().widgets.noninteractive.bg_stroke.color);
+            shapes::draw_dot_grid(&painter, rect, self.pan, self.zoom, ui.visuals().widgets.noninteractive.bg_stroke.color);
             self.inline_inputs.hits.clear();
             self.exprs.clear();
 
@@ -211,10 +223,22 @@ impl BlocksCanvas {
                 if let Some(ptr) = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos()) {
                     if let Some(d) = self.active_drag.as_ref() {
                         let sh = blocks.get(&d.root_id).map(|b| drag::block_shape(b, catalog)).unwrap_or(BlockShape::Stack);
-                        expr_drop = reporters::find_expr_drop_target(ptr, sh, &d.subtree_ids, &self.exprs, blocks, catalog);
+                        let anchor = layouts_by_stack
+                            .iter()
+                            .find(|(id, _)| id == &d.root_id)
+                            .and_then(|(_, ls)| ls.first())
+                            .map(|l| snap::expr_left_anchor(l.pos, l.header_h, self.zoom))
+                            .unwrap_or_else(|| snap::expr_left_anchor(ptr - Vec2::new(24.0, 14.0 * self.zoom), 28.0 * self.zoom, self.zoom));
+                        expr_drop = reporters::find_expr_drop_target(anchor, sh, &d.subtree_ids, &self.exprs, blocks, catalog);
                     } else if let Some(op) = self.dragging_opcode.as_deref() {
                         let sh = catalog.get_block(op).map(|s| s.shape).unwrap_or(BlockShape::Stack);
-                        expr_drop = reporters::find_expr_drop_target(ptr, sh, &std::collections::HashSet::new(), &self.exprs, blocks, catalog);
+                        let h = (28.0 * self.zoom).clamp(22.0, 42.0);
+                        let anchor = snap::expr_left_anchor(ptr - Vec2::new(24.0, h * 0.5), h, self.zoom);
+                        expr_drop = reporters::find_expr_drop_target(anchor, sh, &std::collections::HashSet::new(), &self.exprs, blocks, catalog);
+                    } else if self.dragging_var_name.is_some() {
+                        let h = (24.0 * self.zoom).clamp(20.0, 36.0);
+                        let anchor = snap::expr_left_anchor(ptr - Vec2::new(24.0, h * 0.5), h, self.zoom);
+                        expr_drop = reporters::find_expr_drop_target(anchor, BlockShape::Reporter, &std::collections::HashSet::new(), &self.exprs, blocks, catalog);
                     }
                 }
                 if let Some(ed) = expr_drop.as_ref() { reporters::draw_expr_drop_highlight(&painter, ed, self.zoom); }
@@ -231,7 +255,8 @@ impl BlocksCanvas {
             } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
             painter.rect_stroke(rect, 6.0, Stroke::new(1.2_f32, border_col));
         });
-        if self.inline_inputs.show_active_editor(ui.ctx(), blocks) { modified = true; }
+        let var_names: Vec<String> = self.available_variables.iter().map(|v| v.name.clone()).collect();
+        if self.inline_inputs.show_active_editor(ui.ctx(), blocks, &var_names) { modified = true; }
 
         // Finalize stack drag (drop on palette = delete stack, otherwise snap or free drop).
         let drag_ptr = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos());
@@ -288,24 +313,15 @@ impl BlocksCanvas {
             }
         }
 
-        // Paint floating Scratch-style inspection bubble on top if active.
+        if crate::variables_ui::handle_var_drag_and_drop(
+            ui.ctx(), &mut self.dragging_var_name, canvas_rect, self.pan, self.zoom, catalog,
+            expr_drop.as_ref(), blocks, &mut self.dropped_positions, &mut self.z_order, &mut self.selected_block_id,
+        ) {
+            modified = true;
+        }
+        crate::variables_ui::show_variable_modal(ui.ctx(), &mut self.variables_ui, self.is_stage_context);
         bubble::paint_inspect_bubble(ui.ctx(), &mut self.inspect_bubble);
         modified
-    }
-
-    fn draw_dot_grid(&self, painter: &egui::Painter, rect: Rect, color: Color32) {
-        let step = (24.0 * self.zoom).clamp(12.0, 64.0);
-        let (ox, oy) = (self.pan.x.rem_euclid(step), self.pan.y.rem_euclid(step));
-        let dot_color = color.gamma_multiply(0.55);
-        let mut y = rect.min.y + oy;
-        while y < rect.max.y {
-            let mut x = rect.min.x + ox;
-            while x < rect.max.x {
-                painter.circle_filled(Pos2::new(x, y), 1.2, dot_color);
-                x += step;
-            }
-            y += step;
-        }
     }
 
     fn paint_layouts(&mut self, painter: &egui::Painter, catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>, layouts: &[BlockLayout]) {

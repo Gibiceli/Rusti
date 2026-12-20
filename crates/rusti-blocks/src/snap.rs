@@ -14,6 +14,11 @@ use std::collections::{HashMap, HashSet};
 /// Radio de encaje magnético en coordenadas del lienzo (sin escalar por zoom).
 pub const SNAP_RADIUS: f32 = 28.0;
 
+/// Punto ancla en el borde izquierdo de un reportero/booleano arrastrado (`min.x + 12`, `center.y`).
+pub fn expr_left_anchor(block_min: Pos2, block_h: f32, zoom: f32) -> Pos2 {
+    Pos2::new(block_min.x + 12.0 * zoom, block_min.y + block_h * 0.5)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SnapKind {
     /// Debajo de `prev_id` (si `prev_id.next` existe, inserta en medio y reengancha el resto).

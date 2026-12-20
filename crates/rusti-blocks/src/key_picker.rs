@@ -4,8 +4,8 @@ use egui::{
 };
 
 const ALL_KEYS: &[&str] = &[
-    "cualquiera", "espacio",
-    "arriba", "abajo", "izquierda", "derecha",
+    "any", "space",
+    "up", "down", "left", "right",
     "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
     "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
@@ -19,11 +19,11 @@ pub fn key_options() -> &'static [&'static str] {
 
 pub fn egui_key_to_option(key: Key) -> Option<&'static str> {
     Some(match key {
-        Key::Space => "espacio",
-        Key::ArrowUp => "arriba",
-        Key::ArrowDown => "abajo",
-        Key::ArrowLeft => "izquierda",
-        Key::ArrowRight => "derecha",
+        Key::Space => "space",
+        Key::ArrowUp => "up",
+        Key::ArrowDown => "down",
+        Key::ArrowLeft => "left",
+        Key::ArrowRight => "right",
         Key::A => "a", Key::B => "b", Key::C => "c", Key::D => "d", Key::E => "e",
         Key::F => "f", Key::G => "g", Key::H => "h", Key::I => "i", Key::J => "j",
         Key::K => "k", Key::L => "l", Key::M => "m", Key::N => "n", Key::O => "o",
@@ -165,14 +165,14 @@ mod tests {
     fn key_options_include_all_standard_groups() {
         let opts = key_options();
         for expected in [
-            "cualquiera", "espacio", "arriba", "abajo", "izquierda", "derecha",
+            "any", "space", "up", "down", "left", "right",
             "a", "z", "0", "9", "enter", "shift", "ctrl", "alt", "tab", "escape", "backspace",
             "F1", "F12",
         ] {
             assert!(opts.contains(&expected), "Falta la tecla {}", expected);
         }
-        assert_eq!(egui_key_to_option(Key::Space), Some("espacio"));
-        assert_eq!(egui_key_to_option(Key::ArrowUp), Some("arriba"));
+        assert_eq!(egui_key_to_option(Key::Space), Some("space"));
+        assert_eq!(egui_key_to_option(Key::ArrowUp), Some("up"));
         assert_eq!(egui_key_to_option(Key::F5), Some("F5"));
     }
 }
