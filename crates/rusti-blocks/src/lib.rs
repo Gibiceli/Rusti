@@ -1,8 +1,10 @@
 pub mod canvas;
 pub mod catalog;
+pub mod drag;
 pub mod layout;
 pub mod palette;
 pub mod shapes;
+pub mod snap;
 
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
