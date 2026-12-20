@@ -1,0 +1,133 @@
+use crate::ops;
+use egui::{Align2, Color32, Context, Id, Order, Pos2, Rect, Rounding, Stroke, Vec2};
+use rusti_player::project::BlockDef;
+use std::collections::HashMap;
+
+/// Estado del menú contextual (clic derecho sobre un bloque del lienzo).
+#[derive(Debug, Clone)]
+pub struct BlockContextMenu {
+    pub block_id: String,
+    pub pos: Pos2,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContextAction {
+    DuplicateStack,
+    DeleteSingle,
+    DeleteStack,
+}
+
+/// Dibuja el menú contextual flotante de acciones sobre un bloque.
+pub fn show_context_menu(
+    ctx: &Context,
+    menu: &mut Option<BlockContextMenu>,
+    has_next: bool,
+) -> Option<(String, ContextAction)> {
+    let active = menu.clone()?;
+    let mut chosen: Option<ContextAction> = None;
+    let mut close = false;
+
+    let area_resp = egui::Area::new(Id::new("rusti_block_context_menu"))
+        .order(Order::Foreground)
+        .fixed_pos(active.pos)
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style())
+                .rounding(Rounding::same(6.0))
+                .inner_margin(6.0)
+                .show(ui, |ui| {
+                    ui.set_min_width(168.0);
+                    let dup_label = if has_next { "Duplicar pila" } else { "Duplicar bloque" };
+                    if ui.button(dup_label).clicked() {
+                        chosen = Some(ContextAction::DuplicateStack);
+                        close = true;
+                    }
+                    ui.separator();
+                    if ui.button("Eliminar bloque").clicked() {
+                        chosen = Some(ContextAction::DeleteSingle);
+                        close = true;
+                    }
+                    if has_next && ui.button("Eliminar pila").clicked() {
+                        chosen = Some(ContextAction::DeleteStack);
+                        close = true;
+                    }
+                });
+        });
+
+    let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let outside = ctx.input(|i| i.pointer.any_pressed())
+        && ctx.pointer_interact_pos().is_some_and(|p| !area_resp.response.rect.contains(p));
+    if escape || outside {
+        close = true;
+    }
+    if close {
+        *menu = None;
+    }
+    chosen.map(|a| (active.block_id, a))
+}
+
+/// Ejecuta la acción elegida en el menú contextual sobre `blocks`.
+pub fn apply_context_action(
+    ctx: &Context,
+    menu: &mut Option<BlockContextMenu>,
+    blocks: &mut HashMap<String, BlockDef>,
+    dropped_positions: &mut HashMap<String, Pos2>,
+    z_order: &mut Vec<String>,
+    selected_block_id: &mut Option<String>,
+) -> bool {
+    let has_next = menu
+        .as_ref()
+        .and_then(|m| blocks.get(&m.block_id))
+        .is_some_and(|b| b.next.is_some());
+    let Some((bid, action)) = show_context_menu(ctx, menu, has_next) else {
+        return false;
+    };
+    match action {
+        ContextAction::DuplicateStack => {
+            let origin = dropped_positions
+                .get(&bid)
+                .copied()
+                .unwrap_or(Pos2::new(40.0, 40.0));
+            if let Some(new_id) = ops::duplicate_stack(&bid, blocks, dropped_positions, z_order, origin) {
+                *selected_block_id = Some(new_id);
+                return true;
+            }
+            false
+        }
+        ContextAction::DeleteSingle => {
+            ops::delete_single_block(&bid, blocks, dropped_positions, z_order);
+            if selected_block_id.as_deref() == Some(bid.as_str()) {
+                *selected_block_id = None;
+            }
+            true
+        }
+        ContextAction::DeleteStack => {
+            ops::delete_stack(&bid, blocks, dropped_positions, z_order);
+            if selected_block_id.as_deref() == Some(bid.as_str()) {
+                *selected_block_id = None;
+            }
+            true
+        }
+    }
+}
+
+/// Dibuja el overlay de papelera sobre la paleta cuando se arrastra una pila hacia ella.
+pub fn draw_trash_overlay(painter: &egui::Painter, palette_rect: Rect) {
+    let fill = Color32::from_rgba_unmultiplied(200, 48, 48, 72);
+    let stroke = Stroke::new(2.0_f32, Color32::from_rgb(235, 80, 80));
+    painter.rect_filled(palette_rect, Rounding::same(6.0), fill);
+    painter.rect_stroke(palette_rect, Rounding::same(6.0), stroke);
+    let badge = Rect::from_center_size(
+        palette_rect.center(),
+        Vec2::new((palette_rect.width() - 24.0).max(110.0), 54.0),
+    );
+    painter.rect_filled(badge, Rounding::same(8.0), Color32::from_rgba_unmultiplied(36, 12, 12, 220));
+    painter.rect_stroke(badge, Rounding::same(8.0), Stroke::new(1.2_f32, Color32::from_rgb(235, 95, 95)));
+    painter.text(
+        badge.center(),
+        Align2::CENTER_CENTER,
+        "🗑 Soltar para eliminar",
+        egui::FontId::proportional(13.0),
+        Color32::from_rgb(255, 220, 220),
+    );
+}
+

@@ -1,8 +1,6 @@
 use crate::catalog::{BlockCatalog, BlockShape, BlockSpec};
-use egui::{
-    Align2, Color32, Context, FontId, Frame, Id, Key, Order, Painter, Pos2, Rect, Rounding, Stroke,
-    TextEdit, Vec2,
-};
+use egui::text::{CCursor, CCursorRange};
+use egui::{Align2, Color32, Context, FontId, Frame, Id, Key, Order, Painter, Pos2, Rect, Rounding, Stroke, TextEdit, Vec2};
 use rusti_player::project::BlockDef;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -47,37 +45,21 @@ pub struct InlineInputState {
 }
 
 impl InlineInputState {
-    pub fn is_editing(&self) -> bool {
-        self.active.is_some()
-    }
-
+    pub fn is_editing(&self) -> bool { self.active.is_some() }
     pub fn hit_test(&self, pos: Pos2) -> Option<&InputSlotHit> {
         self.hits.iter().rev().find(|h| h.rect.contains(pos) && is_editable(h.kind))
     }
-
     pub fn begin_edit(&mut self, hit: &InputSlotHit) {
-        if !is_editable(hit.kind) {
-            return;
-        }
+        if !is_editable(hit.kind) { return; }
         self.active = Some(ActiveInlineEdit {
-            block_id: hit.block_id.clone(),
-            slot_name: hit.slot_name.clone(),
-            is_field: hit.is_field,
-            kind: hit.kind,
-            opcode: hit.opcode.clone(),
-            buffer: hit.value.clone(),
-            original: hit.value.clone(),
-            anchor: hit.rect,
-            focus_requested: false,
+            block_id: hit.block_id.clone(), slot_name: hit.slot_name.clone(),
+            is_field: hit.is_field, kind: hit.kind, opcode: hit.opcode.clone(),
+            buffer: hit.value.clone(), original: hit.value.clone(),
+            anchor: hit.rect, focus_requested: false,
         });
     }
+    pub fn cancel(&mut self) { self.active = None; }
 
-    pub fn cancel(&mut self) {
-        self.active = None;
-    }
-
-    /// Muestra el `TextEdit` flotante o menú desplegable para el input activo.
-    /// Devuelve `true` si se confirmó un cambio en `blocks`.
     pub fn show_active_editor(&mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         if !blocks.contains_key(&edit.block_id) || ctx.input(|i| i.key_pressed(Key::Escape)) {
@@ -122,6 +104,15 @@ impl InlineInputState {
                         if !edit.focus_requested {
                             resp.request_focus();
                             edit.focus_requested = true;
+                        }
+                        if resp.gained_focus() {
+                            if let Some(mut state) = TextEdit::load_state(ui.ctx(), resp.id) {
+                                state.cursor.set_char_range(Some(CCursorRange::two(
+                                    CCursor::new(0),
+                                    CCursor::new(edit.buffer.chars().count()),
+                                )));
+                                state.store(ui.ctx(), resp.id);
+                            }
                         }
                         if ui.input(|i| i.key_pressed(Key::Enter)) || resp.lost_focus() {
                             committed = Some(edit.buffer.clone());

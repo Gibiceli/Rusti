@@ -269,38 +269,34 @@ pub fn layout_all_stacks(
     (origins, layouts)
 }
 
-/// Intenta iniciar el arrastre de una pila existente bajo `press_pos`.
+/// Intenta iniciar el arrastre de una pila (o un solo bloque si `single_only` es `true`, p. ej. `Alt`).
 #[allow(clippy::too_many_arguments)]
 pub fn try_begin_drag(
-    press_pos: Pos2,
-    origins: &[(String, Pos2)],
-    layouts_by_stack: &[(String, Vec<BlockLayout>)],
-    blocks: &mut HashMap<String, BlockDef>,
-    dropped_positions: &mut HashMap<String, Pos2>,
-    z_order: &mut Vec<String>,
-    selected_block_id: &mut Option<String>,
-    canvas_min: Pos2,
-    pan: Vec2,
-    zoom: f32,
+    press_pos: Pos2, origins: &[(String, Pos2)], layouts_by_stack: &[(String, Vec<BlockLayout>)],
+    blocks: &mut HashMap<String, BlockDef>, dropped_positions: &mut HashMap<String, Pos2>,
+    z_order: &mut Vec<String>, selected_block_id: &mut Option<String>,
+    canvas_min: Pos2, pan: Vec2, zoom: f32, single_only: bool,
 ) -> Option<(ActiveStackDrag, bool)> {
     let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
     let hit = hit_test_stacks(press_pos, &only, zoom)?;
     pin_auto_positions(origins, dropped_positions, canvas_min, pan, zoom);
     let origin_w = (hit.origin_screen - canvas_min - pan) / zoom;
     let grab_offset = (press_pos - canvas_min - pan) / zoom - origin_w;
-    let detached = detach_block(&hit.id, blocks);
+    let detached = if single_only {
+        let (mod_flag, promoted) = crate::ops::detach_single_block(&hit.id, blocks);
+        if let Some(nid) = promoted {
+            dropped_positions.entry(nid).or_insert(Pos2::new(origin_w.x, origin_w.y + 30.0));
+        }
+        mod_flag
+    } else {
+        detach_block(&hit.id, blocks)
+    };
     let world_pos = Pos2::new(origin_w.x, origin_w.y);
     dropped_positions.insert(hit.id.clone(), world_pos);
     let subtree_ids = collect_subtree_ids(&hit.id, blocks);
     bring_to_front(z_order, &hit.id);
     *selected_block_id = Some(hit.id.clone());
-    let drag = ActiveStackDrag {
-        root_id: hit.id,
-        grab_offset,
-        world_pos,
-        subtree_ids,
-        snap_target: None,
-    };
+    let drag = ActiveStackDrag { root_id: hit.id, grab_offset, world_pos, subtree_ids, snap_target: None };
     Some((drag, detached))
 }
 

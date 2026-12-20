@@ -1,7 +1,9 @@
 use crate::catalog::{BlockCatalog, BlockShape};
+use crate::context_menu::{self, BlockContextMenu};
 use crate::drag::{self, ActiveStackDrag};
 use crate::inline_inputs::{self, InlineInputState, InlineKind};
 use crate::layout::BlockLayout;
+use crate::ops;
 use crate::palette;
 use crate::shapes;
 use crate::snap::{self, SnapTarget};
@@ -20,20 +22,16 @@ pub struct BlocksCanvas {
     pub z_order: Vec<String>,
     pub active_drag: Option<ActiveStackDrag>,
     pub inline_inputs: InlineInputState,
+    pub context_menu: Option<BlockContextMenu>,
 }
 
 impl Default for BlocksCanvas {
     fn default() -> Self {
         Self {
-            pan: Vec2::new(32.0, 28.0),
-            zoom: 1.0,
-            selected_category: "motion".to_string(),
-            selected_block_id: None,
-            dragging_opcode: None,
-            dropped_positions: HashMap::new(),
-            z_order: Vec::new(),
-            active_drag: None,
-            inline_inputs: InlineInputState::default(),
+            pan: Vec2::new(32.0, 28.0), zoom: 1.0, selected_category: "motion".to_string(),
+            selected_block_id: None, dragging_opcode: None, dropped_positions: HashMap::new(),
+            z_order: Vec::new(), active_drag: None, inline_inputs: InlineInputState::default(),
+            context_menu: None,
         }
     }
 }
@@ -57,17 +55,10 @@ impl BlocksCanvas {
             ui.separator();
             ui.label(format!("{} bloques", blocks.len()));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Reset vista").clicked() {
-                    self.pan = Vec2::new(32.0, 28.0);
-                    self.zoom = 1.0;
-                }
-                if ui.small_button("+").clicked() {
-                    self.zoom = (self.zoom * 1.15).clamp(0.45, 2.2);
-                }
+                if ui.small_button("Reset vista").clicked() { self.pan = Vec2::new(32.0, 28.0); self.zoom = 1.0; }
+                if ui.small_button("+").clicked() { self.zoom = (self.zoom * 1.15).clamp(0.45, 2.2); }
                 ui.label(format!("{:.0}%", self.zoom * 100.0));
-                if ui.small_button("-").clicked() {
-                    self.zoom = (self.zoom / 1.15).clamp(0.45, 2.2);
-                }
+                if ui.small_button("-").clicked() { self.zoom = (self.zoom / 1.15).clamp(0.45, 2.2); }
             });
         });
         ui.separator();
@@ -90,13 +81,13 @@ impl BlocksCanvas {
         ui.add_space(4.0);
 
         // Left palette panel + right pan/zoom canvas
-        let mut canvas_rect = Rect::NOTHING;
+        let (mut canvas_rect, mut palette_rect) = (Rect::NOTHING, Rect::NOTHING);
         let mut palette_snap: Option<SnapTarget> = None;
         let row_h = ui.available_height().max(180.0);
         ui.horizontal_top(|ui| {
-            ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
-                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode);
-            });
+            palette_rect = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
+                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode)
+            }).inner;
             ui.separator();
 
             let avail = ui.available_size().max(Vec2::new(200.0, 180.0));
@@ -122,9 +113,10 @@ impl BlocksCanvas {
             let press_on_input = press_origin.is_some_and(|p| self.inline_inputs.hit_test(p).is_some());
             if response.drag_started() && !press_on_input && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() && self.active_drag.is_none() {
                 if let Some(pos) = press_origin {
+                    let single_only = ui.input(|i| i.modifiers.alt);
                     if let Some((drag_state, detached)) = drag::try_begin_drag(
                         pos, &origins, &layouts_by_stack, blocks, &mut self.dropped_positions,
-                        &mut self.z_order, &mut self.selected_block_id, rect.min, self.pan, self.zoom,
+                        &mut self.z_order, &mut self.selected_block_id, rect.min, self.pan, self.zoom, single_only,
                     ) {
                         if detached { modified = true; }
                         self.active_drag = Some(drag_state);
@@ -136,7 +128,18 @@ impl BlocksCanvas {
                 }
             }
 
+            if response.secondary_clicked() && self.active_drag.is_none() {
+                if let Some(p) = response.interact_pointer_pos() {
+                    self.inline_inputs.cancel();
+                    let only: Vec<Vec<BlockLayout>> = layouts_by_stack.iter().map(|(_, l)| l.clone()).collect();
+                    if let Some(hit) = drag::hit_test_stacks(p, &only, self.zoom) {
+                        self.selected_block_id = Some(hit.id.clone());
+                        self.context_menu = Some(BlockContextMenu { block_id: hit.id, pos: p });
+                    } else { self.context_menu = None; }
+                }
+            }
             if response.clicked() && self.active_drag.is_none() {
+                self.context_menu = None;
                 if let Some(p) = response.interact_pointer_pos() {
                     if let Some(hit) = self.inline_inputs.hit_test(p).cloned() {
                         self.selected_block_id = Some(hit.block_id.clone());
@@ -240,13 +243,27 @@ impl BlocksCanvas {
             modified = true;
         }
 
-        // Finalize stack drag on pointer release (apply snap or keep free position on top).
+        // Finalize stack drag (drop on palette = delete stack, otherwise snap or free drop).
+        let drag_ptr = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos());
+        let over_trash = self.active_drag.is_some() && drag_ptr.is_some_and(|p| palette_rect.contains(p));
+        if over_trash {
+            let fg = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("rusti_trash_overlay")));
+            context_menu::draw_trash_overlay(&fg, palette_rect);
+        }
         if self.active_drag.is_some() && ui.ctx().input(|i| i.pointer.any_released()) {
             if let Some(active) = self.active_drag.take() {
-                if drag::finish_drag(active, blocks, &mut self.dropped_positions, &mut self.z_order, catalog) {
+                if over_trash {
+                    if ops::delete_stack(&active.root_id, blocks, &mut self.dropped_positions, &mut self.z_order) > 0 { modified = true; }
+                    if self.selected_block_id.as_deref() == Some(active.root_id.as_str()) { self.selected_block_id = None; }
+                } else if drag::finish_drag(active, blocks, &mut self.dropped_positions, &mut self.z_order, catalog) {
                     modified = true;
                 }
             }
+        }
+        if context_menu::apply_context_action(
+            ui.ctx(), &mut self.context_menu, blocks, &mut self.dropped_positions, &mut self.z_order, &mut self.selected_block_id,
+        ) {
+            modified = true;
         }
 
         // Handle palette drag ghost & drop onto canvas (snap directly if target is valid).

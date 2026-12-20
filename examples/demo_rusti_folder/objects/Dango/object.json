@@ -11,7 +11,7 @@
     }
   ],
   "currentCostume": 0,
-  "direction": 90.0,
+  "direction": 68.0,
   "draggable": false,
   "folder": "Jugador",
   "hitbox": {
@@ -42,6 +42,6 @@
   },
   "visible": true,
   "volume": 100,
-  "x": -110.0,
-  "y": 40.0
+  "x": -125.0,
+  "y": 30.0
 }

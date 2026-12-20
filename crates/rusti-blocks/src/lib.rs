@@ -1,8 +1,10 @@
 pub mod canvas;
 pub mod catalog;
+pub mod context_menu;
 pub mod drag;
 pub mod inline_inputs;
 pub mod layout;
+pub mod ops;
 pub mod palette;
 pub mod shapes;
 pub mod snap;
