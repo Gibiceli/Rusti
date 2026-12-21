@@ -15,6 +15,7 @@ pub mod sounds;
 pub mod tilemap;
 pub mod vm;
 mod vm_api;
+mod vm_collections;
 mod vm_control;
 mod vm_eval;
 mod vm_events;
@@ -30,7 +31,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.4d";
+pub const RUSTI_VERSION: &str = "v0.2.5";
 
 pub use audio::AudioEngine;
 pub use sounds::SoundAsset;
@@ -54,6 +55,8 @@ mod v022b_tests;
 mod v023_tests;
 #[cfg(test)]
 mod v024_tests;
+#[cfg(test)]
+mod v025_tests;
 
 #[cfg(test)]
 mod tests {

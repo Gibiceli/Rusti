@@ -2,6 +2,7 @@ use crate::audio::AudioEngine;
 use crate::instances::{DeferredOp, InstancePool, ObjectTemplate};
 use crate::project::{RustiProject, TilemapData};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::Path;
 
 pub use crate::vm_helpers::{normalize_key_name, CameraState, InputState, SpriteState};
@@ -62,6 +63,8 @@ pub struct RustiEngine {
     pub input: InputState,
     pub tick_count: u64,
     pub last_event_return: Value,
+    pub lists: HashMap<String, Vec<Value>>,
+    pub maps: HashMap<String, HashMap<String, Value>>,
     pub(crate) threads: Vec<ThreadState>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
@@ -108,6 +111,8 @@ impl RustiEngine {
             input: InputState::default(),
             tick_count: 0,
             last_event_return: Value::Null,
+            lists: HashMap::new(),
+            maps: HashMap::new(),
             threads: Vec::new(),
             broadcast_queue: Vec::new(),
             active_event_payload: Value::Null,
@@ -144,6 +149,8 @@ impl RustiEngine {
         self.elapsed = 0.0;
         self.tick_count = 0;
         self.last_event_return = Value::Null;
+        self.lists.clear();
+        self.maps.clear();
         self.threads.clear();
         self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;

@@ -119,8 +119,8 @@ fn make_engine(root: PathBuf, blocks_json: Value) -> RustiEngine {
 }
 
 #[test]
-fn version_is_v024() {
-    assert!(RUSTI_VERSION.starts_with("v0.2.4"));
+fn version_is_v02x() {
+    assert!(RUSTI_VERSION.starts_with("v0.2."));
 }
 
 #[test]
