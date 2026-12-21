@@ -1,13 +1,14 @@
 use crate::costume::{load_costume_image, parse_hex_color};
-use crate::costume_metrics::costume_world_metrics;
 use crate::draw_2d::{build_draw_order, DrawItem};
+use crate::draw_gui::gl_draw::{
+    render_draw_command_glow, render_gui_queue_glow, render_instance_sprite_glow, SceneRenderAssets,
+};
 use crate::instances::Instance;
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
-use crate::renderer_primitives::{push_draw_command_glow, PrimitiveGlCache, StageCameraView};
-use crate::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
+use crate::renderer_primitives::{PrimitiveGlCache, StageCameraView};
+use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use crate::vm::RustiEngine;
-use crate::vm_visuals::compute_sprite_quad;
 use eframe::egui::{
     self, Color32, ColorImage, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions,
     Vec2,
@@ -157,31 +158,11 @@ impl RustiPlayerApp {
         }
     }
 
-    fn draw_sprite_textured(&self, painter: &egui::Painter, sp: &Instance, stage_rect: Rect, stage_center: Pos2, base_scale: f32) {
-        let def = &self.engine.project.objects[sp.template_idx];
-        if !sp.visible || sp.alpha <= 0.001 {
-            return;
+    fn render_assets(&self) -> SceneRenderAssets<'_> {
+        SceneRenderAssets {
+            project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
+            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, smooth_textures: self.engine.smooth_textures,
         }
-        let key = (sp.template_idx, sp.current_costume);
-        let (Some(raw), Some(cref)) = (self.raw_images.get(&key), def.costumes.get(sp.current_costume)) else {
-            return;
-        };
-        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
-        let cam = &self.engine.camera;
-        let screen_pos = self.world_to_screen(sp.x, sp.y, stage_center, base_scale);
-        let sprite_rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" { 0.0 } else { sp.direction - 90.0 };
-        let flip_x_lr = sp.rotation_style == "left-right" && sp.direction < 0.0;
-        let angle_rad = (sprite_rot + cam.dir).to_radians();
-        let quad = compute_sprite_quad(
-            world_w, world_h, px, py, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
-            screen_pos.x, screen_pos.y, angle_rad, cam.scale, base_scale,
-        );
-        renderer_shaders::push_sprite_draw_glow(
-            painter, stage_rect, Arc::clone(&self.gl_cache), key, Arc::clone(raw),
-            self.textures.get(&key).map(TextureHandle::id), quad,
-            sp.tint, sp.flash_color, sp.flash_amount, sp.alpha,
-            sp.blend_mode, self.engine.smooth_textures,
-        );
     }
 
     pub fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
@@ -305,23 +286,25 @@ impl RustiPlayerApp {
                 self.draw_tilemap(&painter, stage_center, base_scale);
 
                 let order = self.engine.pool.render_order_ids();
+                let cam = &self.engine.camera;
                 let view = StageCameraView {
-                    cam_x: self.engine.camera.x, cam_y: self.engine.camera.y,
-                    cam_dir_deg: self.engine.camera.dir, cam_scale: self.engine.camera.scale,
+                    cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
                     center_x: stage_center.x, center_y: stage_center.y, base_scale,
                 };
+                let assets = self.render_assets();
                 let draw_cmds = self.engine.draw_queue.commands();
                 let items = build_draw_order(order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)), draw_cmds);
                 for item in items {
                     match item {
-                        DrawItem::Sprite { index } => { let sp = &self.engine.pool.items[&order[index]]; if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_rect, stage_center, base_scale); } }
-                        DrawItem::Primitive { index } => push_draw_command_glow(&painter, stage_rect, Arc::clone(&self.prim_cache), &draw_cmds[index], view),
+                        DrawItem::Sprite { index } => render_instance_sprite_glow(&painter, stage_rect, stage_center, base_scale, cam.x, cam.y, cam.dir, cam.scale, &self.engine.pool.items[&order[index]], &assets),
+                        DrawItem::Primitive { index } => render_draw_command_glow(&painter, stage_rect, &draw_cmds[index], view, &assets),
                     }
                 }
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 for &id in &order {
                     self.draw_hitbox_overlay(&painter, &self.engine.pool.items[&id], stage_center, base_scale);
                 }
+                render_gui_queue_glow(&painter, stage_rect, stage_center, base_scale, self.engine.gui_draw_queue.commands(), &assets);
                 if self.show_hud {
                     painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
                 }

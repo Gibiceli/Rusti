@@ -47,6 +47,17 @@ pub enum DrawKind {
     Line { x1: f32, y1: f32, x2: f32, y2: f32, thickness: f32 },
     Circle { x: f32, y: f32, radius: f32, filled: bool },
     Triangle { x1: f32, y1: f32, x2: f32, y2: f32, x3: f32, y3: f32, filled: bool },
+    NineSlice {
+        x: f32, y: f32, w: f32, h: f32,
+        template_idx: usize, costume_idx: usize,
+        slice: crate::nineslice::NineSlice,
+        tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
+    SpriteAt {
+        x: f32, y: f32, w: f32, h: f32,
+        template_idx: usize, costume_idx: usize,
+        tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -214,6 +225,7 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
                 push_line_quad(&mut out, p3[0], p3[1], p1[0], p1[1], DEFAULT_OUTLINE_THICKNESS);
             }
         }
+        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } => {}
     }
     out
 }
@@ -240,11 +252,11 @@ impl RustiEngine {
         opcode: &str,
         inputs: &HashMap<String, Value>,
     ) -> bool {
-        let Some((depth, blend_mode, alpha)) = self
-            .pool
-            .items
-            .get(&inst_id)
-            .map(|sp| (sp.depth, sp.blend_mode, sp.alpha))
+        let Some((depth, blend_mode, alpha, tpl_idx, costume_idx, tint, flash_color, flash_amount, inst_ns)) =
+            self.pool.items.get(&inst_id).map(|sp| {
+                (sp.depth, sp.blend_mode, sp.alpha, sp.template_idx, sp.current_costume,
+                 sp.tint, sp.flash_color, sp.flash_amount, sp.nine_slice)
+            })
         else {
             return false;
         };
@@ -286,9 +298,37 @@ impl RustiEngine {
                 let filled = parse_bool_flag(&self.eval_value_input(inst_id, inputs, "FILLED"), true);
                 (col, DrawKind::Triangle { x1, y1, x2, y2, x3, y3, filled })
             }
+            "draw_nineslice" => {
+                let x = self.eval_num_input(inst_id, inputs, "X", 0.0);
+                let y = self.eval_num_input(inst_id, inputs, "Y", 0.0);
+                let w = self.eval_num_input(inst_id, inputs, "W", 200.0);
+                let h = self.eval_num_input(inst_id, inputs, "H", 80.0);
+                let costume_ns = self.templates.get(tpl_idx)
+                    .and_then(|t| t.costumes.get(costume_idx))
+                    .and_then(|c| c.nine_slice);
+                let slice = inst_ns.or(costume_ns).unwrap_or_default().sanitized();
+                (tint, DrawKind::NineSlice {
+                    x, y, w, h, template_idx: tpl_idx, costume_idx, slice,
+                    tint, flash_color, flash_amount,
+                })
+            }
+            "draw_sprite_at" => {
+                let x = self.eval_num_input(inst_id, inputs, "X", 0.0);
+                let y = self.eval_num_input(inst_id, inputs, "Y", 0.0);
+                let w = self.eval_num_input(inst_id, inputs, "W", 64.0);
+                let h = self.eval_num_input(inst_id, inputs, "H", 64.0);
+                (tint, DrawKind::SpriteAt {
+                    x, y, w, h, template_idx: tpl_idx, costume_idx,
+                    tint, flash_color, flash_amount,
+                })
+            }
             _ => return false,
         };
-        self.draw_queue.push(depth, blend_mode, color, alpha, kind);
+        if self.in_draw_gui {
+            self.gui_draw_queue.push(depth, blend_mode, color, alpha, kind);
+        } else {
+            self.draw_queue.push(depth, blend_mode, color, alpha, kind);
+        }
         true
     }
 }

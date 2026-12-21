@@ -1,3 +1,4 @@
+use crate::nineslice::NineSlice;
 use crate::nodes::NodeDef;
 use crate::sounds::SoundAsset;
 use crate::tilemap::TilemapData;
@@ -117,6 +118,12 @@ pub struct NamedHitbox {
     pub config: HitboxConfig,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+struct CostumeNineSliceMeta {
+    #[serde(default, rename = "nineSlice")]
+    nine_slice: Option<NineSlice>,
+}
+
 #[derive(Debug, Clone)]
 pub struct CostumeRef {
     pub name: String,
@@ -128,6 +135,16 @@ pub struct CostumeRef {
     pub has_rotation_center: bool,
     pub bitmap_resolution: f32,
     pub logical_size: Option<(f32, f32)>,
+    pub nine_slice: Option<NineSlice>,
+}
+
+impl CostumeRef {
+    pub fn parse_nine_slice(val: &Value) -> Option<NineSlice> {
+        serde_json::from_value::<CostumeNineSliceMeta>(val.clone())
+            .ok()
+            .and_then(|m| m.nine_slice)
+            .map(NineSlice::sanitized)
+    }
 }
 
 #[derive(Debug, Clone)]

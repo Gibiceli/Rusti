@@ -144,6 +144,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 &data_format,
                 bitmap_resolution,
             );
+            let nine_slice = CostumeRef::parse_nine_slice(c);
             costumes.push(CostumeRef {
                 name: c_name,
                 data_format,
@@ -154,6 +155,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 has_rotation_center,
                 bitmap_resolution,
                 logical_size,
+                nine_slice,
             });
         }
     }

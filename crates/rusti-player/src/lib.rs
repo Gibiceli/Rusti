@@ -5,8 +5,10 @@ pub mod costume;
 pub mod costume_metrics;
 mod costume_svg;
 pub mod draw_2d;
+pub mod draw_gui;
 pub mod input;
 pub mod instances;
+pub mod nineslice;
 pub mod nodes;
 pub mod physics;
 pub mod physics_ext;
@@ -39,10 +41,12 @@ pub mod renderer_primitives;
 #[cfg(feature = "gui")]
 pub mod renderer_shaders;
 
-pub const RUSTI_VERSION: &str = "v0.3.2";
+pub const RUSTI_VERSION: &str = "v0.3.3";
 
 pub use audio::AudioEngine;
 pub use draw_2d::{BlendMode, DrawCommand, DrawItem, DrawKind, DrawQueue};
+pub use draw_gui::gui_to_screen;
+pub use nineslice::{build_nineslice_quads, NineSlice, NineSliceQuad};
 pub use sounds::SoundAsset;
 
 pub use input::InputState;
@@ -72,6 +76,8 @@ mod v026_tests;
 mod v031_tests;
 #[cfg(test)]
 mod v032_tests;
+#[cfg(test)]
+mod v033_tests;
 
 #[cfg(test)]
 mod tests {

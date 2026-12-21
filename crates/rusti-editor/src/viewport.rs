@@ -3,12 +3,13 @@ use eframe::egui::{
     TextureOptions, Ui, Vec2,
 };
 use rusti_player::costume::{load_costume_image, parse_hex_color};
-use rusti_player::costume_metrics::costume_world_metrics;
 use rusti_player::draw_2d::{build_draw_order, DrawItem};
+use rusti_player::draw_gui::gl_draw::{
+    render_draw_command_glow, render_gui_queue_glow, render_instance_sprite_glow, SceneRenderAssets,
+};
 use rusti_player::physics::{self, HitboxShape};
-use rusti_player::renderer_primitives::{push_draw_command_glow, PrimitiveGlCache, StageCameraView};
-use rusti_player::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
-use rusti_player::vm_visuals::compute_sprite_quad;
+use rusti_player::renderer_primitives::{PrimitiveGlCache, StageCameraView};
+use rusti_player::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use rusti_player::{RustiEngine, RustiProject};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -133,34 +134,34 @@ impl StageViewport {
 
         self.draw_tilemap(&painter, center, base_scale);
 
-        let mut order: Vec<usize> = (0..self.engine.sprites.len()).collect();
-        order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
+        let order = self.engine.pool.render_order_ids();
+        let cam = &self.engine.camera;
         let view = StageCameraView {
-            cam_x: self.engine.camera.x, cam_y: self.engine.camera.y,
-            cam_dir_deg: self.engine.camera.dir, cam_scale: self.engine.camera.scale,
+            cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
             center_x: center.x, center_y: center.y, base_scale,
+        };
+        let assets = SceneRenderAssets {
+            project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
+            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, smooth_textures: self.engine.smooth_textures,
         };
         let draw_cmds = self.engine.draw_queue.commands();
         let items = build_draw_order(
-            order.iter().map(|&si| (si, self.engine.sprites[si].layer_order, self.engine.sprites[si].instance_id)),
+            order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)),
             draw_cmds,
         );
         for item in items {
             match item {
-                DrawItem::Sprite { index } => {
-                    if !self.engine.sprites[index].is_stage {
-                        self.draw_sprite(&painter, index, stage_rect, center, base_scale);
-                    }
-                }
-                DrawItem::Primitive { index } => {
-                    push_draw_command_glow(&painter, stage_rect, Arc::clone(&self.prim_cache), &draw_cmds[index], view);
-                }
+                DrawItem::Sprite { index } => render_instance_sprite_glow(&painter, stage_rect, center, base_scale, cam.x, cam.y, cam.dir, cam.scale, &self.engine.pool.items[&order[index]], &assets),
+                DrawItem::Primitive { index } => render_draw_command_glow(&painter, stage_rect, &draw_cmds[index], view, &assets),
             }
         }
         self.draw_tilemap_hitboxes(&painter, center, base_scale);
-        for &si in &order {
+        let mut s_order: Vec<usize> = (0..self.engine.sprites.len()).collect();
+        s_order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
+        for &si in &s_order {
             self.draw_hitbox(&painter, si, center, base_scale);
         }
+        render_gui_queue_glow(&painter, stage_rect, center, base_scale, self.engine.gui_draw_queue.commands(), &assets);
 
         painter.rect_stroke(
             stage_rect,
@@ -266,30 +267,6 @@ impl StageViewport {
                 }
             }
         }
-    }
-
-    fn draw_sprite(&self, painter: &egui::Painter, si: usize, stage_rect: Rect, center: Pos2, base_scale: f32) {
-        let sp = &self.engine.sprites[si];
-        let tpl_idx = self.engine.pool.items.get(&sp.instance_id).map(|i| i.template_idx).unwrap_or(si);
-        let def = &self.engine.project.objects[tpl_idx];
-        if !sp.visible || sp.alpha <= 0.001 { return; }
-        let key = (tpl_idx, sp.current_costume);
-        let (Some(raw), Some(cref)) = (self.raw_images.get(&key), def.costumes.get(sp.current_costume)) else { return };
-        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
-        let pos = self.world_to_screen(sp.x, sp.y, center, base_scale);
-        let rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" { 0.0 } else { sp.direction - 90.0 };
-        let flip_x_lr = sp.rotation_style == "left-right" && sp.direction < 0.0;
-        let rad = (rot + self.engine.camera.dir).to_radians();
-        let quad = compute_sprite_quad(
-            world_w, world_h, px, py, sp.size, sp.scale_x, sp.scale_y, flip_x_lr,
-            pos.x, pos.y, rad, self.engine.camera.scale, base_scale,
-        );
-        renderer_shaders::push_sprite_draw_glow(
-            painter, stage_rect, Arc::clone(&self.gl_cache), key, Arc::clone(raw),
-            self.textures.get(&key).map(TextureHandle::id), quad,
-            sp.tint, sp.flash_color, sp.flash_amount, sp.alpha,
-            sp.blend_mode, self.engine.smooth_textures,
-        );
     }
 
     fn draw_hitbox(&self, painter: &egui::Painter, si: usize, center: Pos2, base_scale: f32) {

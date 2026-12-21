@@ -67,7 +67,9 @@ pub struct RustiEngine {
     pub lists: HashMap<String, Vec<Value>>,
     pub maps: HashMap<String, HashMap<String, Value>>,
     pub draw_queue: crate::draw_2d::DrawQueue,
+    pub gui_draw_queue: crate::draw_2d::DrawQueue,
     pub smooth_textures: bool,
+    pub(crate) in_draw_gui: bool,
     pub(crate) threads: Vec<ThreadState>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
@@ -107,7 +109,8 @@ impl RustiEngine {
             target_fps, stage_w, stage_h, input: InputState::default(),
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(),
-            draw_queue: crate::draw_2d::DrawQueue::new(), smooth_textures,
+            draw_queue: crate::draw_2d::DrawQueue::new(),
+            gui_draw_queue: crate::draw_2d::DrawQueue::new(), smooth_textures, in_draw_gui: false,
             threads: Vec::new(), broadcast_queue: Vec::new(),
             active_event_payload: Value::Null, active_thread_idx: None,
             proc_base_depth: 0, last_proc_return: Value::Null,
@@ -143,8 +146,8 @@ impl RustiEngine {
         self.elapsed = 0.0;
         self.tick_count = 0;
         self.last_event_return = Value::Null;
-        self.lists.clear(); self.maps.clear(); self.draw_queue.clear();
-        self.smooth_textures = self.project.settings.smooth_textures;
+        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear();
+        self.in_draw_gui = false; self.smooth_textures = self.project.settings.smooth_textures;
         self.threads.clear(); self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;
         self.proc_base_depth = 0;
@@ -157,7 +160,7 @@ impl RustiEngine {
 
     pub fn start_green_flag(&mut self) {
         self.apply_external_sprite_edits();
-        self.draw_queue.clear();
+        self.draw_queue.clear(); self.gui_draw_queue.clear(); self.in_draw_gui = false;
         self.threads.clear();
         self.broadcast_queue.clear();
         let ids = self.pool.sorted_ids();
@@ -175,6 +178,7 @@ impl RustiEngine {
         }
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
+        self.run_draw_gui_pass();
         self.sync_sprites_mirror();
         self.input.end_step();
     }
@@ -216,7 +220,7 @@ impl RustiEngine {
         }
     }
 
-    fn run_lifecycle_hat_now(&mut self, inst_id: u64, opcode: &str, keep_alive: bool) {
+    pub(crate) fn run_lifecycle_hat_now(&mut self, inst_id: u64, opcode: &str, keep_alive: bool) {
         let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else {
             return;
         };
@@ -240,7 +244,7 @@ impl RustiEngine {
 
     pub fn step(&mut self, raw_dt: f32) {
         self.apply_external_sprite_edits();
-        self.draw_queue.clear();
+        self.draw_queue.clear(); self.gui_draw_queue.clear();
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
         self.dt = clamped_dt;
         self.elapsed += clamped_dt;
@@ -263,6 +267,7 @@ impl RustiEngine {
 
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
+        self.run_draw_gui_pass();
         self.sync_sprites_mirror();
         self.input.end_step();
     }

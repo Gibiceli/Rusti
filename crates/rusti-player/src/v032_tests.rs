@@ -50,7 +50,7 @@ fn make_engine(blocks: Value) -> RustiEngine {
 
 #[test]
 fn version_and_blend_mode_parse_and_reset() {
-    assert_eq!(RUSTI_VERSION, "v0.3.2");
+    assert!(RUSTI_VERSION.starts_with("v0.3."), "Unexpected version: {}", RUSTI_VERSION);
     assert_eq!(BlendMode::default(), BlendMode::Normal);
     assert_eq!(BlendMode::parse("normal"), Some(BlendMode::Normal));
     assert_eq!(BlendMode::parse("ADD"), Some(BlendMode::Add));
@@ -160,6 +160,7 @@ fn svg_rasterizes_at_4x_with_1024_cap_and_preserves_logical_metrics() {
         name: "c".to_string(), data_format: "svg".to_string(), file: "c.svg".to_string(),
         full_path: tmp_path, rotation_center_x: 48.0, rotation_center_y: 48.0,
         has_rotation_center: true, bitmap_resolution: 1.0, logical_size: Some(logical),
+        nine_slice: None,
     };
     let (ww, wh, px, py) = costume_world_metrics(&cref, Some((img96.width as f32, img96.height as f32)));
     assert_eq!((ww, wh, px, py), (96.0, 96.0, 48.0, 48.0));

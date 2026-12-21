@@ -55,6 +55,18 @@ pub struct StageCameraView {
 }
 
 impl StageCameraView {
+    pub fn neutral_gui(center_x: f32, center_y: f32, base_scale: f32) -> Self {
+        Self {
+            cam_x: 0.0,
+            cam_y: 0.0,
+            cam_dir_deg: 0.0,
+            cam_scale: 1.0,
+            center_x,
+            center_y,
+            base_scale,
+        }
+    }
+
     pub fn world_to_screen(&self, wx: f32, wy: f32) -> Pos2 {
         let (dx, dy) = (wx - self.cam_x, wy - self.cam_y);
         let rad = (-self.cam_dir_deg).to_radians();

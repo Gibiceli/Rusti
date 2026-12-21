@@ -234,32 +234,7 @@ pub fn push_sprite_draw_glow(
     blend_mode: BlendMode,
     smooth_textures: bool,
 ) {
-    let alpha = alpha.clamp(0.0, 1.0);
-    if alpha <= 0.001 {
-        return;
-    }
-    let flash_amount = flash_amount.clamp(0.0, 1.0);
-    // Si por alguna razón el shader GL falló, usamos fallback `egui::Mesh` con tint+alpha+flip.
-    let use_fallback = cache.lock().is_ok_and(|c| c.failed);
-    if use_fallback {
-        if let Some(tid) = fallback_tex {
-            let mut mesh = Mesh::with_texture(tid);
-            let r = (tint[0].clamp(0.0, 1.0) * 255.0).round() as u8;
-            let g = (tint[1].clamp(0.0, 1.0) * 255.0).round() as u8;
-            let b = (tint[2].clamp(0.0, 1.0) * 255.0).round() as u8;
-            let a = (alpha * 255.0).round() as u8;
-            let col = Color32::from_rgba_unmultiplied(r, g, b, a);
-            for (px, py, u, v) in quad {
-                mesh.vertices.push(egui::epaint::Vertex { pos: Pos2::new(px, py), uv: Pos2::new(u, v), color: col });
-            }
-            mesh.add_triangle(0, 1, 2);
-            mesh.add_triangle(0, 2, 3);
-            painter.add(Shape::mesh(mesh));
-        }
-        return;
-    }
-
-    let verts: [f32; 24] = [
+    let verts = vec![
         quad[0].0, quad[0].1, quad[0].2, quad[0].3,
         quad[1].0, quad[1].1, quad[1].2, quad[1].3,
         quad[2].0, quad[2].1, quad[2].2, quad[2].3,
@@ -267,14 +242,57 @@ pub fn push_sprite_draw_glow(
         quad[2].0, quad[2].1, quad[2].2, quad[2].3,
         quad[3].0, quad[3].1, quad[3].2, quad[3].3,
     ];
+    push_textured_tris_glow(
+        painter, clip_rect, cache, tex_key, raw_img, fallback_tex, verts,
+        tint, flash_color, flash_amount, alpha, blend_mode, smooth_textures,
+    );
+}
+
+/// Dibuja triángulos texturizados (`[x, y, u, v]` por vértice) en un solo draw call `glow` (fallback `egui::Mesh`).
+#[allow(clippy::too_many_arguments)]
+pub fn push_textured_tris_glow(
+    painter: &egui::Painter,
+    clip_rect: Rect,
+    cache: Arc<Mutex<SpriteGlCache>>,
+    tex_key: (usize, usize),
+    raw_img: Arc<RawSpriteImage>,
+    fallback_tex: Option<TextureId>,
+    verts: Vec<f32>,
+    tint: [f32; 3],
+    flash_color: [f32; 3],
+    flash_amount: f32,
+    alpha: f32,
+    blend_mode: BlendMode,
+    smooth_textures: bool,
+) {
+    let alpha = alpha.clamp(0.0, 1.0);
+    let vert_count = (verts.len() / 4) as i32;
+    if alpha <= 0.001 || vert_count < 3 { return; }
+    let flash_amount = flash_amount.clamp(0.0, 1.0);
+    if cache.lock().is_ok_and(|c| c.failed) {
+        if let Some(tid) = fallback_tex {
+            let mut mesh = Mesh::with_texture(tid);
+            let col = Color32::from_rgba_unmultiplied(
+                (tint[0].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (tint[1].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (tint[2].clamp(0.0, 1.0) * 255.0).round() as u8,
+                (alpha * 255.0).round() as u8,
+            );
+            for chunk in verts.chunks_exact(4) {
+                mesh.vertices.push(egui::epaint::Vertex { pos: Pos2::new(chunk[0], chunk[1]), uv: Pos2::new(chunk[2], chunk[3]), color: col });
+            }
+            let mut i = 0u32;
+            while i + 2 < mesh.vertices.len() as u32 { mesh.add_triangle(i, i + 1, i + 2); i += 3; }
+            painter.add(Shape::mesh(mesh));
+        }
+        return;
+    }
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         let Ok(mut st) = cache.lock() else { return };
         unsafe {
             st.flush_pending_clear(gl);
-            if !st.ensure_program(gl) {
-                return;
-            }
+            if !st.ensure_program(gl) { return; }
             let Some(tex) = st.ensure_texture(gl, tex_key, &raw_img, smooth_textures) else { return };
             let (Some(prog), Some(vao), Some(vbo)) = (st.program, st.vao, st.vbo) else { return };
             let vp = info.viewport;
@@ -282,13 +300,7 @@ pub fn push_sprite_draw_glow(
             gl.disable(glow::DEPTH_TEST);
             apply_blend_mode(gl, blend_mode);
             gl.use_program(Some(prog));
-            gl.uniform_4_f32(
-                st.u_cb_rect.as_ref(),
-                vp.min.x,
-                vp.min.y,
-                vp.width().max(1.0),
-                vp.height().max(1.0),
-            );
+            gl.uniform_4_f32(st.u_cb_rect.as_ref(), vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0));
             gl.uniform_3_f32(st.u_tint.as_ref(), tint[0], tint[1], tint[2]);
             gl.uniform_3_f32(st.u_flash_color.as_ref(), flash_color[0], flash_color[1], flash_color[2]);
             gl.uniform_1_f32(st.u_flash_amount.as_ref(), flash_amount);
@@ -296,16 +308,11 @@ pub fn push_sprite_draw_glow(
             gl.active_texture(glow::TEXTURE0);
             gl.bind_texture(glow::TEXTURE_2D, Some(tex));
             gl.uniform_1_i32(st.u_tex.as_ref(), 0);
-
             gl.bind_vertex_array(Some(vao));
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
-            let bytes = std::slice::from_raw_parts(
-                verts.as_ptr() as *const u8,
-                std::mem::size_of_val(&verts),
-            );
+            let bytes = std::slice::from_raw_parts(verts.as_ptr() as *const u8, verts.len() * std::mem::size_of::<f32>());
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::DYNAMIC_DRAW);
-            gl.draw_arrays(glow::TRIANGLES, 0, 6);
-
+            gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
             gl.bind_vertex_array(None);
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
             gl.bind_texture(glow::TEXTURE_2D, None);

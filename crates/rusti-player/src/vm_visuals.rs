@@ -154,6 +154,20 @@ impl RustiEngine {
                 let raw = self.eval_value_input(inst_id, inputs, "SMOOTH");
                 self.smooth_textures = crate::draw_2d::parse_bool_flag(&raw, true);
             }
+            "looks_set_nineslice" => {
+                let l = self.eval_num_input(inst_id, inputs, "L", 8.0);
+                let r = self.eval_num_input(inst_id, inputs, "R", 8.0);
+                let t = self.eval_num_input(inst_id, inputs, "T", 8.0);
+                let b = self.eval_num_input(inst_id, inputs, "B", 8.0);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.nine_slice = Some(crate::nineslice::NineSlice::new(l, r, t, b));
+                }
+            }
+            "looks_clear_nineslice" => {
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.nine_slice = None;
+                }
+            }
             _ => return false,
         }
         true
