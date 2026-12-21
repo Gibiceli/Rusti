@@ -21,6 +21,9 @@ pub struct RustiPlayerApp {
     textures: HashMap<(usize, usize), TextureHandle>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
+    pub show_hud: bool,
+    pub maximize_on_start: bool,
+    startup_frames: u8,
     fps_cap: FpsCap,
     last_frame: Instant,
 }
@@ -33,7 +36,7 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), textures_loaded: false, show_all_hitboxes, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -243,15 +246,20 @@ impl RustiPlayerApp {
         }
     }
     pub fn render_frame(&mut self, ctx: &egui::Context) {
+        if self.maximize_on_start && self.startup_frames < 2 {
+            if self.startup_frames == 1 { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); }
+            else { ctx.request_repaint(); }
+            self.startup_frames += 1;
+        }
         self.ensure_textures(ctx);
 
         let mut pending = None;
+        let mut toggle_hud = false;
         ctx.input(|i| {
-            if i.key_pressed(Key::Escape) {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
+            if i.key_pressed(Key::Escape) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             if !i.modifiers.ctrl && !i.modifiers.command {
-                if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
+                if i.key_pressed(Key::F3) { toggle_hud = true; }
+                else if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
                 else if i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
                 else if i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
                 else if i.key_pressed(Key::Num2) { pending = Some(HudAction::SetFps(FpsCap::Fixed(60))); }
@@ -259,29 +267,27 @@ impl RustiPlayerApp {
                 else if i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
             }
         });
-        if let Some(act) = pending {
-            self.apply_hud_action(act);
-        }
-
+        if toggle_hud { self.show_hud = !self.show_hud; }
+        if let Some(act) = pending { self.apply_hud_action(act); }
         let now = Instant::now();
         let raw_dt = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
-
-        if let Some(act) = show_top_hud(ctx, &self.engine, self.show_all_hitboxes, self.fps_cap) {
-            self.apply_hud_action(act);
+        if self.show_hud {
+            if let Some(act) = show_top_hud(ctx, &self.engine, self.show_all_hitboxes, self.fps_cap) { self.apply_hud_action(act); }
+            show_bottom_hud(ctx, &self.engine);
         }
-        show_bottom_hud(ctx, &self.engine);
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(Color32::from_rgb(15, 19, 17)))
+            .frame(egui::Frame::none().fill(Color32::BLACK))
             .show(ctx, |ui| {
                 let avail = ui.available_size();
                 let aspect = self.engine.stage_w / self.engine.stage_h;
+                let margin = if self.show_hud { 12.0 } else { 0.0 };
                 let (view_w, view_h) = if avail.x / avail.y.max(1.0) > aspect {
-                    let h = (avail.y - 20.0).max(120.0);
+                    let h = (avail.y - margin).max(120.0);
                     (h * aspect, h)
                 } else {
-                    let w = (avail.x - 20.0).max(160.0);
+                    let w = (avail.x - margin).max(160.0);
                     (w, w / aspect)
                 };
                 let base_scale = view_w / self.engine.stage_w;
@@ -292,7 +298,8 @@ impl RustiPlayerApp {
                 self.engine.step(raw_dt);
 
                 let painter = ui.painter_at(stage_rect);
-                painter.rect_filled(stage_rect, 6.0, Color32::from_rgb(31, 41, 37));
+                let rounding = if self.show_hud { 6.0 } else { 0.0 };
+                painter.rect_filled(stage_rect, rounding, Color32::from_rgb(31, 41, 37));
 
                 let tl = self.world_to_screen(-240.0, 180.0, stage_center, base_scale);
                 let br = self.world_to_screen(240.0, -180.0, stage_center, base_scale);
@@ -318,7 +325,9 @@ impl RustiPlayerApp {
                 for &si in &order {
                     self.draw_hitbox_overlay(&painter, si, stage_center, base_scale);
                 }
-                painter.rect_stroke(stage_rect, 6.0, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
+                if self.show_hud {
+                    painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
+                }
             });
 
         match self.fps_cap {

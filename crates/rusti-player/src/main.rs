@@ -1,8 +1,29 @@
 use rusti_player::renderer::RustiPlayerApp;
 use rusti_player::RustiEngine;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-fn parse_args() -> (PathBuf, Option<u32>, bool, bool) {
+/// Resuelve la carpeta del proyecto y si corre en modo standalone (HUD oculto por defecto).
+/// Prioridad: argumento CLI > `<exe_dir>/game/project.rusti.json` > `<exe_dir>/project.rusti.json` > demo fallback.
+pub fn resolve_standalone_project_dir(
+    cli_folder: Option<PathBuf>,
+    exe_dir: Option<&Path>,
+) -> (PathBuf, bool) {
+    if let Some(dir) = cli_folder {
+        return (dir, false);
+    }
+    if let Some(dir) = exe_dir {
+        let game_dir = dir.join("game");
+        if game_dir.join("project.rusti.json").is_file() {
+            return (game_dir, true);
+        }
+        if dir.join("project.rusti.json").is_file() {
+            return (dir.to_path_buf(), true);
+        }
+    }
+    (PathBuf::from("examples/demo_rusti_folder"), false)
+}
+
+fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
     let mut folder: Option<PathBuf> = None;
     let mut fps: Option<u32> = None;
     let mut show_hitboxes = false;
@@ -20,26 +41,22 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool) {
                     i += 1;
                 }
             }
-            "--show-hitboxes" => {
-                show_hitboxes = true;
-            }
-            "--windowed" => {
-                windowed = true;
-            }
-            other if !other.starts_with("--") => {
-                folder = Some(PathBuf::from(other));
-            }
+            "--show-hitboxes" => show_hitboxes = true,
+            "--windowed" => windowed = true,
+            other if !other.starts_with("--") => folder = Some(PathBuf::from(other)),
             _ => {}
         }
         i += 1;
     }
 
-    let folder_path = folder.unwrap_or_else(|| PathBuf::from("examples/demo_rusti_folder"));
-    (folder_path, fps, show_hitboxes, windowed)
+    let exe_path = std::env::current_exe().ok();
+    let exe_dir = exe_path.as_deref().and_then(Path::parent);
+    let (folder_path, standalone) = resolve_standalone_project_dir(folder, exe_dir);
+    (folder_path, fps, show_hitboxes, windowed, standalone)
 }
 
 fn main() -> eframe::Result<()> {
-    let (folder, fps, show_hitboxes, windowed) = parse_args();
+    let (folder, fps, show_hitboxes, windowed, standalone) = parse_args();
     let engine = match RustiEngine::load_from_folder(&folder) {
         Ok(e) => e,
         Err(err) => {
@@ -48,25 +65,82 @@ fn main() -> eframe::Result<()> {
         }
     };
 
-    let title = format!(
-        "Rusti Player {} (OpenGL GPU) - {}",
-        rusti_player::RUSTI_VERSION,
-        engine.project.name
-    );
+    let title = if standalone {
+        engine.project.name.clone()
+    } else {
+        format!(
+            "Rusti Player {} (OpenGL GPU) - {}",
+            rusti_player::RUSTI_VERSION,
+            engine.project.name
+        )
+    };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(&title)
             .with_inner_size([1024.0, 700.0])
-            .with_min_inner_size([640.0, 480.0])
-            .with_maximized(!windowed),
+            .with_min_inner_size([640.0, 480.0]),
         ..Default::default()
     };
 
     eframe::run_native(
         &title,
         options,
-        Box::new(move |_cc| Ok(Box::new(RustiPlayerApp::new(engine, fps, show_hitboxes)))),
+        Box::new(move |_cc| {
+            let mut app = RustiPlayerApp::new(engine, fps, show_hitboxes);
+            if standalone {
+                app.show_hud = false;
+            }
+            app.maximize_on_start = !windowed;
+            Ok(Box::new(app))
+        }),
     )
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let d = std::env::temp_dir().join(format!("rusti_player_standalone_{}_{}", tag, nanos));
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn resolves_priority_cli_then_game_subdir_then_exe_root() {
+        let root = temp_dir("prio");
+        let game = root.join("game");
+        fs::create_dir_all(&game).unwrap();
+        fs::write(root.join("project.rusti.json"), "{}").unwrap();
+        fs::write(game.join("project.rusti.json"), "{}").unwrap();
+
+        // 1. CLI siempre tiene prioridad y no es standalone.
+        let cli = PathBuf::from("custom/cli_proj");
+        let (p1, s1) = resolve_standalone_project_dir(Some(cli.clone()), Some(&root));
+        assert_eq!(p1, cli);
+        assert!(!s1);
+
+        // 2. Sin CLI, <exe_dir>/game/project.rusti.json tiene prioridad sobre raíz.
+        let (p2, s2) = resolve_standalone_project_dir(None, Some(&root));
+        assert_eq!(p2, game);
+        assert!(s2);
+
+        // 3. Sin game/, cae a <exe_dir>/project.rusti.json.
+        fs::remove_dir_all(&game).unwrap();
+        let (p3, s3) = resolve_standalone_project_dir(None, Some(&root));
+        assert_eq!(p3, root);
+        assert!(s3);
+
+        // 4. Sin ninguno, fallback al demo y modo normal.
+        fs::remove_file(root.join("project.rusti.json")).unwrap();
+        let (p4, s4) = resolve_standalone_project_dir(None, Some(&root));
+        assert_eq!(p4, PathBuf::from("examples/demo_rusti_folder"));
+        assert!(!s4);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}

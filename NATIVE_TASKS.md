@@ -38,7 +38,7 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
   - Botón de plegado `▾`/`▸` dibujado con **triángulo vectorial** (sin cuadros faltantes de fuente) y posicionado **junto al texto del encabezado** en vez del extremo derecho en bloques C anchos.
   - `rusti_player::RUSTI_VERSION` actualizado a `"v0.1.10b"` como fuente única para `rusti-editor` y `rusti-player`.
   - `Play Externo (F5)` recompila `rusti-player` en segundo plano (sin congelar la interfaz del editor al primer lanzamiento).
-- [ ] **Tarea 1.11 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
+- [x] **Tarea 1.11 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
 
 ---
 

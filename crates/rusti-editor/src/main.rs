@@ -1,4 +1,6 @@
 mod edit_menu;
+mod exporter;
+mod exporter_fs;
 mod external_player;
 mod folder_io;
 mod history;
@@ -59,6 +61,7 @@ pub(crate) struct RustiEditorApp {
     pub last_poll: Instant,
     pub external_player: Option<Child>,
     pub external_build_rx: Option<std::sync::mpsc::Receiver<Result<(Child, u32), String>>>,
+    pub exporter: exporter::ExportState,
     pub windowed: bool,
     pub startup_frames: u8,
     pub status: String,
@@ -83,7 +86,7 @@ impl RustiEditorApp {
             history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
             active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
-            last_poll: Instant::now(), external_player: None, external_build_rx: None, windowed, startup_frames: 0, status,
+            last_poll: Instant::now(), external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(), windowed, startup_frames: 0, status,
         };
         app.sync_active_script(true);
         app
@@ -230,6 +233,9 @@ impl RustiEditorApp {
                     else { self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
                 }
                 if ui.button("▶ Play Externo (F5)").clicked() { self.launch_external(); }
+                if ui.button("Exportar").clicked() {
+                    self.exporter.open_for_project(&self.viewport.engine.project.name, &self.project_path);
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(&self.status).small().weak());
                 });
@@ -251,6 +257,8 @@ impl eframe::App for RustiEditorApp {
         }
         self.poll_mcp_live_reload();
         self.poll_external_player(ctx);
+        if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
+        self.exporter.show_modal(ctx, &self.project_path);
         ctx.request_repaint_after(Duration::from_millis(600));
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
         self.poll_edit_shortcuts(ctx);

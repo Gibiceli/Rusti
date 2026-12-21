@@ -10,7 +10,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.1.10b";
+pub const RUSTI_VERSION: &str = "v0.1.11";
 
 pub use nodes::{NodeDef, NodeKind};
 pub use project::{HitboxConfig, RustiProject, TilemapData};

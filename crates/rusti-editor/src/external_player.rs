@@ -159,7 +159,7 @@ pub fn poll_async_launch(
     }
 }
 
-fn newest_mtime_in_dir(dir: &Path) -> Option<std::time::SystemTime> {
+pub(crate) fn newest_mtime_in_dir(dir: &Path) -> Option<std::time::SystemTime> {
     let mut newest: Option<std::time::SystemTime> = None;
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let p = entry.path();
