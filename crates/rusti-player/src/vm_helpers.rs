@@ -1,7 +1,9 @@
 use crate::instances::Instance;
 use crate::project::{HitboxConfig, SpriteDef};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+
+pub use crate::input::{normalize_key_name, InputState};
 
 #[derive(Debug, Clone)]
 pub struct CameraState {
@@ -14,57 +16,6 @@ pub struct CameraState {
 impl Default for CameraState {
     fn default() -> Self {
         Self { x: 0.0, y: 0.0, dir: 0.0, scale: 1.0 }
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct InputState {
-    pub keys_down: HashSet<String>,
-    pub mouse_x: f32,
-    pub mouse_y: f32,
-    pub mouse_down: bool,
-}
-
-impl InputState {
-    pub fn is_key_pressed(&self, raw_key: &str) -> bool {
-        let norm = normalize_key_name(raw_key);
-        if norm == "any" {
-            return !self.keys_down.is_empty();
-        }
-        self.keys_down.contains(&norm)
-    }
-
-    pub fn set_key(&mut self, raw_key: &str, down: bool) {
-        let norm = normalize_key_name(raw_key);
-        if down {
-            self.keys_down.insert(norm);
-        } else {
-            self.keys_down.remove(&norm);
-        }
-    }
-}
-
-pub fn normalize_key_name(raw: &str) -> String {
-    let k = raw.trim().to_lowercase();
-    match k.as_str() {
-        "right arrow" | "flecha derecha" | "arrowright" | "right" | "derecha" => {
-            "right arrow".to_string()
-        }
-        "left arrow" | "flecha izquierda" | "arrowleft" | "left" | "izquierda" => {
-            "left arrow".to_string()
-        }
-        "up arrow" | "flecha arriba" | "arrowup" | "up" | "arriba" => "up arrow".to_string(),
-        "down arrow" | "flecha abajo" | "arrowdown" | "down" | "abajo" => "down arrow".to_string(),
-        "space" | "espacio" | " " => "space".to_string(),
-        "any" | "cualquiera" => "any".to_string(),
-        "enter" | "return" | "intro" => "enter".to_string(),
-        "escape" | "esc" => "escape".to_string(),
-        "ctrl" | "control" => "ctrl".to_string(),
-        "shift" | "mayus" | "mayús" => "shift".to_string(),
-        "alt" | "option" => "alt".to_string(),
-        "tab" | "tabulador" => "tab".to_string(),
-        "backspace" | "retroceso" => "backspace".to_string(),
-        other => other.to_string(),
     }
 }
 

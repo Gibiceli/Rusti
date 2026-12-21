@@ -125,6 +125,7 @@ impl StageViewport {
                 self.draw_sprite(&painter, si, center, base_scale);
             }
         }
+        self.draw_tilemap_hitboxes(&painter, center, base_scale);
         for &si in &order {
             self.draw_hitbox(&painter, si, center, base_scale);
         }
@@ -211,6 +212,25 @@ impl StageViewport {
                     let (wx, wy) = physics::tile_to_world(c as isize, r as isize, map);
                     let pos = self.world_to_screen(wx, wy, center, base_scale);
                     painter.rect_filled(Rect::from_center_size(pos, Vec2::splat(ts + 0.5)), 0.0, col);
+                }
+            }
+        }
+    }
+
+    fn draw_tilemap_hitboxes(&self, painter: &egui::Painter, center: Pos2, base_scale: f32) {
+        if !self.show_all_hitboxes { return; }
+        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else { return };
+        let ts = map.tile_size * self.engine.camera.scale * base_scale;
+        let fill = Color32::from_rgba_unmultiplied(92, 210, 170, 32);
+        let stroke = Stroke::new(1.3_f32, Color32::from_rgba_unmultiplied(118, 240, 198, 185));
+        for r in 0..map.rows {
+            for c in 0..map.cols {
+                if physics::is_tile_cell_solid(map, c as isize, r as isize) {
+                    let (wx, wy) = physics::tile_to_world(c as isize, r as isize, map);
+                    let pos = self.world_to_screen(wx, wy, center, base_scale);
+                    let rect = Rect::from_center_size(pos, Vec2::splat(ts));
+                    painter.rect_filled(rect, 0.0, fill);
+                    painter.rect_stroke(rect, 0.0, stroke);
                 }
             }
         }

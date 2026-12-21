@@ -41,22 +41,14 @@ impl RustiPlayerApp {
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
-        if self.textures_loaded {
-            return;
-        }
+        if self.textures_loaded { return; }
         self.textures_loaded = true;
         for (si, def) in self.engine.project.objects.iter().enumerate() {
             for (ci, c) in def.costumes.iter().enumerate() {
-                if def.is_stage && !c.full_path.is_file() {
-                    continue;
-                }
+                if def.is_stage && !c.full_path.is_file() { continue; }
                 let img = load_costume_image(&c.full_path, &c.data_format);
                 let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
-                let tex = ctx.load_texture(
-                    format!("rusti_{}_{}_{}", def.name, ci, c.name),
-                    color_img,
-                    TextureOptions::LINEAR,
-                );
+                let tex = ctx.load_texture(format!("rusti_{}_{}_{}", def.name, ci, c.name), color_img, TextureOptions::LINEAR);
                 self.textures.insert((si, ci), tex);
             }
         }
@@ -132,6 +124,24 @@ impl RustiPlayerApp {
                         painter, pos, ts_screen + 0.5, ts_screen + 0.5, angle_rad, color,
                         Some(Stroke::new(0.75_f32, subtle_border)),
                     );
+                }
+            }
+        }
+    }
+
+    fn draw_tilemap_hitboxes(&self, painter: &egui::Painter, stage_center: Pos2, base_scale: f32) {
+        if !self.show_all_hitboxes { return; }
+        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else { return };
+        let ts_scr = map.tile_size * self.engine.camera.scale * base_scale;
+        let angle_rad = self.engine.camera.dir.to_radians();
+        let fill = Color32::from_rgba_unmultiplied(92, 210, 170, 32);
+        let stroke = Stroke::new(1.4_f32, Color32::from_rgba_unmultiplied(118, 240, 198, 185));
+        for row in 0..map.rows {
+            for col in 0..map.cols {
+                if physics::is_tile_cell_solid(map, col as isize, row as isize) {
+                    let (wx, wy) = physics::tile_to_world(col as isize, row as isize, map);
+                    let pos = self.world_to_screen(wx, wy, stage_center, base_scale);
+                    self.draw_rotated_quad(painter, pos, ts_scr, ts_scr, angle_rad, fill, Some(stroke));
                 }
             }
         }
@@ -273,11 +283,7 @@ impl RustiPlayerApp {
                 let aspect = self.engine.stage_w / self.engine.stage_h.max(1.0);
                 let margin = if self.show_hud { 12.0 } else { 0.0 };
                 let (aw, ah) = ((avail.x - margin).max(160.0), (avail.y - margin).max(120.0));
-                let (view_w, view_h) = if aw / ah > aspect {
-                    (ah * aspect, ah)
-                } else {
-                    (aw, aw / aspect)
-                };
+                let (view_w, view_h) = if aw / ah > aspect { (ah * aspect, ah) } else { (aw, aw / aspect) };
                 let base_scale = view_w / self.engine.stage_w.max(1.0);
                 let stage_rect = Rect::from_center_size(ui.max_rect().center(), Vec2::new(view_w, view_h));
                 let stage_center = stage_rect.center();
@@ -309,6 +315,7 @@ impl RustiPlayerApp {
                     let sp = &self.engine.pool.items[&id];
                     if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_center, base_scale); }
                 }
+                self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 for &id in &order {
                     self.draw_hitbox_overlay(&painter, &self.engine.pool.items[&id], stage_center, base_scale);
                 }

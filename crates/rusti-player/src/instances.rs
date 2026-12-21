@@ -65,6 +65,8 @@ pub struct Instance {
     pub create_event_fired: bool,
     pub last_event_data: Value,
     pub last_event_return: Value,
+    pub last_move_collided: bool,
+    pub last_raycast: Option<crate::physics_ext::RaycastHit>,
 }
 
 impl Instance {
@@ -79,6 +81,7 @@ impl Instance {
             parent_id: None, local_offset: (0.0, 0.0),
             inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
             last_event_data: Value::Null, last_event_return: Value::Null,
+            last_move_collided: false, last_raycast: None,
         }
     }
 

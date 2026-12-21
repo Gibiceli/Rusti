@@ -1,10 +1,13 @@
 pub mod costume;
 pub mod costume_metrics;
+pub mod input;
 pub mod instances;
 pub mod nodes;
 pub mod physics;
+pub mod physics_ext;
 pub mod project;
 pub mod project_types;
+pub mod raycast;
 pub mod tilemap;
 pub mod vm;
 mod vm_api;
@@ -22,10 +25,12 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.2c";
+pub const RUSTI_VERSION: &str = "v0.2.3";
 
+pub use input::InputState;
 pub use instances::{Instance, ObjectTemplate};
 pub use nodes::{NodeDef, NodeKind};
+pub use physics_ext::{MoveCollideResult, RaycastHit};
 pub use project::{HitboxConfig, NamedHitbox, RustiProject, TilemapData};
 pub use vm::RustiEngine;
 
@@ -37,6 +42,8 @@ mod v021b_tests;
 mod v022a_tests;
 #[cfg(test)]
 mod v022b_tests;
+#[cfg(test)]
+mod v023_tests;
 
 #[cfg(test)]
 mod tests {

@@ -165,6 +165,18 @@ impl RustiEngine {
                     sp.direction = ndir;
                 }
             }
+            "motion_move_and_collide" => {
+                let dx = self.eval_num_input(inst_id, inputs, "DX", 0.0);
+                let dy = self.eval_num_input(inst_id, inputs, "DY", 0.0);
+                let target = self.eval_str_input(inst_id, inputs, "TARGET");
+                let map = self.tilemaps.get(self.active_tilemap);
+                let res = crate::physics_ext::move_and_collide(inst_id, dx, dy, &target, &self.pool.items, map);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.x = res.x;
+                    sp.y = res.y;
+                    sp.last_move_collided = res.collided;
+                }
+            }
 
             // === Looks ===
             "looks_show" => if let Some(sp) = self.pool.items.get_mut(&inst_id) { sp.visible = true; },

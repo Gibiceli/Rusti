@@ -52,6 +52,46 @@ impl RustiEngine {
                 let key = self.eval_str_input(inst_id, &block.inputs, "KEY_OPTION");
                 json!(self.input.is_key_pressed(&key))
             }
+            "sensing_key_just_pressed" => {
+                let key = self.eval_str_input(inst_id, &block.inputs, "KEY_OPTION");
+                json!(self.input.is_key_just_pressed(&key))
+            }
+            "sensing_key_just_released" => {
+                let key = self.eval_str_input(inst_id, &block.inputs, "KEY_OPTION");
+                json!(self.input.is_key_just_released(&key))
+            }
+            "sensing_collided_last_move" => {
+                json!(self.pool.items.get(&inst_id).is_some_and(|i| i.last_move_collided))
+            }
+            "sensing_collision_group" => {
+                let tag = self.eval_str_input(inst_id, &block.inputs, "TAG");
+                json!(crate::physics_ext::is_touching_group(inst_id, &tag, &self.pool.items))
+            }
+            "sensing_collision_line" => {
+                let x1 = self.eval_num_input(inst_id, &block.inputs, "X1", 0.0);
+                let y1 = self.eval_num_input(inst_id, &block.inputs, "Y1", 0.0);
+                let x2 = self.eval_num_input(inst_id, &block.inputs, "X2", 0.0);
+                let y2 = self.eval_num_input(inst_id, &block.inputs, "Y2", 0.0);
+                let target = self.eval_str_input(inst_id, &block.inputs, "TARGET");
+                let map = self.tilemaps.get(self.active_tilemap);
+                let hit = crate::raycast::collision_line(inst_id, x1, y1, x2, y2, &target, &self.pool.items, map);
+                if let Some(inst) = self.pool.items.get_mut(&inst_id) {
+                    inst.last_raycast = hit;
+                }
+                json!(hit.is_some())
+            }
+            "sensing_raycast_hit_x" => {
+                json!(self.pool.items.get(&inst_id).and_then(|i| i.last_raycast).map(|h| h.hit_x).unwrap_or(0.0))
+            }
+            "sensing_raycast_hit_y" => {
+                json!(self.pool.items.get(&inst_id).and_then(|i| i.last_raycast).map(|h| h.hit_y).unwrap_or(0.0))
+            }
+            "sensing_raycast_distance" => {
+                json!(self.pool.items.get(&inst_id).and_then(|i| i.last_raycast).map(|h| h.distance).unwrap_or(0.0))
+            }
+            "sensing_raycast_hit_id" => {
+                json!(self.pool.items.get(&inst_id).and_then(|i| i.last_raycast).map(|h| h.hit_id).unwrap_or(0))
+            }
             "sensing_touchingobject" => {
                 let target = self.eval_str_input(inst_id, &block.inputs, "TOUCHINGOBJECTMENU");
                 json!(self.is_touching_object_multi(inst_id, &target))

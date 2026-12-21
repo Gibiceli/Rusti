@@ -140,6 +140,7 @@ impl RustiEngine {
         self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;
         self.event_depth = 0;
+        self.input.prev_keys_down.clear();
         self.spawn_initial_instances();
     }
 
@@ -163,6 +164,7 @@ impl RustiEngine {
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
         self.sync_sprites_mirror();
+        self.input.end_step();
     }
 
     pub(crate) fn find_template_idx(&self, name: &str) -> Option<usize> {
@@ -247,6 +249,7 @@ impl RustiEngine {
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
         self.sync_sprites_mirror();
+        self.input.end_step();
     }
 
     pub fn flush_deferred_ops(&mut self) {
