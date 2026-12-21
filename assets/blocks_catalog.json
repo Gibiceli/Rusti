@@ -43,6 +43,7 @@
     { "id": "operators", "name": "Operadores", "color": "#59C059", "colorSecondary": "#389438" },
     { "id": "variables", "name": "Variables", "color": "#FF8C1A", "colorSecondary": "#DB6E00" },
     { "id": "data", "name": "Datos", "color": "#E66C37", "colorSecondary": "#B84F22" },
+    { "id": "myblocks", "name": "Mis Bloques", "color": "#FF6680", "colorSecondary": "#CC4C63" },
     { "id": "camera", "name": "Cámara", "color": "#3D7A74", "colorSecondary": "#264E4A" },
     { "id": "tilemap", "name": "Tilemap", "color": "#5C8D76", "colorSecondary": "#3A5F4E" },
     { "id": "deltatime", "name": "Tiempo (DT)", "color": "#6F7F56", "colorSecondary": "#475236" }
@@ -206,6 +207,12 @@
     { "opcode": "map_delete", "category": "data", "shape": "stack", "label": "eliminar clave [KEY] de mapa [MAP]", "inputs": [{ "name": "KEY", "kind": "string", "default": "clave" }, { "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
     { "opcode": "map_clear", "category": "data", "shape": "stack", "label": "vaciar mapa [MAP]", "inputs": [{ "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
     { "opcode": "map_len", "category": "data", "shape": "reporter", "label": "cantidad de claves en mapa [MAP]", "inputs": [{ "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
+
+    { "opcode": "procedures_definition", "category": "myblocks", "shape": "hat", "label": "definir [PROCCODE]", "inputs": [{ "name": "PROCCODE", "kind": "field", "default": "mi bloque" }] },
+    { "opcode": "procedures_call", "category": "myblocks", "shape": "stack", "label": "llamar [PROCCODE]", "inputs": [{ "name": "PROCCODE", "kind": "field", "default": "mi bloque" }] },
+    { "opcode": "procedures_return", "category": "myblocks", "shape": "cap", "label": "retornar [VALUE]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "" }] },
+    { "opcode": "argument_reporter_string_number", "category": "myblocks", "shape": "reporter", "label": "[VALUE]", "inputs": [{ "name": "VALUE", "kind": "field", "default": "param" }] },
+    { "opcode": "argument_reporter_boolean", "category": "myblocks", "shape": "boolean", "label": "[VALUE]", "inputs": [{ "name": "VALUE", "kind": "field", "default": "cond" }] },
 
     { "opcode": "pmCamera_moveSteps", "category": "camera", "shape": "stack", "label": "mover cámara [STEPS] pasos", "inputs": [{ "name": "STEPS", "kind": "number", "default": "10" }], "hidden": true },
     { "opcode": "pmCamera_turnRight", "category": "camera", "shape": "stack", "label": "girar cámara derecha [DEGREES]°", "inputs": [{ "name": "DEGREES", "kind": "number", "default": "15" }], "hidden": true },

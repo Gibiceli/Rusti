@@ -2,6 +2,10 @@
 
 Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo Orquesta), manteniendo cada archivo `.rs` ≤ 350 líneas, sin `wgpu`, sin `Rc`/`RefCell`, y con `cargo test --workspace` en verde al cerrar.
 
+> **Entorno Windows y compilación diaria (`debug`):**
+> - Añade `F:\Tools\rust-dlltool` al inicio de `PATH` (sin anteponer `w64devkit\bin`) y fija `$env:TEMP = "F:\Tools\tmp"; $env:TMP = "F:\Tools\tmp"`.
+> - Compila SIEMPRE en perfil **`debug`** para el uso diario: `cargo build -p rusti-player -p rusti-editor` (no usar `--release`).
+
 ---
 
 ## Fase 1 — Editor Visual de Bloques (`crates/rusti-blocks`)
@@ -68,7 +72,8 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 - [x] **Parche 2.4c (`v0.2.4c`) — Fix de nodos `Sonido` recién creados/huérfanos y sección global `Sonidos` visible:** preservado `SoundAsset` con `file: ""` al cargar en `project.rs`, reparación automática (`upsert_sound_asset`) desde `sound_editor.rs`/`sound_panel.rs` sin bloqueo de pantalla, y altura reservada en el panel izquierdo para mantener `Sonidos` (`+ Sonido` / `Importar...`) siempre visible.
 - [x] **Parche 2.4d (`v0.2.4d`) — Audio asíncrono, `Play Externo` instantáneo y sesión temporal sin guardar:** prewarm/decodificación `kira` y waveform/import/conversión `.mp3` en hilos `std::thread` + `mpsc` con caché en memoria; `external_player.rs` lanza el binario hermano junto a `current_exe()` sin recompilar (botón `↻` para forzar recompilación); arranque sin CLI crea sesión temporal `Sin título (no guardado)` con `Guardar como...`, aviso al salir/abrir y limpieza automática.
 - [x] **Tarea 2.5 (`v0.2.5`) — Listas y diccionarios en `vm_collections.rs`:** almacenamiento en `RustiEngine` (`lists`, `maps`, limpiados en `reset()`), operaciones de listas 1-indexed seguras (`list_add`, `list_get`, `list_replace`, `list_delete`, `list_clear`, `list_len`, `list_contains`, `list_shuffle` con Fisher–Yates y helper determinista) y mapas clave-valor (`map_set`, `map_get`, `map_has`, `map_delete`, `map_clear`, `map_len`), categoría `Datos` en `assets/blocks_catalog.json` y suite `v025_tests.rs`.
-- [ ] **Tarea 2.6 — Mis Bloques (funciones personalizadas con parámetros y `sin refresco de pantalla`):** soporte en `rusti-blocks` (`custom_blocks.rs`) y pila de marcos locales en `vm.rs` usando el esquema compatible `procedures_definition`/`procedures_call` en `blocks.json`.
+- [x] **Tarea 2.6a (`v0.2.6a`) — Motor VM de Mis Bloques (`vm_procedures.rs`):** procedimientos con parámetros locales (`argumentnames`/`argumentids` texto/número/booleano), pila de marcos locales aislados por llamada, recursión con retorno (`procedures_return`) y tope seguro (`128`), modo `warp: true` (`sin refresco de pantalla`) reutilizando el límite por tick, `argument_reporter_*` seguros fuera de procedimiento, categoría `Mis Bloques` (`#FF6680`) en `assets/blocks_catalog.json` y suite `v026_tests.rs`.
+- [ ] **Tarea 2.6b (`v0.2.6b`) — UI visual de Mis Bloques (`rusti-blocks`/`rusti-editor`):** modal `+ Crear un bloque` (nombre, parámetros texto/número/booleano y checkbox `sin refresco de pantalla`), generación de bloques dinámicos `procedures_definition`/`procedures_call`/`argument_reporter_*` en la paleta y persistencia en `blocks.json`.
 
 ---
 

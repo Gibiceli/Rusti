@@ -175,6 +175,7 @@ impl crate::vm::RustiEngine {
         if let Some(ti) = self.active_thread_idx {
             if let Some(thread) = self.threads.get(ti) {
                 for frame in thread.stack.iter().rev() {
+                    if matches!(frame, crate::vm::Frame::Proc { .. }) { break; }
                     if let crate::vm::Frame::For { var_name, current, .. } = frame {
                         if var_name == name {
                             return serde_json::json!(*current);
@@ -204,6 +205,7 @@ impl crate::vm::RustiEngine {
         if let Some(ti) = self.active_thread_idx {
             if let Some(thread) = self.threads.get_mut(ti) {
                 for frame in thread.stack.iter_mut().rev() {
+                    if matches!(frame, crate::vm::Frame::Proc { .. }) { break; }
                     if let crate::vm::Frame::For { var_name, current, .. } = frame {
                         if var_name == name {
                             *current = val_to_f32(&value, *current);

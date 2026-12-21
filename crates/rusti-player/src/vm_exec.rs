@@ -81,6 +81,16 @@ impl RustiEngine {
             }
 
             match block.opcode.as_str() {
+                "procedures_definition" => {
+                    self.register_proc_definition(tpl_idx, &block);
+                    self.threads[ti].current = block.next;
+                }
+                "procedures_call" => {
+                    self.exec_proc_call(ti, inst_id, tpl_idx, &block);
+                }
+                "procedures_return" => {
+                    self.exec_proc_return(ti, inst_id, &block.inputs);
+                }
                 "event_broadcast" | "event_broadcast_data" | "event_broadcast_to"
                 | "event_broadcastandwait" | "event_broadcast_wait_v2" | "event_broadcast_data_wait" => {
                     self.exec_event_opcode(ti, inst_id, &block.opcode, &block.inputs, block.next);

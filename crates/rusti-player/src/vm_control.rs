@@ -14,7 +14,7 @@ impl RustiEngine {
     pub(crate) fn is_in_all_at_once(&self, ti: usize) -> bool {
         self.threads
             .get(ti)
-            .is_some_and(|t| t.stack.iter().any(|f| matches!(f, Frame::AllAtOnce)))
+            .is_some_and(|t| t.stack.iter().any(|f| matches!(f, Frame::AllAtOnce | Frame::Proc { warp: true, .. })))
     }
 
     pub(crate) fn eval_control_cond(
@@ -50,7 +50,7 @@ impl RustiEngine {
         loop_iters: &mut usize,
     ) -> bool {
         match frame {
-            Frame::Chain { next_block } => {
+            Frame::Chain { next_block } | Frame::Proc { next_block, .. } => {
                 self.threads[ti].current = next_block;
                 false
             }
@@ -251,9 +251,16 @@ impl RustiEngine {
                 ControlFlow::Continue
             }
             "control_break" => {
-                if let Some(idx) = self.threads[ti].stack.iter().rposition(is_breakable_frame) {
+                let target = self.threads[ti].stack.iter().rev().enumerate()
+                    .take_while(|(_, f)| !matches!(f, Frame::Proc { .. }))
+                    .find(|(_, f)| is_breakable_frame(f))
+                    .map(|(rev_i, _)| self.threads[ti].stack.len() - 1 - rev_i);
+                if let Some(idx) = target {
                     self.threads[ti].stack.truncate(idx);
                     self.threads[ti].current = None;
+                    ControlFlow::Continue
+                } else if self.threads[ti].stack.iter().any(|f| matches!(f, Frame::Proc { .. })) {
+                    self.threads[ti].current = next;
                     ControlFlow::Continue
                 } else {
                     self.threads[ti].done = true;
@@ -261,7 +268,11 @@ impl RustiEngine {
                 }
             }
             "control_continue" => {
-                if let Some(idx) = self.threads[ti].stack.iter().rposition(is_loop_frame) {
+                let target = self.threads[ti].stack.iter().rev().enumerate()
+                    .take_while(|(_, f)| !matches!(f, Frame::Proc { .. }))
+                    .find(|(_, f)| is_loop_frame(f))
+                    .map(|(rev_i, _)| self.threads[ti].stack.len() - 1 - rev_i);
+                if let Some(idx) = target {
                     self.threads[ti].stack.truncate(idx + 1);
                     self.threads[ti].current = None;
                 } else {

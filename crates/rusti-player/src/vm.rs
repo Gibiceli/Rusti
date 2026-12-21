@@ -24,6 +24,7 @@ pub(crate) enum Frame {
     AllAtOnce,
     Wait { remaining: f32 },
     WaitUntil { control_block: String },
+    Proc { args: HashMap<String, Value>, warp: bool, next_block: Option<String>, is_reporter_root: bool },
 }
 
 #[derive(Debug, Clone)]
@@ -69,6 +70,9 @@ pub struct RustiEngine {
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
     pub(crate) active_thread_idx: Option<usize>,
+    pub(crate) proc_base_depth: usize,
+    pub(crate) last_proc_return: Value,
+    pub(crate) procedures: Vec<HashMap<String, crate::vm_procedures::ProcDef>>,
     pub(crate) event_depth: u8,
     pub(crate) rng_state: u64,
 }
@@ -117,9 +121,13 @@ impl RustiEngine {
             broadcast_queue: Vec::new(),
             active_event_payload: Value::Null,
             active_thread_idx: None,
+            proc_base_depth: 0,
+            last_proc_return: Value::Null,
+            procedures: Vec::new(),
             event_depth: 0,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         };
+        engine.rebuild_proc_registry();
         engine.spawn_initial_instances();
         engine
     }
@@ -154,8 +162,11 @@ impl RustiEngine {
         self.threads.clear();
         self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;
+        self.proc_base_depth = 0;
+        self.last_proc_return = Value::Null;
         self.event_depth = 0;
         self.input.prev_keys_down.clear();
+        self.rebuild_proc_registry();
         self.spawn_initial_instances();
     }
 
