@@ -66,6 +66,8 @@ pub struct RustiEngine {
     pub last_event_return: Value,
     pub lists: HashMap<String, Vec<Value>>,
     pub maps: HashMap<String, HashMap<String, Value>>,
+    pub draw_queue: crate::draw_2d::DrawQueue,
+    pub smooth_textures: bool,
     pub(crate) threads: Vec<ThreadState>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
@@ -93,39 +95,23 @@ impl RustiEngine {
         let target_fps = project.settings.target_fps.clamp(10, 240);
         let stage_w = project.settings.stage_width.clamp(160, 4096) as f32;
         let stage_h = project.settings.stage_height.clamp(160, 4096) as f32;
+        let smooth_textures = project.settings.smooth_textures;
         let root_path = project.root_path.clone();
         let mut audio = AudioEngine::new(root_path);
         audio.set_registry(&project.sounds);
         let mut engine = Self {
-            project,
-            templates,
-            pool: InstancePool::new(),
-            sprites: Vec::new(),
-            sprites_baseline: Vec::new(),
-            tilemaps,
-            active_tilemap: 0,
-            camera: CameraState::default(),
-            audio,
-            dt: 1.0 / (target_fps as f32),
-            elapsed: 0.0,
-            smooth_fps: target_fps as f32,
-            target_fps,
-            stage_w,
-            stage_h,
-            input: InputState::default(),
-            tick_count: 0,
-            last_event_return: Value::Null,
-            lists: HashMap::new(),
-            maps: HashMap::new(),
-            threads: Vec::new(),
-            broadcast_queue: Vec::new(),
-            active_event_payload: Value::Null,
-            active_thread_idx: None,
-            proc_base_depth: 0,
-            last_proc_return: Value::Null,
-            procedures: Vec::new(),
-            event_depth: 0,
-            rng_state: 0x9E37_79B9_7F4A_7C15,
+            project, templates, pool: InstancePool::new(),
+            sprites: Vec::new(), sprites_baseline: Vec::new(),
+            tilemaps, active_tilemap: 0, camera: CameraState::default(), audio,
+            dt: 1.0 / (target_fps as f32), elapsed: 0.0, smooth_fps: target_fps as f32,
+            target_fps, stage_w, stage_h, input: InputState::default(),
+            tick_count: 0, last_event_return: Value::Null,
+            lists: HashMap::new(), maps: HashMap::new(),
+            draw_queue: crate::draw_2d::DrawQueue::new(), smooth_textures,
+            threads: Vec::new(), broadcast_queue: Vec::new(),
+            active_event_payload: Value::Null, active_thread_idx: None,
+            proc_base_depth: 0, last_proc_return: Value::Null,
+            procedures: Vec::new(), event_depth: 0, rng_state: 0x9E37_79B9_7F4A_7C15,
         };
         engine.rebuild_proc_registry();
         engine.spawn_initial_instances();
@@ -157,10 +143,9 @@ impl RustiEngine {
         self.elapsed = 0.0;
         self.tick_count = 0;
         self.last_event_return = Value::Null;
-        self.lists.clear();
-        self.maps.clear();
-        self.threads.clear();
-        self.broadcast_queue.clear();
+        self.lists.clear(); self.maps.clear(); self.draw_queue.clear();
+        self.smooth_textures = self.project.settings.smooth_textures;
+        self.threads.clear(); self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;
         self.proc_base_depth = 0;
         self.last_proc_return = Value::Null;
@@ -172,6 +157,7 @@ impl RustiEngine {
 
     pub fn start_green_flag(&mut self) {
         self.apply_external_sprite_edits();
+        self.draw_queue.clear();
         self.threads.clear();
         self.broadcast_queue.clear();
         let ids = self.pool.sorted_ids();
@@ -254,6 +240,7 @@ impl RustiEngine {
 
     pub fn step(&mut self, raw_dt: f32) {
         self.apply_external_sprite_edits();
+        self.draw_queue.clear();
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
         self.dt = clamped_dt;
         self.elapsed += clamped_dt;
@@ -327,6 +314,7 @@ impl RustiEngine {
             if sp.alpha != base.alpha { inst.alpha = sp.alpha.clamp(0.0, 1.0); }
             if sp.scale_x != base.scale_x { inst.scale_x = sp.scale_x; }
             if sp.scale_y != base.scale_y { inst.scale_y = sp.scale_y; }
+            if sp.blend_mode != base.blend_mode { inst.blend_mode = sp.blend_mode; }
             if sp.tint != base.tint { inst.tint = sp.tint; }
             if sp.flash_color != base.flash_color { inst.flash_color = sp.flash_color; }
             if sp.flash_amount != base.flash_amount { inst.flash_amount = sp.flash_amount.clamp(0.0, 1.0); }

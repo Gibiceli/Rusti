@@ -143,6 +143,17 @@ impl RustiEngine {
                     }
                 }
             }
+            "looks_set_blend_mode" => {
+                let mode = self.eval_str_input(inst_id, inputs, "MODE");
+                let parsed = crate::draw_2d::BlendMode::from_str_lossy(&mode);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.blend_mode = parsed;
+                }
+            }
+            "looks_set_smooth_textures" => {
+                let raw = self.eval_value_input(inst_id, inputs, "SMOOTH");
+                self.smooth_textures = crate::draw_2d::parse_bool_flag(&raw, true);
+            }
             _ => return false,
         }
         true
@@ -154,6 +165,7 @@ impl RustiEngine {
             "looks_alpha" => Some(json!(sp.alpha * 100.0)),
             "looks_scale_x" => Some(json!(sp.scale_x)),
             "looks_scale_y" => Some(json!(sp.scale_y)),
+            "looks_blend_mode" => Some(json!(sp.blend_mode.as_str())),
             _ => None,
         }
     }

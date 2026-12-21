@@ -3,6 +3,8 @@ mod audio_async;
 mod audio_track;
 pub mod costume;
 pub mod costume_metrics;
+mod costume_svg;
+pub mod draw_2d;
 pub mod input;
 pub mod instances;
 pub mod nodes;
@@ -33,11 +35,14 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 #[cfg(feature = "gui")]
+pub mod renderer_primitives;
+#[cfg(feature = "gui")]
 pub mod renderer_shaders;
 
-pub const RUSTI_VERSION: &str = "v0.3.1";
+pub const RUSTI_VERSION: &str = "v0.3.2";
 
 pub use audio::AudioEngine;
+pub use draw_2d::{BlendMode, DrawCommand, DrawItem, DrawKind, DrawQueue};
 pub use sounds::SoundAsset;
 
 pub use input::InputState;
@@ -65,6 +70,8 @@ mod v025_tests;
 mod v026_tests;
 #[cfg(test)]
 mod v031_tests;
+#[cfg(test)]
+mod v032_tests;
 
 #[cfg(test)]
 mod tests {

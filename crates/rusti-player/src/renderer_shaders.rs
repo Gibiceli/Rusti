@@ -1,3 +1,5 @@
+use crate::draw_2d::BlendMode;
+use crate::renderer_primitives::{apply_blend_mode, compile_gl_program, restore_blend_state};
 use eframe::egui::{self, Color32, Mesh, PaintCallback, Pos2, Rect, Shape, TextureId};
 use eframe::egui_glow;
 use eframe::glow::{self, HasContext};
@@ -97,6 +99,7 @@ pub struct SpriteGlCache {
     u_flash_amount: Option<glow::UniformLocation>,
     u_alpha: Option<glow::UniformLocation>,
     textures: HashMap<(usize, usize), glow::Texture>,
+    tex_smooth: HashMap<(usize, usize), bool>,
     failed: bool,
     pending_clear: bool,
 }
@@ -119,6 +122,7 @@ impl SpriteGlCache {
         for (_, tex) in self.textures.drain() {
             gl.delete_texture(tex);
         }
+        self.tex_smooth.clear();
         self.pending_clear = false;
     }
 
@@ -129,8 +133,8 @@ impl SpriteGlCache {
         if self.failed {
             return false;
         }
-        let compiled = compile_program(gl, VERT_140, FRAG_140)
-            .or_else(|| compile_program(gl, VERT_120, FRAG_120));
+        let compiled = compile_gl_program(gl, VERT_140, FRAG_140)
+            .or_else(|| compile_gl_program(gl, VERT_120, FRAG_120));
         let Some(prog) = compiled else {
             self.failed = true;
             return false;
@@ -173,63 +177,47 @@ impl SpriteGlCache {
         gl: &glow::Context,
         key: (usize, usize),
         img: &RawSpriteImage,
+        smooth: bool,
     ) -> Option<glow::Texture> {
         if let Some(&tex) = self.textures.get(&key) {
+            if self.tex_smooth.get(&key) != Some(&smooth) {
+                gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+                apply_tex_filter(gl, smooth);
+                gl.bind_texture(glow::TEXTURE_2D, None);
+                self.tex_smooth.insert(key, smooth);
+            }
             return Some(tex);
         }
         let tex = gl.create_texture().ok()?;
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::LINEAR as i32);
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::LINEAR as i32);
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
         gl.tex_image_2d(
-            glow::TEXTURE_2D,
-            0,
-            glow::RGBA as i32,
-            img.width as i32,
-            img.height as i32,
-            0,
-            glow::RGBA,
-            glow::UNSIGNED_BYTE,
+            glow::TEXTURE_2D, 0, glow::RGBA as i32,
+            img.width as i32, img.height as i32, 0,
+            glow::RGBA, glow::UNSIGNED_BYTE,
             glow::PixelUnpackData::Slice(Some(&img.rgba)),
         );
+        gl.generate_mipmap(glow::TEXTURE_2D);
+        apply_tex_filter(gl, smooth);
         gl.bind_texture(glow::TEXTURE_2D, None);
         self.textures.insert(key, tex);
+        self.tex_smooth.insert(key, smooth);
         Some(tex)
     }
 }
 
-unsafe fn compile_program(gl: &glow::Context, vert_src: &str, frag_src: &str) -> Option<glow::Program> {
-    let vs = gl.create_shader(glow::VERTEX_SHADER).ok()?;
-    gl.shader_source(vs, vert_src);
-    gl.compile_shader(vs);
-    if !gl.get_shader_compile_status(vs) {
-        gl.delete_shader(vs);
-        return None;
-    }
-    let fs = gl.create_shader(glow::FRAGMENT_SHADER).ok()?;
-    gl.shader_source(fs, frag_src);
-    gl.compile_shader(fs);
-    if !gl.get_shader_compile_status(fs) {
-        gl.delete_shader(vs);
-        gl.delete_shader(fs);
-        return None;
-    }
-    let prog = gl.create_program().ok()?;
-    gl.attach_shader(prog, vs);
-    gl.attach_shader(prog, fs);
-    gl.link_program(prog);
-    gl.delete_shader(vs);
-    gl.delete_shader(fs);
-    if !gl.get_program_link_status(prog) {
-        gl.delete_program(prog);
-        return None;
-    }
-    Some(prog)
+unsafe fn apply_tex_filter(gl: &glow::Context, smooth: bool) {
+    let (min_f, mag_f) = if smooth {
+        (glow::LINEAR_MIPMAP_LINEAR as i32, glow::LINEAR as i32)
+    } else {
+        (glow::NEAREST as i32, glow::NEAREST as i32)
+    };
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, min_f);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, mag_f);
 }
 
-/// Dibuja un sprite usando el shader OpenGL `glow` (con tinte RGB, flash/fog y alpha en GPU).
+/// Dibuja un sprite usando el shader OpenGL `glow` (tinte RGB, flash/fog, alpha, blend mode y filtro).
 #[allow(clippy::too_many_arguments)]
 pub fn push_sprite_draw_glow(
     painter: &egui::Painter,
@@ -243,6 +231,8 @@ pub fn push_sprite_draw_glow(
     flash_color: [f32; 3],
     flash_amount: f32,
     alpha: f32,
+    blend_mode: BlendMode,
+    smooth_textures: bool,
 ) {
     let alpha = alpha.clamp(0.0, 1.0);
     if alpha <= 0.001 {
@@ -285,18 +275,12 @@ pub fn push_sprite_draw_glow(
             if !st.ensure_program(gl) {
                 return;
             }
-            let Some(tex) = st.ensure_texture(gl, tex_key, &raw_img) else { return };
+            let Some(tex) = st.ensure_texture(gl, tex_key, &raw_img, smooth_textures) else { return };
             let (Some(prog), Some(vao), Some(vbo)) = (st.program, st.vao, st.vbo) else { return };
             let vp = info.viewport;
             gl.disable(glow::CULL_FACE);
             gl.disable(glow::DEPTH_TEST);
-            gl.enable(glow::BLEND);
-            gl.blend_func_separate(
-                glow::SRC_ALPHA,
-                glow::ONE_MINUS_SRC_ALPHA,
-                glow::ONE,
-                glow::ONE_MINUS_SRC_ALPHA,
-            );
+            apply_blend_mode(gl, blend_mode);
             gl.use_program(Some(prog));
             gl.uniform_4_f32(
                 st.u_cb_rect.as_ref(),
@@ -326,6 +310,7 @@ pub fn push_sprite_draw_glow(
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
             gl.bind_texture(glow::TEXTURE_2D, None);
             gl.use_program(None);
+            restore_blend_state(gl);
         }
     });
     painter.add(PaintCallback { rect: clip_rect, callback: Arc::new(cb) });

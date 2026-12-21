@@ -120,7 +120,7 @@ fn clear_tint_trigger_flash_decay_and_reset() {
 
 #[test]
 fn version_and_catalog_declare_v031_visual_opcodes() {
-    assert_eq!(RUSTI_VERSION, "v0.3.1");
+    assert!(RUSTI_VERSION.starts_with("v0.3."));
     let raw = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     ).unwrap();

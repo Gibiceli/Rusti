@@ -46,7 +46,8 @@ pub fn show_costume_node_view<'a, F>(
             let painter = ui.painter();
             painter.rect_filled(frame_rect, Rounding::same(8.0), Color32::from_rgb(28, 36, 33));
             painter.rect_stroke(frame_rect, Rounding::same(8.0), Stroke::new(1.2_f32, ACCENT_SAGE));
-            if let Some(tex) = tex_lookup(cur) {
+            let tex_opt = tex_lookup(cur);
+            if let Some(tex) = tex_opt {
                 let tsz = tex.size_vec2();
                 let scale = (196.0 / tsz.x.max(1.0)).min(196.0 / tsz.y.max(1.0));
                 let dst = Rect::from_center_size(frame_rect.center(), tsz * scale);
@@ -80,11 +81,20 @@ pub fn show_costume_node_view<'a, F>(
                         ui.label("Archivo:");
                         ui.monospace(&c.file);
                         ui.end_row();
+                        ui.label("Textura real:");
+                        if let Some(tex) = tex_opt {
+                            let [tw, th] = tex.size();
+                            let suffix = if c.data_format.eq_ignore_ascii_case("svg") { " (SVG 4x)" } else { "" };
+                            ui.monospace(format!("{}×{} px{}", tw, th, suffix));
+                        } else {
+                            ui.monospace("sin cargar");
+                        }
+                        ui.end_row();
                         ui.label("Centro rotación:");
                         ui.monospace(format!("({:.1}, {:.1})", c.rotation_center_x, c.rotation_center_y));
                         ui.end_row();
                         ui.label("Resolución bitmap:");
-                        ui.monospace(format!("{}x", c.bitmap_resolution));
+                        ui.monospace(format!("{}x (JSON)", c.bitmap_resolution));
                         ui.end_row();
                     });
                 ui.add_space(10.0);

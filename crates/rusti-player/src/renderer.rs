@@ -1,8 +1,10 @@
 use crate::costume::{load_costume_image, parse_hex_color};
 use crate::costume_metrics::costume_world_metrics;
+use crate::draw_2d::{build_draw_order, DrawItem};
 use crate::instances::Instance;
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
+use crate::renderer_primitives::{push_draw_command_glow, PrimitiveGlCache, StageCameraView};
 use crate::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
 use crate::vm::RustiEngine;
 use crate::vm_visuals::compute_sprite_quad;
@@ -25,6 +27,7 @@ pub struct RustiPlayerApp {
     textures: HashMap<(usize, usize), TextureHandle>,
     raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
     gl_cache: Arc<Mutex<SpriteGlCache>>,
+    prim_cache: Arc<Mutex<PrimitiveGlCache>>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
     pub show_hud: bool,
@@ -42,18 +45,19 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
         if self.textures_loaded { return; }
         self.textures_loaded = true;
+        let opts = if self.engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
         for (si, def) in self.engine.project.objects.iter().enumerate() {
             for (ci, c) in def.costumes.iter().enumerate() {
                 if def.is_stage && !c.full_path.is_file() { continue; }
                 let img = load_costume_image(&c.full_path, &c.data_format);
                 let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
-                let tex = ctx.load_texture(format!("rusti_{}_{}_{}", def.name, ci, c.name), color_img, TextureOptions::LINEAR);
+                let tex = ctx.load_texture(format!("rusti_{}_{}_{}", def.name, ci, c.name), color_img, opts);
                 self.textures.insert((si, ci), tex);
                 self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
             }
@@ -176,6 +180,7 @@ impl RustiPlayerApp {
             painter, stage_rect, Arc::clone(&self.gl_cache), key, Arc::clone(raw),
             self.textures.get(&key).map(TextureHandle::id), quad,
             sp.tint, sp.flash_color, sp.flash_amount, sp.alpha,
+            sp.blend_mode, self.engine.smooth_textures,
         );
     }
 
@@ -300,9 +305,18 @@ impl RustiPlayerApp {
                 self.draw_tilemap(&painter, stage_center, base_scale);
 
                 let order = self.engine.pool.render_order_ids();
-                for &id in &order {
-                    let sp = &self.engine.pool.items[&id];
-                    if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_rect, stage_center, base_scale); }
+                let view = StageCameraView {
+                    cam_x: self.engine.camera.x, cam_y: self.engine.camera.y,
+                    cam_dir_deg: self.engine.camera.dir, cam_scale: self.engine.camera.scale,
+                    center_x: stage_center.x, center_y: stage_center.y, base_scale,
+                };
+                let draw_cmds = self.engine.draw_queue.commands();
+                let items = build_draw_order(order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)), draw_cmds);
+                for item in items {
+                    match item {
+                        DrawItem::Sprite { index } => { let sp = &self.engine.pool.items[&order[index]]; if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_rect, stage_center, base_scale); } }
+                        DrawItem::Primitive { index } => push_draw_command_glow(&painter, stage_rect, Arc::clone(&self.prim_cache), &draw_cmds[index], view),
+                    }
                 }
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 for &id in &order {

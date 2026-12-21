@@ -16,6 +16,8 @@ pub struct ProjectSettings {
     pub stage_width: u32,
     #[serde(rename = "stageHeight", default = "default_stage_height")]
     pub stage_height: u32,
+    #[serde(rename = "smoothTextures", default = "default_smooth_textures")]
+    pub smooth_textures: bool,
 }
 
 fn default_fps_mode() -> String {
@@ -37,6 +39,10 @@ fn default_stage_height() -> u32 {
     DEFAULT_STAGE_HEIGHT
 }
 
+fn default_smooth_textures() -> bool {
+    true
+}
+
 impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
@@ -44,6 +50,7 @@ impl Default for ProjectSettings {
             target_fps: default_target_fps(),
             stage_width: default_stage_width(),
             stage_height: default_stage_height(),
+            smooth_textures: default_smooth_textures(),
         }
     }
 }
