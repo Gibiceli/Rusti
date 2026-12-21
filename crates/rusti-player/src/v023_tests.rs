@@ -97,7 +97,7 @@ fn box_hb(w: f32, h: f32, is_trigger: bool) -> HitboxConfig {
 
 #[test]
 fn version_and_catalog_include_v023_opcodes() {
-    assert!(RUSTI_VERSION.starts_with("v0.2."));
+    assert!(RUSTI_VERSION.starts_with("v0."));
     let raw = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )

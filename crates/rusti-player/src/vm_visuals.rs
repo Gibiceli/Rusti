@@ -1,0 +1,161 @@
+use crate::vm::RustiEngine;
+use crate::vm_math::parse_rgb_hex;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+/// Convierte un color `#RRGGBB`, `#RGB`, `RRGGBB`, `0xRRGGBB` o entero `0xRRGGBB` a RGB `[0.0..=1.0; 3]`.
+pub fn parse_color_rgb_unit(raw: &Value) -> [f32; 3] {
+    let rgb = match raw {
+        Value::Number(n) => {
+            let v = n.as_u64().or_else(|| n.as_f64().map(|f| f.max(0.0).round() as u64)).unwrap_or(0xFFFFFF);
+            (((v >> 16) & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, (v & 0xFF) as u8)
+        }
+        Value::String(s) => {
+            let t = s.trim();
+            if t.is_empty() {
+                (255, 255, 255)
+            } else if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                if let Ok(v) = u32::from_str_radix(hex.trim(), 16) {
+                    (((v >> 16) & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, (v & 0xFF) as u8)
+                } else {
+                    parse_rgb_hex(hex)
+                }
+            } else if t.starts_with('#') || t.chars().all(|c| c.is_ascii_hexdigit()) {
+                parse_rgb_hex(t)
+            } else if let Ok(v) = t.parse::<u32>() {
+                (((v >> 16) & 0xFF) as u8, ((v >> 8) & 0xFF) as u8, (v & 0xFF) as u8)
+            } else {
+                (255, 255, 255)
+            }
+        }
+        _ => (255, 255, 255),
+    };
+    [rgb.0 as f32 / 255.0, rgb.1 as f32 / 255.0, rgb.2 as f32 / 255.0]
+}
+
+/// Calcula los 4 vértices `(screen_x, screen_y, u, v)` de un sprite aplicando `size_pct`,
+/// `scale_x`/`scale_y` (incluyendo flip con valores negativos), pivote y cámara.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_sprite_quad(
+    world_w: f32,
+    world_h: f32,
+    pivot_x: f32,
+    pivot_y: f32,
+    size_pct: f32,
+    scale_x: f32,
+    scale_y: f32,
+    flip_x_lr: bool,
+    screen_x: f32,
+    screen_y: f32,
+    angle_rad: f32,
+    cam_scale: f32,
+    base_scale: f32,
+) -> [(f32, f32, f32, f32); 4] {
+    let base = (size_pct / 100.0) * cam_scale * base_scale;
+    let sx = base * scale_x * if flip_x_lr { -1.0 } else { 1.0 };
+    let sy = base * scale_y;
+    let (cos, sin) = (angle_rad.cos(), angle_rad.sin());
+    let map = |lx: f32, ly: f32, u: f32, v: f32| {
+        let rx = lx * sx;
+        let ry = ly * sy;
+        (screen_x + rx * cos - ry * sin, screen_y + rx * sin + ry * cos, u, v)
+    };
+    [
+        map(-pivot_x, -pivot_y, 0.0, 0.0),
+        map(world_w - pivot_x, -pivot_y, 1.0, 0.0),
+        map(world_w - pivot_x, world_h - pivot_y, 1.0, 1.0),
+        map(-pivot_x, world_h - pivot_y, 0.0, 1.0),
+    ]
+}
+
+impl RustiEngine {
+    pub(crate) fn step_visual_timers(&mut self, dt: f32) {
+        for inst in self.pool.items.values_mut() {
+            if inst.flash_timer > 0.0 {
+                inst.flash_timer = (inst.flash_timer - dt).max(0.0);
+                inst.flash_amount = if inst.flash_timer > 0.0 && inst.flash_duration > 1e-5 {
+                    (inst.flash_timer / inst.flash_duration).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+            }
+        }
+    }
+
+    pub(crate) fn try_exec_visual_command(
+        &mut self,
+        inst_id: u64,
+        opcode: &str,
+        inputs: &HashMap<String, Value>,
+    ) -> bool {
+        match opcode {
+            "looks_set_alpha" => {
+                let pct = self.eval_num_input(inst_id, inputs, "ALPHA", 100.0);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.alpha = (pct / 100.0).clamp(0.0, 1.0);
+                }
+            }
+            "looks_set_scale_xy" => {
+                let sx = self.eval_num_input(inst_id, inputs, "SCALE_X", 1.0);
+                let sy = self.eval_num_input(inst_id, inputs, "SCALE_Y", 1.0);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.scale_x = if sx.is_finite() { sx } else { 1.0 };
+                    sp.scale_y = if sy.is_finite() { sy } else { 1.0 };
+                }
+            }
+            "looks_set_tint" => {
+                let raw = self.eval_value_input(inst_id, inputs, "COLOR");
+                let rgb = parse_color_rgb_unit(&raw);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.tint = rgb;
+                }
+            }
+            "looks_clear_tint" => {
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.tint = [1.0, 1.0, 1.0];
+                }
+            }
+            "looks_set_flash" => {
+                let pct = self.eval_num_input(inst_id, inputs, "AMOUNT", 100.0);
+                let raw = self.eval_value_input(inst_id, inputs, "COLOR");
+                let rgb = parse_color_rgb_unit(&raw);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.flash_color = rgb;
+                    sp.flash_amount = (pct / 100.0).clamp(0.0, 1.0);
+                    sp.flash_timer = 0.0;
+                    sp.flash_duration = 0.0;
+                }
+            }
+            "looks_trigger_flash" => {
+                let dur = self.eval_num_input(inst_id, inputs, "DURATION", 0.15);
+                let raw = self.eval_value_input(inst_id, inputs, "COLOR");
+                let rgb = parse_color_rgb_unit(&raw);
+                if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                    sp.flash_color = rgb;
+                    if dur.is_finite() && dur > 0.0 {
+                        sp.flash_duration = dur;
+                        sp.flash_timer = dur;
+                        sp.flash_amount = 1.0;
+                    } else {
+                        sp.flash_duration = 0.0;
+                        sp.flash_timer = 0.0;
+                        sp.flash_amount = 0.0;
+                    }
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    pub(crate) fn try_eval_visual_reporter(&self, inst_id: u64, opcode: &str) -> Option<Value> {
+        let sp = self.pool.items.get(&inst_id)?;
+        match opcode {
+            "looks_alpha" => Some(json!(sp.alpha * 100.0)),
+            "looks_scale_x" => Some(json!(sp.scale_x)),
+            "looks_scale_y" => Some(json!(sp.scale_y)),
+            _ => None,
+        }
+    }
+}
+

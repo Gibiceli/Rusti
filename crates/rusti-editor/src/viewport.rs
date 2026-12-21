@@ -5,8 +5,11 @@ use eframe::egui::{
 use rusti_player::costume::{load_costume_image, parse_hex_color};
 use rusti_player::costume_metrics::costume_world_metrics;
 use rusti_player::physics::{self, HitboxShape};
+use rusti_player::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
+use rusti_player::vm_visuals::compute_sprite_quad;
 use rusti_player::{RustiEngine, RustiProject};
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 pub struct StageViewport {
@@ -14,6 +17,8 @@ pub struct StageViewport {
     pub playing: bool,
     pub show_all_hitboxes: bool,
     textures: HashMap<(usize, usize), TextureHandle>,
+    raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
+    gl_cache: Arc<Mutex<SpriteGlCache>>,
     textures_loaded: bool,
     last_tick: Instant,
 }
@@ -25,6 +30,8 @@ impl StageViewport {
             playing: false,
             show_all_hitboxes: false,
             textures: HashMap::new(),
+            raw_images: HashMap::new(),
+            gl_cache: SpriteGlCache::new_shared(),
             textures_loaded: false,
             last_tick: Instant::now(),
         }
@@ -34,6 +41,8 @@ impl StageViewport {
         self.playing = false;
         self.engine = RustiEngine::from_project(project);
         self.textures.clear();
+        self.raw_images.clear();
+        SpriteGlCache::request_clear(&self.gl_cache);
         self.textures_loaded = false;
     }
 
@@ -68,6 +77,7 @@ impl StageViewport {
                     TextureOptions::LINEAR,
                 );
                 self.textures.insert((si, ci), tex);
+                self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
             }
         }
     }
@@ -119,10 +129,10 @@ impl StageViewport {
         self.draw_tilemap(&painter, center, base_scale);
 
         let mut order: Vec<usize> = (0..self.engine.sprites.len()).collect();
-        order.sort_by_key(|&i| self.engine.sprites[i].layer_order);
+        order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
         for &si in &order {
             if !self.engine.sprites[si].is_stage {
-                self.draw_sprite(&painter, si, center, base_scale);
+                self.draw_sprite(&painter, si, stage_rect, center, base_scale);
             }
         }
         self.draw_tilemap_hitboxes(&painter, center, base_scale);
@@ -236,48 +246,27 @@ impl StageViewport {
         }
     }
 
-    fn draw_sprite(&self, painter: &egui::Painter, si: usize, center: Pos2, base_scale: f32) {
+    fn draw_sprite(&self, painter: &egui::Painter, si: usize, stage_rect: Rect, center: Pos2, base_scale: f32) {
         let sp = &self.engine.sprites[si];
-        let def = &self.engine.project.objects[si];
-        if !sp.visible {
-            return;
-        }
-        let Some(tex) = self.textures.get(&(si, sp.current_costume)) else {
-            return;
-        };
-        let Some(cref) = def.costumes.get(sp.current_costume) else {
-            return;
-        };
-        let tsz = tex.size_vec2();
-        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((tsz.x, tsz.y)));
-        let scale = (sp.size / 100.0) * self.engine.camera.scale * base_scale;
-        let (dw, dh) = (world_w * scale, world_h * scale);
-        let (px_off, py_off) = (px * scale, py * scale);
-
+        let tpl_idx = self.engine.pool.items.get(&sp.instance_id).map(|i| i.template_idx).unwrap_or(si);
+        let def = &self.engine.project.objects[tpl_idx];
+        if !sp.visible || sp.alpha <= 0.001 { return; }
+        let key = (tpl_idx, sp.current_costume);
+        let (Some(raw), Some(cref)) = (self.raw_images.get(&key), def.costumes.get(sp.current_costume)) else { return };
+        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
         let pos = self.world_to_screen(sp.x, sp.y, center, base_scale);
-        let rot = if sp.rotation_style == "don't rotate" {
-            0.0
-        } else {
-            sp.direction - 90.0
-        };
+        let rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" { 0.0 } else { sp.direction - 90.0 };
+        let flip_x_lr = sp.rotation_style == "left-right" && sp.direction < 0.0;
         let rad = (rot + self.engine.camera.dir).to_radians();
-        let (cos, sin) = (rad.cos(), rad.sin());
-        let mut mesh = Mesh::with_texture(tex.id());
-        for (lx, ly, u, v) in [
-            (-px_off, -py_off, 0.0, 0.0),
-            (dw - px_off, -py_off, 1.0, 0.0),
-            (dw - px_off, dh - py_off, 1.0, 1.0),
-            (-px_off, dh - py_off, 0.0, 1.0),
-        ] {
-            mesh.vertices.push(egui::epaint::Vertex {
-                pos: Pos2::new(pos.x + lx * cos - ly * sin, pos.y + lx * sin + ly * cos),
-                uv: Pos2::new(u, v),
-                color: Color32::WHITE,
-            });
-        }
-        mesh.add_triangle(0, 1, 2);
-        mesh.add_triangle(0, 2, 3);
-        painter.add(Shape::mesh(mesh));
+        let quad = compute_sprite_quad(
+            world_w, world_h, px, py, sp.size, sp.scale_x, sp.scale_y, flip_x_lr,
+            pos.x, pos.y, rad, self.engine.camera.scale, base_scale,
+        );
+        renderer_shaders::push_sprite_draw_glow(
+            painter, stage_rect, Arc::clone(&self.gl_cache), key, Arc::clone(raw),
+            self.textures.get(&key).map(TextureHandle::id), quad,
+            sp.tint, sp.flash_color, sp.flash_amount, sp.alpha,
+        );
     }
 
     fn draw_hitbox(&self, painter: &egui::Painter, si: usize, center: Pos2, base_scale: f32) {

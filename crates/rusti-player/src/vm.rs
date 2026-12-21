@@ -258,6 +258,7 @@ impl RustiEngine {
         self.dt = clamped_dt;
         self.elapsed += clamped_dt;
         self.audio.step(clamped_dt as f64);
+        self.step_visual_timers(clamped_dt);
         self.smooth_fps = self.smooth_fps * 0.85 + (1.0 / clamped_dt) * 0.15;
         self.tick_count += 1;
 
@@ -323,6 +324,12 @@ impl RustiEngine {
             if sp.size != base.size { inst.size_pct = sp.size; }
             if sp.visible != base.visible { inst.visible = sp.visible; }
             if sp.layer_order != base.layer_order { inst.depth = sp.layer_order; }
+            if sp.alpha != base.alpha { inst.alpha = sp.alpha.clamp(0.0, 1.0); }
+            if sp.scale_x != base.scale_x { inst.scale_x = sp.scale_x; }
+            if sp.scale_y != base.scale_y { inst.scale_y = sp.scale_y; }
+            if sp.tint != base.tint { inst.tint = sp.tint; }
+            if sp.flash_color != base.flash_color { inst.flash_color = sp.flash_color; }
+            if sp.flash_amount != base.flash_amount { inst.flash_amount = sp.flash_amount.clamp(0.0, 1.0); }
             if sp.current_costume != base.current_costume { inst.current_costume = sp.current_costume; }
             if sp.rotation_style != base.rotation_style { inst.rotation_style = sp.rotation_style.clone(); }
             if sp.hitbox != base.hitbox { inst.hitbox = sp.hitbox.clone(); }

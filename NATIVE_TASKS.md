@@ -80,7 +80,7 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Fase 3 — Bloque B: Renderizado GPU Avanzado y Texto (`crates/rusti-player`)
 
-- [ ] **Tarea 3.1 — Propiedades visuales por instancia (`alpha`, `scale_x`, `scale_y`, `tint` RGB, flash/fog blanco):** extender `SpriteState` y `renderer.rs` para aplicar tinte por vértice, opacidad, escala no uniforme y flash de daño sin romper compatibilidad con `.rusti`.
+- [x] **Tarea 3.1 (`v0.3.1`) — Propiedades visuales por instancia (`alpha`, `scale_x`, `scale_y`, `tint` RGB, flash/fog blanco) + "Ordenar bloques":** estado visual retrocompatible en `Instance`/`SpriteState` (`vm_visuals.rs`), shader OpenGL `glow` compartido (`renderer_shaders.rs`) entre `rusti-player` y `rusti-editor/src/viewport.rs` (headless `--no-default-features` intacto), 9 bloques nuevos en categoría `Apariencia` de `assets/blocks_catalog.json`, menú contextual manual **"Ordenar bloques"** en espacio vacío (`empty_menu.rs`, sin auto-ordenar al cargar y respetando `sticky_drag`), y suite `v031_tests.rs`.
 - [ ] **Tarea 3.2 — Blend modes (`normal`, `add`, `subtract`) y primitivas 2D:** añadir comandos de dibujo (`draw_rect`, `draw_line`, `draw_circle`, `draw_triangle`) y soporte de blend modes en OpenGL `glow`.
 - [ ] **Tarea 3.3 — Nine-Slice y capa `Draw GUI` fija:** añadir metadato `nineSlice: { l, r, t, b }` a disfraces para escalar cajas RPG sin deformar bordes, y pase de dibujo `Draw GUI` independiente de la cámara.
 - [ ] **Tarea 3.4 — Surfaces / FBO (`surface_create`, `set_target`, `draw_surface`):** crear manejador de framebuffers OpenGL `glow` en `crates/rusti-player/src/surface.rs` para recortar cajas de batalla, reflejos y trails.

@@ -3,12 +3,15 @@ use crate::costume_metrics::costume_world_metrics;
 use crate::instances::Instance;
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
+use crate::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
 use crate::vm::RustiEngine;
+use crate::vm_visuals::compute_sprite_quad;
 use eframe::egui::{
     self, Color32, ColorImage, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions,
     Vec2,
 };
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +23,8 @@ pub enum FpsCap {
 pub struct RustiPlayerApp {
     pub engine: RustiEngine,
     textures: HashMap<(usize, usize), TextureHandle>,
+    raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
+    gl_cache: Arc<Mutex<SpriteGlCache>>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
     pub show_hud: bool,
@@ -37,7 +42,7 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -50,6 +55,7 @@ impl RustiPlayerApp {
                 let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
                 let tex = ctx.load_texture(format!("rusti_{}_{}_{}", def.name, ci, c.name), color_img, TextureOptions::LINEAR);
                 self.textures.insert((si, ci), tex);
+                self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
             }
         }
     }
@@ -147,47 +153,30 @@ impl RustiPlayerApp {
         }
     }
 
-    fn draw_sprite_textured(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) {
+    fn draw_sprite_textured(&self, painter: &egui::Painter, sp: &Instance, stage_rect: Rect, stage_center: Pos2, base_scale: f32) {
         let def = &self.engine.project.objects[sp.template_idx];
-        if !sp.visible {
+        if !sp.visible || sp.alpha <= 0.001 {
             return;
         }
-        let (Some(tex), Some(cref)) = (self.textures.get(&(sp.template_idx, sp.current_costume)), def.costumes.get(sp.current_costume)) else {
+        let key = (sp.template_idx, sp.current_costume);
+        let (Some(raw), Some(cref)) = (self.raw_images.get(&key), def.costumes.get(sp.current_costume)) else {
             return;
         };
-        let tsz = tex.size_vec2();
-        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((tsz.x, tsz.y)));
+        let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
         let cam = &self.engine.camera;
-        let scale = (sp.size_pct / 100.0) * cam.scale * base_scale;
-        let (draw_w, draw_h, pivot_x, pivot_y) = (world_w * scale, world_h * scale, px * scale, py * scale);
-
         let screen_pos = self.world_to_screen(sp.x, sp.y, stage_center, base_scale);
-        let sprite_rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" {
-            0.0
-        } else {
-            sp.direction - 90.0
-        };
-        let flip_x = sp.rotation_style == "left-right" && sp.direction < 0.0;
+        let sprite_rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" { 0.0 } else { sp.direction - 90.0 };
+        let flip_x_lr = sp.rotation_style == "left-right" && sp.direction < 0.0;
         let angle_rad = (sprite_rot + cam.dir).to_radians();
-        let (cos, sin) = (angle_rad.cos(), angle_rad.sin());
-
-        let mut mesh = Mesh::with_texture(tex.id());
-        for (lx, ly, u, v) in [
-            (-pivot_x, -pivot_y, 0.0f32, 0.0f32),
-            (draw_w - pivot_x, -pivot_y, 1.0, 0.0),
-            (draw_w - pivot_x, draw_h - pivot_y, 1.0, 1.0),
-            (-pivot_x, draw_h - pivot_y, 0.0, 1.0),
-        ] {
-            let ux = if flip_x { 1.0 - u } else { u };
-            mesh.vertices.push(egui::epaint::Vertex {
-                pos: Pos2::new(screen_pos.x + lx * cos - ly * sin, screen_pos.y + lx * sin + ly * cos),
-                uv: Pos2::new(ux, v),
-                color: Color32::WHITE,
-            });
-        }
-        mesh.add_triangle(0, 1, 2);
-        mesh.add_triangle(0, 2, 3);
-        painter.add(Shape::mesh(mesh));
+        let quad = compute_sprite_quad(
+            world_w, world_h, px, py, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
+            screen_pos.x, screen_pos.y, angle_rad, cam.scale, base_scale,
+        );
+        renderer_shaders::push_sprite_draw_glow(
+            painter, stage_rect, Arc::clone(&self.gl_cache), key, Arc::clone(raw),
+            self.textures.get(&key).map(TextureHandle::id), quad,
+            sp.tint, sp.flash_color, sp.flash_amount, sp.alpha,
+        );
     }
 
     pub fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
@@ -313,7 +302,7 @@ impl RustiPlayerApp {
                 let order = self.engine.pool.render_order_ids();
                 for &id in &order {
                     let sp = &self.engine.pool.items[&id];
-                    if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_center, base_scale); }
+                    if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_rect, stage_center, base_scale); }
                 }
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 for &id in &order {

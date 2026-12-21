@@ -119,6 +119,10 @@ pub fn finish_frame_interactions(
     if canvas_drag::resolve_context_menu_sticky(canvas, ctx, layouts_by_stack, blocks, catalog) {
         modified = true;
     }
+    if crate::empty_menu::show_empty_canvas_menu(ctx, &mut canvas.empty_menu_pos, blocks, &mut canvas.dropped_positions, catalog) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
     if let Some(opcode) = canvas.dragging_opcode.clone() {
         let pointer_pos = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
         if let Some(pos) = pointer_pos {

@@ -9,6 +9,7 @@ pub mod custom_blocks;
 pub mod custom_blocks_modal;
 pub mod custom_blocks_paint;
 pub mod drag;
+pub mod empty_menu;
 pub mod events_ui;
 pub mod hit_test;
 pub mod inline_inputs;

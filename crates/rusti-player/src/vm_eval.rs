@@ -258,6 +258,9 @@ impl RustiEngine {
             "rustiTime_speedWithDt" => json!(self.eval_num_input(inst_id, &block.inputs, "PX_SEG", 0.0) * self.dt),
             "rustiTime_getElapsed" => json!(self.elapsed),
             other => {
+                if let Some(v) = self.try_eval_visual_reporter(inst_id, other) {
+                    return v;
+                }
                 if let Some(v) = self.try_eval_proc_reporter(inst_id, tpl_idx, &block) {
                     return v;
                 }

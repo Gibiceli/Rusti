@@ -25,14 +25,17 @@ mod vm_math;
 mod vm_procedures;
 mod vm_sound;
 mod vm_text;
+pub mod vm_visuals;
 mod vm_world_ops;
 
 #[cfg(feature = "gui")]
 pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
+#[cfg(feature = "gui")]
+pub mod renderer_shaders;
 
-pub const RUSTI_VERSION: &str = "v0.2.6c";
+pub const RUSTI_VERSION: &str = "v0.3.1";
 
 pub use audio::AudioEngine;
 pub use sounds::SoundAsset;
@@ -60,6 +63,8 @@ mod v024_tests;
 mod v025_tests;
 #[cfg(test)]
 mod v026_tests;
+#[cfg(test)]
+mod v031_tests;
 
 #[cfg(test)]
 mod tests {

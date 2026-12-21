@@ -3,7 +3,7 @@ use crate::vm_helpers::val_equals;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
-fn parse_rgb_hex(raw: &str) -> (u8, u8, u8) {
+pub(crate) fn parse_rgb_hex(raw: &str) -> (u8, u8, u8) {
     let s = raw.trim().trim_start_matches('#');
     if s.len() == 6 {
         let r = u8::from_str_radix(&s[0..2], 16).unwrap_or(0);

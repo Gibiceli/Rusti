@@ -45,7 +45,7 @@ pub fn load_costume_image(path: &Path, data_format: &str) -> RasterImage {
     let fmt = data_format.to_lowercase();
     if fmt == "svg" {
         if let Ok(svg_text) = fs::read_to_string(path) {
-            if let Some(img) = rasterize_svg(&svg_text, 128) {
+            if let Some(img) = rasterize_svg(&svg_text, 256) {
                 return img;
             }
         }

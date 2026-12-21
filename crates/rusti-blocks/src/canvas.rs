@@ -35,6 +35,7 @@ pub struct BlocksCanvas {
     pub active_drag: Option<ActiveStackDrag>,
     pub inline_inputs: InlineInputState,
     pub context_menu: Option<BlockContextMenu>,
+    pub empty_menu_pos: Option<Pos2>,
     pub exprs: ExprRegistry,
     pub inspect_bubble: Option<InspectBubble>,
     pub pending_inspect: Option<BubbleRequest>,
@@ -64,7 +65,7 @@ impl Default for BlocksCanvas {
             pan: crate::script_persist::DEFAULT_PAN, zoom: crate::script_persist::DEFAULT_ZOOM,
             selected_category: "motion".to_string(), selected_block_id: None, dragging_opcode: None,
             dropped_positions: HashMap::new(), z_order: Vec::new(), active_drag: None,
-            inline_inputs: InlineInputState::default(), context_menu: None, exprs: ExprRegistry::default(),
+            inline_inputs: InlineInputState::default(), context_menu: None, empty_menu_pos: None, exprs: ExprRegistry::default(),
             inspect_bubble: None, pending_inspect: None,
             available_variables: Vec::new(), available_events: Vec::new(), available_sounds: Vec::new(),
             available_custom_blocks: Vec::new(), available_objects: Vec::new(),
@@ -119,7 +120,7 @@ impl BlocksCanvas {
             if quick_add::poll_quick_add_shortcut(ui.ctx(), self.inline_inputs.is_editing(), self.quick_add.open) {
                 let anchor = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p)).unwrap_or(rect.center());
                 let wp = viewport_nav::screen_to_world(rect.min, self.pan, self.zoom, anchor);
-                self.context_menu = None; self.inspect_bubble = None; self.quick_add.open_at(anchor, wp);
+                self.context_menu = None; self.empty_menu_pos = None; self.inspect_bubble = None; self.quick_add.open_at(anchor, wp);
             }
             if response.hovered() && !self.quick_add.open {
                 let scroll = ui.input(|i| i.smooth_scroll_delta.y);
@@ -175,19 +176,19 @@ impl BlocksCanvas {
                     self.inline_inputs.cancel();
                     match hit_test::hit_test_canvas_topmost(p, &layouts_by_stack, blocks, &self.inline_inputs.hits, &self.exprs.embedded_hits, self.zoom, false) {
                         Some(TopCanvasHit::Embedded { hit, stack_root_id }) => {
-                            drag::bring_to_front(&mut self.z_order, &stack_root_id);
+                            drag::bring_to_front(&mut self.z_order, &stack_root_id); self.empty_menu_pos = None;
                             self.selected_block_id = Some(hit.block_id.clone()); self.context_menu = Some(BlockContextMenu { block_id: hit.block_id, pos: p });
                         }
                         Some(TopCanvasHit::Block { hit, stack_root_id }) => {
-                            drag::bring_to_front(&mut self.z_order, &stack_root_id);
+                            drag::bring_to_front(&mut self.z_order, &stack_root_id); self.empty_menu_pos = None;
                             self.selected_block_id = Some(hit.id.clone()); self.context_menu = Some(BlockContextMenu { block_id: hit.id, pos: p });
                         }
-                        _ => self.context_menu = None,
+                        _ => { self.context_menu = None; self.empty_menu_pos = Some(p); }
                     }
                 }
             }
             if response.clicked() && self.active_drag.is_none() && !self.is_panning && !self.quick_add.open {
-                self.context_menu = None;
+                self.context_menu = None; self.empty_menu_pos = None;
                 if let Some(p) = response.interact_pointer_pos() {
                     if let Some(jh) = self.exprs.join_hits.iter().rev().find(|h| h.rect.contains(p)).cloned() {
                         let wp = viewport_nav::screen_to_world(rect.min, self.pan, self.zoom, p);
