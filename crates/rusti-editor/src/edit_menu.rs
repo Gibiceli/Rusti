@@ -90,6 +90,7 @@ pub fn duplicate_selected_block(
     canvas.z_order.retain(|z| z != &new_root);
     canvas.z_order.push(new_root.clone());
     canvas.selected_block_id = Some(new_root);
+    canvas.layout_cache.invalidate();
     true
 }
 
@@ -134,6 +135,7 @@ pub fn delete_selected_block(
         canvas.z_order.retain(|z| z != &rid);
     }
     canvas.selected_block_id = None;
+    canvas.layout_cache.invalidate();
     true
 }
 
@@ -227,7 +229,7 @@ impl RustiEditorApp {
         }
         let after = encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions);
         self.history.record(HistoryScope::Script(path), before, &after);
-        match nodes_io::save_script_blocks(&self.project_path, &obj_name, &rel, &self.active_script_blocks) {
+        match nodes_io::save_script_with_positions(&self.project_path, &obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
             Ok(()) => {
                 self.refresh_selected_merged_blocks();
                 self.last_sig = compute_folder_signature(&self.project_path);

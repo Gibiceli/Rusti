@@ -32,7 +32,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.6a";
+pub const RUSTI_VERSION: &str = "v0.2.6c";
 
 pub use audio::AudioEngine;
 pub use sounds::SoundAsset;

@@ -74,16 +74,13 @@ pub fn show_context_menu(
     chosen.map(|a| (active.block_id, a))
 }
 
-/// Ejecuta la acción elegida en el menú contextual sobre `blocks`.
-pub fn apply_context_action(
+/// Muestra el menú contextual y devuelve `(block_id, action)` si el usuario eligió una opción.
+pub fn poll_context_action(
     ctx: &Context,
     menu: &mut Option<BlockContextMenu>,
-    blocks: &mut HashMap<String, BlockDef>,
+    blocks: &HashMap<String, BlockDef>,
     catalog: &crate::catalog::BlockCatalog,
-    dropped_positions: &mut HashMap<String, Pos2>,
-    z_order: &mut Vec<String>,
-    selected_block_id: &mut Option<String>,
-) -> bool {
+) -> Option<(String, ContextAction)> {
     let (has_next, collapse_label) = menu
         .as_ref()
         .and_then(|m| blocks.get(&m.block_id))
@@ -105,36 +102,58 @@ pub fn apply_context_action(
             (b.next.is_some(), lbl)
         })
         .unwrap_or((false, None));
-    let Some((bid, action)) = show_context_menu(ctx, menu, has_next, collapse_label) else {
+    show_context_menu(ctx, menu, has_next, collapse_label)
+}
+
+/// Ejecuta acciones del menú contextual distintas de `DuplicateStack` (gestionado por `canvas_drag`).
+pub fn execute_non_dup_action(
+    bid: &str,
+    action: ContextAction,
+    blocks: &mut HashMap<String, BlockDef>,
+    catalog: &crate::catalog::BlockCatalog,
+    dropped_positions: &mut HashMap<String, Pos2>,
+    z_order: &mut Vec<String>,
+    selected_block_id: &mut Option<String>,
+) -> bool {
+    match action {
+        ContextAction::ToggleCollapse => crate::collapse::toggle_collapsed(bid, blocks, catalog),
+        ContextAction::DeleteSingle => {
+            ops::delete_single_block(bid, blocks, dropped_positions, z_order);
+            if selected_block_id.as_deref() == Some(bid) { *selected_block_id = None; }
+            true
+        }
+        ContextAction::DeleteStack => {
+            ops::delete_stack(bid, blocks, dropped_positions, z_order);
+            if selected_block_id.as_deref() == Some(bid) { *selected_block_id = None; }
+            true
+        }
+        ContextAction::DuplicateStack => false,
+    }
+}
+
+/// Ejecuta la acción elegida en el menú contextual sobre `blocks`.
+pub fn apply_context_action(
+    ctx: &Context,
+    menu: &mut Option<BlockContextMenu>,
+    blocks: &mut HashMap<String, BlockDef>,
+    catalog: &crate::catalog::BlockCatalog,
+    dropped_positions: &mut HashMap<String, Pos2>,
+    z_order: &mut Vec<String>,
+    selected_block_id: &mut Option<String>,
+) -> bool {
+    let Some((bid, action)) = poll_context_action(ctx, menu, blocks, catalog) else {
         return false;
     };
     match action {
-        ContextAction::ToggleCollapse => crate::collapse::toggle_collapsed(&bid, blocks, catalog),
         ContextAction::DuplicateStack => {
-            let origin = dropped_positions
-                .get(&bid)
-                .copied()
-                .unwrap_or(Pos2::new(40.0, 40.0));
+            let origin = dropped_positions.get(&bid).copied().unwrap_or(Pos2::new(40.0, 40.0));
             if let Some(new_id) = ops::duplicate_stack(&bid, blocks, dropped_positions, z_order, origin) {
                 *selected_block_id = Some(new_id);
                 return true;
             }
             false
         }
-        ContextAction::DeleteSingle => {
-            ops::delete_single_block(&bid, blocks, dropped_positions, z_order);
-            if selected_block_id.as_deref() == Some(bid.as_str()) {
-                *selected_block_id = None;
-            }
-            true
-        }
-        ContextAction::DeleteStack => {
-            ops::delete_stack(&bid, blocks, dropped_positions, z_order);
-            if selected_block_id.as_deref() == Some(bid.as_str()) {
-                *selected_block_id = None;
-            }
-            true
-        }
+        other => execute_non_dup_action(&bid, other, blocks, catalog, dropped_positions, z_order, selected_block_id),
     }
 }
 

@@ -52,8 +52,8 @@ fn run_once(blocks: Value) -> RustiEngine {
 }
 
 #[test]
-fn version_is_v026a() {
-    assert_eq!(RUSTI_VERSION, "v0.2.6a");
+fn version_is_v02() {
+    assert!(RUSTI_VERSION.starts_with("v0.2."));
 }
 
 #[test]

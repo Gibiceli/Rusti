@@ -1,9 +1,13 @@
 pub mod bubble;
 pub mod canvas;
+pub mod canvas_drag;
 pub mod canvas_paint;
 pub mod catalog;
 pub mod collapse;
 pub mod context_menu;
+pub mod custom_blocks;
+pub mod custom_blocks_modal;
+pub mod custom_blocks_paint;
 pub mod drag;
 pub mod events_ui;
 pub mod hit_test;
@@ -20,6 +24,7 @@ pub mod palette;
 pub mod palette_preview;
 pub mod quick_add;
 pub mod reporters;
+pub mod script_persist;
 pub mod shapes;
 pub mod snap;
 pub mod variables_ui;
@@ -28,15 +33,20 @@ pub mod viewport_nav;
 pub use bubble::{BubbleRequest, InspectBubble};
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
+pub use custom_blocks::{CustomBlockAction, CustomBlockDef, CustomParam, ParamKind};
 pub use events_ui::{EventAction, EventsUiState};
 pub use variables_ui::{VariableAction, VariableItem};
 
 #[cfg(test)]
 mod canvas_tests;
 #[cfg(test)]
+mod custom_blocks_tests;
+#[cfg(test)]
 mod multi_branch_tests;
 #[cfg(test)]
 mod palette_preview_tests;
+#[cfg(test)]
+mod patch_26c_tests;
 
 #[cfg(test)]
 mod tests {

@@ -26,10 +26,26 @@ pub fn show_palette_panel(
     vars: &[crate::variables_ui::VariableItem],
     events_ui: &mut crate::events_ui::EventsUiState,
     events: &[String],
+    custom_ui: &mut crate::custom_blocks_modal::CustomBlocksUiState,
+    custom_blocks: &[crate::custom_blocks::CustomBlockDef],
+    active_blocks: &HashMap<String, BlockDef>,
     is_stage: bool,
     dragging_var_name: &mut Option<String>,
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
-    let specs = catalog.blocks_in_category(selected_category);
+    let specs: Vec<&BlockSpec> = catalog
+        .blocks_in_category(selected_category)
+        .into_iter()
+        .filter(|s| {
+            selected_category != "myblocks"
+                || !matches!(
+                    s.opcode.as_str(),
+                    "procedures_definition"
+                        | "procedures_call"
+                        | "argument_reporter_string_number"
+                        | "argument_reporter_boolean"
+                )
+        })
+        .collect();
     let preview_zoom = 0.86;
     let font = FontId::proportional(10.6);
     let pill_font = FontId::proportional(9.8);
@@ -54,6 +70,10 @@ pub fn show_palette_panel(
                     );
                 } else if selected_category == "events" {
                     crate::events_ui::show_events_palette_section(ui, events_ui, events);
+                } else if selected_category == "myblocks" {
+                    crate::custom_blocks_modal::show_myblocks_palette_section(
+                        ui, custom_ui, custom_blocks, active_blocks,
+                    );
                 }
                 for spec in specs {
                     let (fill, stroke_col) = catalog.colors_for_opcode(&spec.opcode);

@@ -10,7 +10,7 @@ use egui::{
 use rusti_player::project::BlockDef;
 use std::collections::HashMap;
 
-const POPUP_WIDTH: f32 = 430.0;
+const POPUP_WIDTH: f32 = 500.0;
 const LIST_MAX_HEIGHT: f32 = 360.0;
 const PREVIEW_ZOOM: f32 = 0.80;
 

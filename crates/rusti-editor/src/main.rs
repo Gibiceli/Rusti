@@ -1,4 +1,4 @@
-mod edit_menu; mod events_io; mod exporter; mod exporter_fs; mod external_player;
+mod custom_blocks_io; mod edit_menu; mod events_io; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_io; mod project_modals;
@@ -42,14 +42,10 @@ pub(crate) struct RustiEditorApp {
     pub pending_edits: PendingEdits,
     pub selected_idx: usize,
     pub selected_node_id: Option<String>,
-    pub active_script_blocks: HashMap<String, BlockDef>,
-    pub active_script_file: Option<String>,
-    pub scroll_to_hitbox: bool,
-    pub object_tree: ObjectTreeState,
-    pub theme: EditorTheme,
-    pub last_sig: u64,
-    pub last_poll: Instant,
-    pub external_player: Option<Child>,
+    pub active_script_blocks: HashMap<String, BlockDef>, pub active_script_file: Option<String>,
+    pub active_script_cam_key: Option<String>, pub script_cameras: rusti_blocks::script_persist::ScriptCameraMap,
+    pub scroll_to_hitbox: bool, pub object_tree: ObjectTreeState, pub theme: EditorTheme,
+    pub last_sig: u64, pub last_poll: Instant, pub external_player: Option<Child>,
     pub external_build_rx: Option<std::sync::mpsc::Receiver<Result<(Child, u32), String>>>,
     pub exporter: exporter::ExportState,
     pub new_project_modal: project_modals::NewProjectModal,
@@ -81,7 +77,8 @@ impl RustiEditorApp {
             sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
             selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
-            active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
+            active_script_file: None, active_script_cam_key: None, script_cameras: HashMap::new(),
+            scroll_to_hitbox: false, object_tree, theme, last_sig,
             last_poll: Instant::now(), external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(),
             new_project_modal: project_modals::NewProjectModal::default(), project_modal: project_modals::ProjectSettingsModal::default(),
             windowed, startup_frames: 0, status,
@@ -96,10 +93,13 @@ impl RustiEditorApp {
     }
 
     pub fn sync_active_script(&mut self, auto_pick_script: bool) {
-        self.pending_edits.scope_override = None;
-        self.pending_edits.script_drag_before = None;
+        if let Some(prev_key) = self.active_script_cam_key.take() {
+            rusti_blocks::script_persist::save_script_camera(&mut self.script_cameras, &prev_key, self.blocks_canvas.pan, self.blocks_canvas.zoom);
+        }
+        self.pending_edits.scope_override = None; self.pending_edits.script_drag_before = None;
         self.blocks_canvas.inspect_bubble = None; self.blocks_canvas.active_drag = None;
-        self.blocks_canvas.dropped_positions.clear(); self.blocks_canvas.z_order.clear();
+        self.blocks_canvas.context_menu = None; self.blocks_canvas.z_order.clear();
+        self.blocks_canvas.dropped_positions.clear(); self.blocks_canvas.layout_cache.invalidate();
         let Some(obj) = self.viewport.engine.project.objects.get(self.selected_idx) else {
             self.selected_node_id = None; self.active_script_file = None; self.active_script_blocks.clear();
             self.blocks_canvas.available_variables.clear(); self.blocks_canvas.available_objects.clear();
@@ -108,6 +108,7 @@ impl RustiEditorApp {
         self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
         self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
         self.blocks_canvas.available_sounds = sound_io::collect_sound_keys(&self.viewport.engine.project.sounds);
+        self.blocks_canvas.available_custom_blocks = custom_blocks_io::collect_custom_blocks_for_object(obj);
         self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
         self.blocks_canvas.current_object_name = obj.name.clone();
         self.blocks_canvas.is_stage_context = obj.is_stage;
@@ -115,12 +116,13 @@ impl RustiEditorApp {
         if !valid {
             self.selected_node_id = if auto_pick_script { obj.nodes.iter().find(|n| n.kind == NodeKind::Script).map(|n| n.id.clone()) } else { None };
         }
-        if let Some(n) = self.selected_node_id.as_deref().and_then(|id| obj.nodes.iter().find(|n| n.id == id)) {
-            if n.kind == NodeKind::Script {
-                let rel = n.script_file().to_string();
-                self.active_script_blocks = nodes_io::load_script_blocks(&self.project_path, &obj.name, &rel).unwrap_or_default();
-                self.active_script_file = Some(rel); return;
-            }
+        if let Some(n) = self.selected_node_id.as_deref().and_then(|id| obj.nodes.iter().find(|n| n.id == id)).filter(|n| n.kind == NodeKind::Script) {
+            let rel = n.script_file().to_string();
+            let (blks, pos) = nodes_io::load_script_with_positions(&self.project_path, &obj.name, &rel).unwrap_or_default();
+            let key = format!("{}/{}", obj.name, rel);
+            let (pan, zoom) = rusti_blocks::script_persist::load_script_camera(&self.script_cameras, &key);
+            self.blocks_canvas.pan = pan; self.blocks_canvas.zoom = zoom; self.blocks_canvas.dropped_positions = pos;
+            self.active_script_blocks = blks; self.active_script_file = Some(rel); self.active_script_cam_key = Some(key); return;
         }
         self.active_script_file = None; self.active_script_blocks.clear();
     }
@@ -138,7 +140,7 @@ impl RustiEditorApp {
         let prev_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
         match RustiProject::load_from_folder(&folder) {
             Ok(proj) => {
-                if project_changed { self.history.clear_all(); self.pending_edits.clear(); }
+                if project_changed { self.history.clear_all(); self.pending_edits.clear(); self.script_cameras.clear(); self.active_script_cam_key = None; }
                 self.selected_idx = prev_name
                     .and_then(|n| proj.objects.iter().position(|o| o.name == n))
                     .or_else(|| proj.objects.iter().position(|o| !o.is_stage))
@@ -316,6 +318,13 @@ impl eframe::App for RustiEditorApp {
                 Ok(msg) => { let p = self.project_path.clone(); self.load_folder(p, &msg); }
                 Err(e) => self.status = e,
             }
+        } else if let Some(cact) = self.blocks_canvas.take_custom_block_action() {
+            if let Some(obj_name) = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone()) {
+                match custom_blocks_io::apply_custom_block_action(&self.project_path, &obj_name, self.active_script_file.as_deref(), &mut self.active_script_blocks, &mut self.blocks_canvas.dropped_positions, &mut self.blocks_canvas.z_order, &mut self.blocks_canvas.selected_block_id, cact) {
+                    Ok(msg) => { self.refresh_selected_merged_blocks(); self.blocks_canvas.available_custom_blocks = custom_blocks_io::collect_custom_blocks_for_object(&self.viewport.engine.project.objects[self.selected_idx]); self.blocks_canvas.layout_cache.invalidate(); self.last_sig = compute_folder_signature(&self.project_path); self.status = msg; }
+                    Err(e) => self.status = e,
+                }
+            }
         }
     }
 }
@@ -326,15 +335,10 @@ fn main() -> eframe::Result<()> {
         Some(p) => (p, false),
         None => (unsaved_session::create_unsaved_temp_project(std::process::id()).expect("sesión temporal"), true),
     };
-    let init_title = if is_unsaved {
-        format!("Rusti — Sin título (no guardado) {} (OpenGL Glow)", RUSTI_EDITOR_VERSION)
-    } else {
-        format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION)
-    };
+    let init_title = if is_unsaved { format!("Rusti — Sin título (no guardado) {} (OpenGL Glow)", RUSTI_EDITOR_VERSION) } else { format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION) };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow, persist_window: false,
-        viewport: egui::ViewportBuilder::default().with_title(init_title)
-            .with_inner_size([1280.0, 720.0]).with_min_inner_size([860.0, 560.0]),
+        viewport: egui::ViewportBuilder::default().with_title(init_title).with_inner_size([1280.0, 720.0]).with_min_inner_size([860.0, 560.0]),
         ..Default::default()
     };
     eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path, is_unsaved, windowed)))))

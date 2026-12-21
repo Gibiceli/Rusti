@@ -100,6 +100,7 @@ pub fn upsert_sound_asset(
     Ok(desired)
 }
 
+#[cfg(test)]
 pub fn update_sound_asset(
     project_root: &Path,
     old_key: &str,

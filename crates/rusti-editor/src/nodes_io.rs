@@ -64,63 +64,54 @@ fn unique_node_name(nodes: &[NodeDef], base: &str) -> String {
     }
 }
 
-pub fn load_script_blocks(
-    project_root: &Path,
-    object_name: &str,
-    rel_file: &str,
-) -> Result<HashMap<String, BlockDef>, String> {
-    let dir = find_object_dir(&project_root.join("objects"), object_name)
-        .ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
+pub fn load_script_with_positions(
+    project_root: &Path, object_name: &str, rel_file: &str,
+) -> Result<(HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>), String> {
+    let dir = find_object_dir(&project_root.join("objects"), object_name).ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
     let path = dir.join(rel_file);
-    if !path.is_file() {
-        return Ok(HashMap::new());
-    }
+    if !path.is_file() { return Ok((HashMap::new(), HashMap::new())); }
     let raw = fs::read_to_string(&path).map_err(|e| format!("Error leyendo {}: {}", rel_file, e))?;
     let val: Value = serde_json::from_str(&raw).map_err(|e| format!("JSON inválido: {}", e))?;
-    Ok(parse_blocks(&val))
+    Ok((parse_blocks(&val), rusti_blocks::script_persist::parse_positions_from_json(&val)))
 }
 
-pub fn save_script_blocks(
-    project_root: &Path,
-    object_name: &str,
-    rel_file: &str,
-    blocks: &HashMap<String, BlockDef>,
-) -> Result<(), String> {
-    let dir = find_object_dir(&project_root.join("objects"), object_name)
-        .ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
-    let path = dir.join(rel_file);
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Error creando carpeta scripts: {}", e))?;
-    }
-    let existing: serde_json::Map<String, Value> = fs::read_to_string(&path)
-        .ok()
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-        .and_then(|v| v.as_object().cloned())
-        .unwrap_or_default();
+pub fn load_script_blocks(project_root: &Path, object_name: &str, rel_file: &str) -> Result<HashMap<String, BlockDef>, String> {
+    Ok(load_script_with_positions(project_root, object_name, rel_file)?.0)
+}
 
+pub fn save_script_blocks(project_root: &Path, object_name: &str, rel_file: &str, blocks: &HashMap<String, BlockDef>) -> Result<(), String> {
+    save_script_inner(project_root, object_name, rel_file, blocks, None)
+}
+
+pub fn save_script_with_positions(
+    project_root: &Path, object_name: &str, rel_file: &str,
+    blocks: &HashMap<String, BlockDef>, positions: &HashMap<String, eframe::egui::Pos2>,
+) -> Result<(), String> {
+    save_script_inner(project_root, object_name, rel_file, blocks, Some(positions))
+}
+
+fn save_script_inner(
+    project_root: &Path, object_name: &str, rel_file: &str,
+    blocks: &HashMap<String, BlockDef>, positions: Option<&HashMap<String, eframe::egui::Pos2>>,
+) -> Result<(), String> {
+    let dir = find_object_dir(&project_root.join("objects"), object_name).ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
+    let path = dir.join(rel_file);
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent).map_err(|e| format!("Error creando carpeta scripts: {}", e))?; }
+    let existing: serde_json::Map<String, Value> = fs::read_to_string(&path).ok().and_then(|r| serde_json::from_str::<Value>(&r).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default();
     let mut out = serde_json::Map::new();
     let mut ids: Vec<&String> = blocks.keys().collect();
     ids.sort();
     for id in ids {
         let blk = &blocks[id];
-        let mut obj = existing
-            .get(id)
-            .and_then(|v| v.as_object().cloned())
-            .unwrap_or_default();
-        obj.insert("opcode".to_string(), json!(blk.opcode));
-        obj.insert("next".to_string(), json!(blk.next));
-        obj.insert("parent".to_string(), json!(blk.parent));
-        obj.insert("inputs".to_string(), json!(blk.inputs));
-        obj.insert("fields".to_string(), json!(blk.fields));
-        obj.insert("shadow".to_string(), json!(blk.shadow));
-        obj.insert("topLevel".to_string(), json!(blk.top_level));
-        if blk.collapsed {
-            obj.insert("collapsed".to_string(), json!(true));
-        } else {
-            obj.remove("collapsed");
-        }
+        let mut obj = existing.get(id).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+        obj.insert("opcode".into(), json!(blk.opcode)); obj.insert("next".into(), json!(blk.next));
+        obj.insert("parent".into(), json!(blk.parent)); obj.insert("inputs".into(), json!(blk.inputs));
+        obj.insert("fields".into(), json!(blk.fields)); obj.insert("shadow".into(), json!(blk.shadow));
+        obj.insert("topLevel".into(), json!(blk.top_level));
+        if blk.collapsed { obj.insert("collapsed".into(), json!(true)); } else { obj.remove("collapsed"); }
         out.insert(id.clone(), Value::Object(obj));
     }
+    if let Some(pos) = positions { rusti_blocks::script_persist::write_positions_to_json(&mut out, blocks, pos); }
     let pretty = serde_json::to_string_pretty(&Value::Object(out)).map_err(|e| e.to_string())?;
     fs::write(&path, pretty).map_err(|e| format!("Error guardando {}: {}", rel_file, e))
 }

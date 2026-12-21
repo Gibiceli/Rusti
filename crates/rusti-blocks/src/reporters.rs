@@ -13,9 +13,15 @@ pub struct SlotDropTarget { pub parent_id: String, pub slot_name: String, pub re
 #[derive(Debug, Clone)]
 pub struct EmbeddedExprHit { pub block_id: String, pub parent_id: String, pub slot_name: String, pub rect: Rect, pub shape: BlockShape }
 #[derive(Debug, Clone, Default)]
-pub struct ExprRegistry { pub slot_targets: Vec<SlotDropTarget>, pub embedded_hits: Vec<EmbeddedExprHit>, pub join_hits: Vec<crate::join_controls::JoinControlHit>, pub branch_hits: Vec<crate::multi_branch::MultiBranchHit> }
+pub struct ExprRegistry {
+    pub slot_targets: Vec<SlotDropTarget>,
+    pub embedded_hits: Vec<EmbeddedExprHit>,
+    pub join_hits: Vec<crate::join_controls::JoinControlHit>,
+    pub branch_hits: Vec<crate::multi_branch::MultiBranchHit>,
+    pub param_chip_hits: Vec<crate::custom_blocks::ParamChipHit>,
+}
 impl ExprRegistry {
-    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); self.join_hits.clear(); self.branch_hits.clear(); }
+    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); self.join_hits.clear(); self.branch_hits.clear(); self.param_chip_hits.clear(); }
     pub fn hit_test_embedded(&self, pos: Pos2) -> Option<&EmbeddedExprHit> { self.embedded_hits.iter().rev().find(|h| h.rect.contains(pos)) }
 }
 
@@ -25,46 +31,28 @@ pub fn slot_kind_for(spec: Option<&BlockSpec>, slot: &str) -> String {
     spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot)).map(|i| i.kind.clone()).unwrap_or_else(|| "text".to_string())
 }
 pub fn slot_accepts_expr(slot_kind: &str, expr_shape: BlockShape) -> bool {
-    if matches!(slot_kind, "substack" | "field") {
-        return false;
-    }
-    match slot_kind {
-        "boolean" => expr_shape == BlockShape::Boolean,
-        _ => is_expr_shape(expr_shape),
-    }
+    if matches!(slot_kind, "substack" | "field") { return false; }
+    match slot_kind { "boolean" => expr_shape == BlockShape::Boolean, _ => is_expr_shape(expr_shape) }
 }
 
 /// Dibuja un triangulito desplegable con `egui::Painter` (sin depender del glifo Unicode `▾`).
 pub fn draw_dropdown_arrow(painter: &Painter, center: Pos2, size: f32, color: Color32) {
-    let hw = size * 0.52;
-    let hh = size * 0.32;
-    let pts = vec![
-        Pos2::new(center.x - hw, center.y - hh),
-        Pos2::new(center.x + hw, center.y - hh),
-        Pos2::new(center.x, center.y + hh),
-    ];
-    painter.add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    let (hw, hh) = (size * 0.52, size * 0.32);
+    painter.add(Shape::convex_polygon(vec![Pos2::new(center.x - hw, center.y - hh), Pos2::new(center.x + hw, center.y - hh), Pos2::new(center.x, center.y + hh)], color, Stroke::NONE));
 }
 
 /// Mide de adentro hacia afuera `(ancho, alto)` de la cabecera de `block_id`,
 /// expandiendo recursivamente para envolver cualquier reporter o booleano anidado.
-pub fn measure_block_header(
-    block_id: &str,
-    catalog: &BlockCatalog,
-    blocks: &HashMap<String, BlockDef>,
-    zoom: f32,
-    depth: usize,
-) -> (f32, f32) {
-    let Some(block) = blocks.get(block_id) else {
-        return (120.0 * zoom, 30.0 * zoom);
-    };
+pub fn measure_block_header(block_id: &str, catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>, zoom: f32, depth: usize) -> (f32, f32) {
+    let Some(block) = blocks.get(block_id) else { return (120.0 * zoom, 30.0 * zoom); };
+    if block.opcode == "procedures_definition" {
+        if let Some(d) = crate::custom_blocks::parse_proc_def_block(block_id, block, blocks) { return crate::custom_blocks::measure_def_header(&d, zoom); }
+    } else if block.opcode == "procedures_call" { return crate::custom_blocks::measure_call_header(block, catalog, blocks, zoom, depth); }
     let spec = catalog.get_block(&block.opcode);
     let shape = spec.map(|s| s.shape).unwrap_or(BlockShape::Stack);
     let is_expr = is_expr_shape(shape);
     let min_h = if is_expr { 22.0 * zoom } else { 30.0 * zoom };
-    if depth > 10 {
-        return (120.0 * zoom, min_h);
-    }
+    if depth > 10 { return (120.0 * zoom, min_h); }
 
     let pad_x = if shape == BlockShape::Boolean { 12.0 * zoom } else { 10.0 * zoom };
     let gap = 5.0 * zoom;
@@ -104,16 +92,11 @@ pub fn measure_block_header(
     ((w - gap * 0.3).max(min_w), max_h)
 }
 
-pub fn connected_expr_id(
-    block: &BlockDef,
-    slot: &str,
-    catalog: &BlockCatalog,
-    blocks: &HashMap<String, BlockDef>,
-) -> Option<String> {
+pub fn connected_expr_id(block: &BlockDef, slot: &str, catalog: &BlockCatalog, blocks: &HashMap<String, BlockDef>) -> Option<String> {
     let cid = extract_input_block_id(&block.inputs, slot)?;
     let child = blocks.get(&cid)?;
     let shape = catalog.get_block(&child.opcode).map(|s| s.shape).unwrap_or(BlockShape::Stack);
-    is_expr_shape(shape).then_some(cid)
+    (is_expr_shape(shape) || crate::custom_blocks::is_callable_expr(&child.opcode)).then_some(cid)
 }
 
 /// Dibuja la cabecera de un bloque y recursivamente todos los reporteros ovalados
@@ -132,7 +115,14 @@ pub fn paint_block_header(
     exprs: &mut ExprRegistry,
     depth: usize,
 ) {
-    if depth > 10 {
+    if depth > 10 { return; }
+    if block.opcode == "procedures_definition" {
+        if let Some(d) = crate::custom_blocks::parse_proc_def_block(block_id, block, blocks) {
+            crate::custom_blocks::paint_def_header(painter, block_id, hdr, &d, zoom, &mut exprs.param_chip_hits);
+            return;
+        }
+    } else if block.opcode == "procedures_call" {
+        crate::custom_blocks::paint_call_header(painter, block_id, block, hdr, catalog, blocks, zoom, hits, exprs, depth);
         return;
     }
     let spec = catalog.get_block(&block.opcode);
@@ -159,7 +149,7 @@ pub fn paint_block_header(
                 let sk = slot_kind_for(spec, &name);
                 if let Some(cid) = connected_expr_id(block, &name, catalog, blocks) {
                     let Some(child) = blocks.get(&cid) else { continue };
-                    let c_shape = catalog.get_block(&child.opcode).map(|s| s.shape).unwrap_or(BlockShape::Reporter);
+                    let c_shape = if crate::custom_blocks::is_callable_expr(&child.opcode) { BlockShape::Reporter } else { catalog.get_block(&child.opcode).map(|s| s.shape).unwrap_or(BlockShape::Reporter) };
                     let (cw, ch) = measure_block_header(&cid, catalog, blocks, zoom, depth + 1);
                     let cr = Rect::from_min_size(Pos2::new(x, cy - ch * 0.5), Vec2::new(cw, ch));
                     let (cf, cs) = catalog.colors_for_opcode(&child.opcode);
@@ -254,7 +244,10 @@ pub fn find_expr_drop_target(
         if !t.rect.expand(5.0).contains(pointer_pos) || subtree_ids.contains(&t.parent_id) {
             return false;
         }
-        let sk = blocks.get(&t.parent_id).map(|b| slot_kind_for(catalog.get_block(&b.opcode), &t.slot_name)).unwrap_or_default();
+        let sk = blocks.get(&t.parent_id).map(|b| {
+            if b.opcode == "procedures_call" { crate::custom_blocks::call_slot_kind(b, &t.slot_name).to_string() }
+            else { slot_kind_for(catalog.get_block(&b.opcode), &t.slot_name) }
+        }).unwrap_or_default();
         slot_accepts_expr(&sk, expr_shape)
     }).min_by(|a, b| (a.rect.width() * a.rect.height()).total_cmp(&(b.rect.width() * b.rect.height()))).cloned()
 }
@@ -273,6 +266,11 @@ pub fn draw_expr_drop_highlight(painter: &Painter, target: &SlotDropTarget, zoom
 
 /// Restaura el valor literal por defecto de un input al extraer un reporter/booleano.
 pub fn restore_default_input(parent: &mut BlockDef, slot_name: &str, catalog: &BlockCatalog) {
+    if parent.opcode == "procedures_call" {
+        if crate::custom_blocks::call_slot_kind(parent, slot_name) == "boolean" { parent.inputs.remove(slot_name); }
+        else { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
+        return;
+    }
     let spec = catalog.get_block(&parent.opcode);
     let inp = spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot_name));
     match inp.map(|i| i.kind.as_str()) {
@@ -280,15 +278,9 @@ pub fn restore_default_input(parent: &mut BlockDef, slot_name: &str, catalog: &B
         None if crate::join_controls::dynamic_slot_kind(&parent.opcode, slot_name).is_some() => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
         None if crate::multi_branch::dynamic_slot_kind(&parent.opcode, slot_name) == Some("string") => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
         None => { parent.inputs.remove(slot_name); }
-        Some("number") | Some("angle") => {
-            parent.inputs.insert(slot_name.to_string(), json!([1, [4, inp.unwrap().default]]));
-        }
-        Some("color") => {
-            parent.inputs.insert(slot_name.to_string(), json!([1, [9, inp.unwrap().default]]));
-        }
-        Some(_) => {
-            parent.inputs.insert(slot_name.to_string(), json!([1, [10, inp.unwrap().default]]));
-        }
+        Some("number") | Some("angle") => { parent.inputs.insert(slot_name.to_string(), json!([1, [4, inp.unwrap().default]])); }
+        Some("color") => { parent.inputs.insert(slot_name.to_string(), json!([1, [9, inp.unwrap().default]])); }
+        Some(_) => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, inp.unwrap().default]])); }
     }
 }
 

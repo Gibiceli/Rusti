@@ -28,8 +28,12 @@ fn drag_state(root_id: &str, blocks: &HashMap<String, BlockDef>) -> ActiveStackD
         root_id: root_id.to_string(),
         grab_offset: Vec2::ZERO,
         world_pos: Pos2::ZERO,
+        start_world_pos: Pos2::ZERO,
         subtree_ids: collect_subtree_ids(root_id, blocks),
         snap_target: None,
+        sticky_drag: false,
+        cancel_deletes_root: false,
+        started_frame: 0,
     }
 }
 

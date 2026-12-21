@@ -122,9 +122,10 @@ impl RustiEditorApp {
         }
 
         if modified {
-            match nodes_io::save_script_blocks(&self.project_path, obj_name, &rel, &self.active_script_blocks) {
+            match nodes_io::save_script_with_positions(&self.project_path, obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
                 Ok(()) => {
                     self.refresh_selected_merged_blocks();
+                    self.blocks_canvas.available_custom_blocks = crate::custom_blocks_io::collect_custom_blocks_for_object(&self.viewport.engine.project.objects[self.selected_idx]);
                     self.last_sig = compute_folder_signature(&self.project_path);
                     self.status = format!("Script guardado: {} / {}", obj_name, node.name);
                 }
@@ -210,10 +211,11 @@ impl RustiEditorApp {
                 if self.blocks_canvas.selected_block_id.as_ref().is_some_and(|id| !self.active_script_blocks.contains_key(id)) {
                     self.blocks_canvas.selected_block_id = None;
                 }
-                if let Err(e) = nodes_io::save_script_blocks(&self.project_path, &obj_name, &rel, &self.active_script_blocks) {
+                if let Err(e) = nodes_io::save_script_with_positions(&self.project_path, &obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
                     self.status = e;
                     return;
                 }
+                self.blocks_canvas.layout_cache.invalidate();
                 self.refresh_selected_merged_blocks();
                 self.last_sig = compute_folder_signature(&self.project_path);
                 self.status = format!("{}: {}", verb, label);

@@ -8,11 +8,9 @@ use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone)]
 pub struct ActiveStackDrag {
-    pub root_id: String,
-    pub grab_offset: Vec2,
-    pub world_pos: Pos2,
-    pub subtree_ids: HashSet<String>,
-    pub snap_target: Option<SnapTarget>,
+    pub root_id: String, pub grab_offset: Vec2, pub world_pos: Pos2, pub start_world_pos: Pos2,
+    pub subtree_ids: HashSet<String>, pub snap_target: Option<SnapTarget>,
+    pub sticky_drag: bool, pub cancel_deletes_root: bool, pub started_frame: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -212,13 +210,8 @@ pub fn find_tail_info(
     }
 }
 
-pub fn is_cap_bottom(block: &BlockDef, catalog: &BlockCatalog) -> bool {
-    block.opcode == "control_forever" || catalog.get_block(&block.opcode).is_some_and(|s| s.shape == BlockShape::Cap)
-}
-
-pub fn block_shape(block: &BlockDef, catalog: &BlockCatalog) -> BlockShape {
-    catalog.get_block(&block.opcode).map(|s| s.shape).unwrap_or(BlockShape::Stack)
-}
+pub fn is_cap_bottom(block: &BlockDef, catalog: &BlockCatalog) -> bool { block.opcode == "control_forever" || catalog.get_block(&block.opcode).is_some_and(|s| s.shape == BlockShape::Cap) }
+pub fn block_shape(block: &BlockDef, catalog: &BlockCatalog) -> BlockShape { catalog.get_block(&block.opcode).map(|s| s.shape).unwrap_or(BlockShape::Stack) }
 
 /// Desconecta `id` de su `parent` (o de `SUBSTACK`/`SUBSTACK2`) y lo convierte en pila `top_level`.
 pub fn detach_block(id: &str, blocks: &mut HashMap<String, BlockDef>) -> bool {
@@ -289,7 +282,7 @@ pub fn begin_drag_from_hit(
     let subtree_ids = collect_subtree_ids(&hit.id, blocks);
     bring_to_front(z_order, &hit.id);
     *selected_block_id = Some(hit.id.clone());
-    (ActiveStackDrag { root_id: hit.id, grab_offset, world_pos, subtree_ids, snap_target: None }, detached)
+    (ActiveStackDrag { root_id: hit.id, grab_offset, world_pos, start_world_pos: world_pos, subtree_ids, snap_target: None, sticky_drag: false, cancel_deletes_root: false, started_frame: 0 }, detached)
 }
 
 /// Intenta iniciar el arrastre de una pila (o un solo bloque si `single_only` es `true`, p. ej. `Alt`).
@@ -341,9 +334,10 @@ pub fn finish_drag(
     let snapped = active.snap_target.as_ref().is_some_and(|t| {
         snap::apply_snap(&active.root_id, t, blocks, dropped_positions, z_order, catalog)
     });
+    let moved = (active.world_pos - active.start_world_pos).length_sq() > 0.01;
     if !snapped {
         dropped_positions.insert(active.root_id.clone(), active.world_pos);
         bring_to_front(z_order, &active.root_id);
     }
-    snapped
+    snapped || moved || active.cancel_deletes_root
 }

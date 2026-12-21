@@ -1,4 +1,5 @@
 use crate::canvas::BlocksCanvas;
+use crate::canvas_drag;
 use crate::catalog::{BlockCatalog, BlockShape};
 use crate::collapse;
 use crate::context_menu;
@@ -6,7 +7,6 @@ use crate::drag;
 use crate::inline_inputs::InputSlotHit;
 use crate::layout::BlockLayout;
 use crate::layout_cache;
-use crate::ops;
 use crate::palette;
 use crate::quick_add;
 use crate::reporters::{self, ExprRegistry, SlotDropTarget};
@@ -86,6 +86,7 @@ pub fn finish_frame_interactions(
     ctx: &egui::Context,
     catalog: &BlockCatalog,
     blocks: &mut HashMap<String, BlockDef>,
+    layouts_by_stack: &[(String, Vec<BlockLayout>)],
     canvas_rect: Rect,
     palette_rect: Rect,
     palette_snap: Option<&SnapTarget>,
@@ -105,37 +106,17 @@ pub fn finish_frame_interactions(
         modified = true;
     }
 
-    let drag_ptr = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
+    let drag_ptr = ctx.pointer_hover_pos().or_else(|| ctx.pointer_interact_pos());
     let over_trash = canvas.active_drag.is_some() && drag_ptr.is_some_and(|p| palette_rect.contains(p));
     if over_trash {
         let fg = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("rusti_trash_overlay")));
         context_menu::draw_trash_overlay(&fg, palette_rect);
     }
-    if canvas.active_drag.is_some() && ctx.input(|i| i.pointer.any_released()) {
-        if let Some(active) = canvas.active_drag.take() {
-            if over_trash {
-                if ops::delete_stack(&active.root_id, blocks, &mut canvas.dropped_positions, &mut canvas.z_order) > 0 {
-                    modified = true;
-                }
-                if canvas.selected_block_id.as_deref() == Some(active.root_id.as_str()) {
-                    canvas.selected_block_id = None;
-                }
-            } else if let Some(ed) = expr_drop {
-                reporters::apply_expr_drop(
-                    &active.root_id, ed, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, active.world_pos,
-                );
-                modified = true;
-            } else if drag::finish_drag(active, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, catalog) {
-                modified = true;
-            }
-            canvas.layout_cache.invalidate();
-        }
+    let (drag_mod, _) = canvas_drag::handle_active_drag_events(canvas, ctx, blocks, catalog, over_trash, expr_drop);
+    if drag_mod {
+        modified = true;
     }
-    if context_menu::apply_context_action(
-        ctx, &mut canvas.context_menu, blocks, catalog,
-        &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
-    ) {
-        canvas.layout_cache.invalidate();
+    if canvas_drag::resolve_context_menu_sticky(canvas, ctx, layouts_by_stack, blocks, catalog) {
         modified = true;
     }
     if let Some(opcode) = canvas.dragging_opcode.clone() {
@@ -169,6 +150,13 @@ pub fn finish_frame_interactions(
     if crate::variables_ui::handle_var_drag_and_drop(
         ctx, &mut canvas.dragging_var_name, canvas_rect, canvas.pan, canvas.zoom, catalog,
         expr_drop, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
+    ) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
+    if crate::custom_blocks_modal::handle_custom_drag_drop(
+        ctx, &mut canvas.custom_blocks_ui.dragging, canvas_rect, canvas.pan, canvas.zoom, catalog,
+        palette_snap, expr_drop, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
     ) {
         canvas.layout_cache.invalidate();
         modified = true;
