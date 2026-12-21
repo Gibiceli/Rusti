@@ -276,6 +276,7 @@
     "topLevel": false
   },
   "m_loop": {
+    "collapsed": true,
     "fields": {},
     "inputs": {
       "SUBSTACK": [

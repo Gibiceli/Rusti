@@ -163,6 +163,7 @@ mod tests {
                 fields: HashMap::new(),
                 shadow: false,
                 top_level: true,
+                collapsed: false,
             },
         )]);
         let mut exprs = ExprRegistry::default();

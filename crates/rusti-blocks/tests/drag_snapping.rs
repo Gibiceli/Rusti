@@ -19,6 +19,7 @@ fn mk(opcode: &str, parent: Option<&str>, next: Option<&str>, top_level: bool) -
         fields: HashMap::new(),
         top_level,
         shadow: false,
+        collapsed: false,
     }
 }
 

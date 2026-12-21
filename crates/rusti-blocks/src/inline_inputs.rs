@@ -306,7 +306,7 @@ mod tests {
         let mut blocks = HashMap::from([("b1".into(), BlockDef {
             opcode: "motion_movesteps".into(), next: None, parent: None,
             inputs: HashMap::from([("STEPS".into(), json!([1, [4, "10"]]))]),
-            fields: HashMap::new(), shadow: false, top_level: true,
+            fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
         })]);
         apply_inline_value(&mut blocks, "b1", "STEPS", false, InlineKind::Number, "42");
         assert_eq!(blocks["b1"].inputs["STEPS"], json!([1, [4, "42"]]));

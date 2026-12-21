@@ -274,6 +274,7 @@ mod tests {
             fields: HashMap::new(),
             shadow: false,
             top_level: top,
+            collapsed: false,
         }
     }
 

@@ -134,6 +134,7 @@ pub fn merge_script_blocks(
                 fields: blk.fields.clone(),
                 top_level: blk.top_level,
                 shadow: blk.shadow,
+                collapsed: blk.collapsed,
             },
         );
     }

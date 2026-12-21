@@ -24,8 +24,8 @@ use history_sync::PendingEdits;
 use inspector::show_inspector;
 use object_tree::{ObjectAction, ObjectTreeState};
 use project_io::{
-    compute_folder_signature, empty_fallback_project, launch_external_player, parse_args,
-    pick_rusti_folder, stop_external_player,
+    compute_folder_signature, empty_fallback_project, parse_args, pick_rusti_folder,
+    stop_external_player,
 };
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::nodes::load_and_merge_extra_scripts;
@@ -58,6 +58,7 @@ pub(crate) struct RustiEditorApp {
     pub last_sig: u64,
     pub last_poll: Instant,
     pub external_player: Option<Child>,
+    pub external_build_rx: Option<std::sync::mpsc::Receiver<Result<(Child, u32), String>>>,
     pub windowed: bool,
     pub startup_frames: u8,
     pub status: String,
@@ -82,7 +83,7 @@ impl RustiEditorApp {
             history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
             active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
-            last_poll: Instant::now(), external_player: None, windowed, startup_frames: 0, status,
+            last_poll: Instant::now(), external_player: None, external_build_rx: None, windowed, startup_frames: 0, status,
         };
         app.sync_active_script(true);
         app
@@ -197,9 +198,13 @@ impl RustiEditorApp {
     }
 
     fn launch_external(&mut self) {
-        self.status = match launch_external_player(&self.project_path, &mut self.external_player) {
-            Ok(pid) => format!("Player externo {} (PID {})", RUSTI_EDITOR_VERSION, pid), Err(e) => e,
-        };
+        self.status = external_player::trigger_async_launch(&self.project_path, &mut self.external_player, &mut self.external_build_rx, RUSTI_EDITOR_VERSION);
+    }
+
+    fn poll_external_player(&mut self, ctx: &egui::Context) {
+        if let Some(msg) = external_player::poll_async_launch(ctx, &mut self.external_player, &mut self.external_build_rx, RUSTI_EDITOR_VERSION) {
+            self.status = msg;
+        }
     }
 
     fn show_top_bar(&mut self, ctx: &egui::Context) {
@@ -245,6 +250,7 @@ impl eframe::App for RustiEditorApp {
             self.startup_frames += 1;
         }
         self.poll_mcp_live_reload();
+        self.poll_external_player(ctx);
         ctx.request_repaint_after(Duration::from_millis(600));
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
         self.poll_edit_shortcuts(ctx);

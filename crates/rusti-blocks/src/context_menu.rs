@@ -12,6 +12,7 @@ pub struct BlockContextMenu {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextAction {
+    ToggleCollapse,
     DuplicateStack,
     DeleteSingle,
     DeleteStack,
@@ -22,6 +23,7 @@ pub fn show_context_menu(
     ctx: &Context,
     menu: &mut Option<BlockContextMenu>,
     has_next: bool,
+    collapse_label: Option<&str>,
 ) -> Option<(String, ContextAction)> {
     let active = menu.clone()?;
     let mut chosen: Option<ContextAction> = None;
@@ -36,6 +38,13 @@ pub fn show_context_menu(
                 .inner_margin(6.0)
                 .show(ui, |ui| {
                     ui.set_min_width(168.0);
+                    if let Some(lbl) = collapse_label {
+                        if ui.button(lbl).clicked() {
+                            chosen = Some(ContextAction::ToggleCollapse);
+                            close = true;
+                        }
+                        ui.separator();
+                    }
                     let dup_label = if has_next { "Duplicar pila" } else { "Duplicar bloque" };
                     if ui.button(dup_label).clicked() {
                         chosen = Some(ContextAction::DuplicateStack);
@@ -70,18 +79,37 @@ pub fn apply_context_action(
     ctx: &Context,
     menu: &mut Option<BlockContextMenu>,
     blocks: &mut HashMap<String, BlockDef>,
+    catalog: &crate::catalog::BlockCatalog,
     dropped_positions: &mut HashMap<String, Pos2>,
     z_order: &mut Vec<String>,
     selected_block_id: &mut Option<String>,
 ) -> bool {
-    let has_next = menu
+    let (has_next, collapse_label) = menu
         .as_ref()
         .and_then(|m| blocks.get(&m.block_id))
-        .is_some_and(|b| b.next.is_some());
-    let Some((bid, action)) = show_context_menu(ctx, menu, has_next) else {
+        .map(|b| {
+            let shape = catalog
+                .get_block(&b.opcode)
+                .map(|s| s.shape)
+                .unwrap_or(crate::catalog::BlockShape::Stack);
+            let lbl = if crate::collapse::is_collapsible(shape) {
+                match (shape, b.collapsed) {
+                    (crate::catalog::BlockShape::Hat, true) => Some("Expandir pila"),
+                    (crate::catalog::BlockShape::Hat, false) => Some("Plegar pila"),
+                    (_, true) => Some("Expandir bloque"),
+                    (_, false) => Some("Plegar bloque"),
+                }
+            } else {
+                None
+            };
+            (b.next.is_some(), lbl)
+        })
+        .unwrap_or((false, None));
+    let Some((bid, action)) = show_context_menu(ctx, menu, has_next, collapse_label) else {
         return false;
     };
     match action {
+        ContextAction::ToggleCollapse => crate::collapse::toggle_collapsed(&bid, blocks, catalog),
         ContextAction::DuplicateStack => {
             let origin = dropped_positions
                 .get(&bid)

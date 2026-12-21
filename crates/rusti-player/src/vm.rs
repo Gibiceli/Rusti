@@ -1144,6 +1144,7 @@ impl RustiEngine {
                 fields: fields.clone(),
                 shadow: false,
                 top_level: true,
+                collapsed: false,
             },
         );
         let val = scratch.eval_reporter(sprite_idx, &temp_id);

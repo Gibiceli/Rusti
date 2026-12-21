@@ -124,7 +124,7 @@ fn spec_slot_info<'a>(spec: &'a BlockSpec, slot: &str) -> (&'a str, &'a str) {
         .unwrap_or(("text", ""))
 }
 
-fn measure_spec_width(
+pub fn measure_spec_width(
     painter: &Painter,
     spec: &BlockSpec,
     font: &FontId,
@@ -163,7 +163,7 @@ fn measure_spec_width(
     x + 8.0 * zoom
 }
 
-fn paint_spec_preview(
+pub fn paint_spec_preview(
     painter: &Painter,
     hdr: Rect,
     spec: &BlockSpec,
@@ -255,6 +255,7 @@ pub fn instantiate_block(spec: &BlockSpec, blocks: &mut HashMap<String, BlockDef
             fields,
             shadow: false,
             top_level: true,
+            collapsed: false,
         },
     );
     id
@@ -269,7 +270,7 @@ fn next_unique_block_id(blocks: &HashMap<String, BlockDef>) -> String {
     }
 }
 
-fn draw_palette_block_shape(
+pub fn draw_palette_block_shape(
     painter: &Painter,
     body_rect: Rect,
     spec: &BlockSpec,

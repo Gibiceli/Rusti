@@ -95,15 +95,15 @@ mod tests {
             ("back_stack".into(), BlockDef {
                 opcode: "motion_movesteps".into(), next: None, parent: None,
                 inputs: HashMap::from([("STEPS".into(), json!([2, "back_rep"]))]),
-                fields: HashMap::new(), shadow: false, top_level: true,
+                fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
             }),
             ("back_rep".into(), BlockDef {
                 opcode: "motion_xposition".into(), next: None, parent: Some("back_stack".into()),
-                inputs: HashMap::new(), fields: HashMap::new(), shadow: false, top_level: false,
+                inputs: HashMap::new(), fields: HashMap::new(), shadow: false, top_level: false, collapsed: false,
             }),
             ("front_stack".into(), BlockDef {
                 opcode: "looks_show".into(), next: None, parent: None,
-                inputs: HashMap::new(), fields: HashMap::new(), shadow: false, top_level: true,
+                inputs: HashMap::new(), fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
             }),
         ]);
         let dropped = HashMap::from([

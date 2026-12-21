@@ -6,7 +6,7 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
-pub use crate::external_player::{launch_external_player, stop_external_player};
+pub use crate::external_player::stop_external_player;
 
 pub fn pick_rusti_folder() -> Option<PathBuf> {
     rfd::FileDialog::new()

@@ -68,6 +68,7 @@ pub fn encode_script_snapshot(
                 "fields": b.fields,
                 "shadow": b.shadow,
                 "topLevel": b.top_level,
+                "collapsed": b.collapsed,
             }),
         );
     }

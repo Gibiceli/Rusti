@@ -32,16 +32,22 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
   - Overlay `Hitboxes ON (H)` en `renderer.rs` renderizado por malla + contorno sobre la misma transformación de cámara, rotación, zoom, pivote y escala que los sprites (`box`, `circle`, `capsule`, `pixel_perfect`).
   - Precisión geométrica 1:1 en `physics.rs` (núcleo Minkowski exacto para todos los pares `box`/`circle`/`capsule` con `offset` y `size_pct`), métricas lógicas exactas de SVG/textura (`costume_metrics.rs`) y ajuste 1:1 sin márgenes invisibles en `examples/demo_test_v019` + tests estrictos de frontera `±1 px`, paridad visual-física y simulación completa.
   - Motor de historial independiente (`history.rs`, tope de 80 pasos por scope `Script`/`Hitbox`/`Inspector` con pasos atómicos) + menú superior `Edición` (`Ctrl+Z`, `Ctrl+Y`/`Ctrl+Shift+Z`, `Ctrl+D`, `Supr`) con protección de escritura en `TextEdit`.
-- [ ] **Tarea 1.10 — Escalabilidad del lienzo visual (`rusti-blocks`):** caché de layout + *viewport culling*, zoom al cursor con rueda, pan con **clic central** o **`Espacio + arrastrar`** (solo cuando ningún `TextEdit` tenga foco), plegado (*collapse*) de bloques Hat/C y **Quick Add por teclado** (`Tab` o `Ctrl+Espacio`) para buscar e insertar bloques sin tocar la paleta.
+- [x] **Tarea 1.10 — Escalabilidad del lienzo visual (`rusti-blocks`):** caché de layout + *viewport culling*, zoom al cursor con rueda, pan con **clic central** o **`Espacio + arrastrar`** (solo cuando ningún `TextEdit` tenga foco), plegado (*collapse*) de bloques Hat/C y **Quick Add por teclado** (`Tab` o `Ctrl+Espacio`) para buscar e insertar bloques sin tocar la paleta.
+- [x] **Parche 1.10b — Pulido visual de Quick Add, iconos de plegado vectoriales, versión sincronizada (`v0.1.10b`) y `Play Externo` asíncrono:**
+  - Quick Add renderiza **vistas previas reales de bloques Scratch** (misma geometría y colores de la paleta), sustituye glifos `↑/↓` faltantes por texto legible y fija altura mínima/scroll (`constrain(true)`) para que nunca se encoja a 2 filas.
+  - Botón de plegado `▾`/`▸` dibujado con **triángulo vectorial** (sin cuadros faltantes de fuente) y posicionado **junto al texto del encabezado** en vez del extremo derecho en bloques C anchos.
+  - `rusti_player::RUSTI_VERSION` actualizado a `"v0.1.10b"` como fuente única para `rusti-editor` y `rusti-player`.
+  - `Play Externo (F5)` recompila `rusti-player` en segundo plano (sin congelar la interfaz del editor al primer lanzamiento).
 - [ ] **Tarea 1.11 — Exportador de juego standalone (`Exportar` en barra superior):** añadir botón "Exportar juego" que empaquete `rusti-player.exe` (sin el editor) + los archivos del proyecto `.rusti` en una carpeta lista para distribuir (y opción `.zip`), abriendo directamente el juego al hacer doble clic sin pasar argumentos CLI.
 
 ---
 
 ## Fase 2 — Bloque A: Núcleo de Juego 2D (`crates/rusti-player`)
 
-- [ ] **Tarea 2.1 — Pool de instancias/clones (`HashMap<u64, Instance>`), jerarquía de hijos, múltiples Hitboxes nombradas y Sistema de Eventos v2:**
+- [ ] **Tarea 2.1 — Pool de instancias/clones (`HashMap<u64, Instance>`), Plantillas e Instancias estilo GameMaker, múltiples Hitboxes nombradas y Sistema de Eventos v2:**
+  - Modelo de **Plantillas e Instancias estilo GameMaker**: cada objeto del árbol actúa como una plantilla reutilizable con la opción `instanciar al iniciar escena`, pudiendo invocarse dinámicamente por bloques (`instance_create`) aunque no esté colocado inicialmente en escena.
   - `instance_create`, `instance_destroy`, `instance_exists`, `instance_count`, `depth`, `tags`, variables locales por instancia y Hats de ciclo de vida (`event_on_create`, `event_on_step`, `event_on_destroy`) con cola diferida al final del tick (sin `Rc`/`RefCell`).
-  - Hijos ligeros por ID (`parent_id: Option<u64>`, `local_offset`, `inherit_rotation`, `destroy_with_parent`) con prevención de ciclos, pase padre→hijo por niveles/BFS desde raíces (`parent_id.is_none()`) para jerarquías multinivel (ej. Jefe → Brazo → Hitbox) y cascada opcional al destruir el padre.
+  - Hijos ligeros por ID **estrictamente opcionales** (`parent_id: Option<u64>`, `local_offset`, `inherit_rotation`, `destroy_with_parent`) con prevención de ciclos, pase padre→hijo por niveles/BFS desde raíces (`parent_id.is_none()`) para jerarquías multinivel (ej. Jefe → Brazo → Hitbox) y cascada opcional al destruir el padre.
   - Soporte de múltiples nodos `Hitbox` nombrados por objeto (activables/desactivables en runtime para hurtbox + hitboxes de ataque/sensores) preservando `object.json["hitbox"]` para `rusti-mcp`.
   - **Sistema de Eventos v2:** gestor en la categoría Eventos (`+ Crear evento`, renombrar propagando a todos los scripts, borrar), `emitir [evento] con datos (valor)`, `emitir [evento] a [objetivo / ID / tag]`, `emitir y esperar` (con `return` opcional) y reportero `datos recibidos`.
 - [ ] **Tarea 2.2 — Bloques de Matemática 2D, Control avanzado y Texto:**
@@ -74,4 +80,5 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 - [ ] **Tarea 4.5 — Múltiples Escenas (Rooms) con capas por `depth`:** añadir `rooms/<nombre>.room.json` con resolución configurable (`640×480`, `1280×720`, etc.), lista de capas (`Background`, `Tilemap`, `Instances`, `GUI`) y opcode `room_goto`.
 - [ ] **Tarea 4.6 — Editor nativo de Escenas (Rooms) en `rusti-editor`:** crear/editar salas, configurar resolución, gestionar capas por `depth` y colocar/mover instancias iniciales visualmente.
 - [ ] **Tarea 4.7 — Editor nativo de Tilemap tipo GameMaker en `rusti-editor`:** paleta de tilesets de imagen (recorte por grid + flip/mirror/rotate) y herramientas de pintura (brocha, goma, relleno) por capa.
+- [ ] **Tarea 4.8 (Futura) — Compilador AOT Bloques → Rust (`.rs` → `.exe`):** una vez el catálogo de bloques esté estable, transpilar los scripts de bloques a código Rust nativo para compilar ejecutables finales `.exe` de máximo rendimiento sin overhead de VM.
 

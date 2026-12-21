@@ -1,24 +1,32 @@
 pub mod bubble;
 pub mod canvas;
+pub mod canvas_paint;
 pub mod catalog;
+pub mod collapse;
 pub mod context_menu;
 pub mod drag;
 pub mod hit_test;
 pub mod inline_inputs;
 pub mod key_picker;
 pub mod layout;
+pub mod layout_cache;
 pub mod object_drop;
 pub mod ops;
 pub mod palette;
+pub mod quick_add;
 pub mod reporters;
 pub mod shapes;
 pub mod snap;
 pub mod variables_ui;
+pub mod viewport_nav;
 
 pub use bubble::{BubbleRequest, InspectBubble};
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
 pub use variables_ui::{VariableAction, VariableItem};
+
+#[cfg(test)]
+mod canvas_tests;
 
 #[cfg(test)]
 mod tests {
@@ -99,22 +107,22 @@ mod tests {
             ("k1".into(), BlockDef {
                 opcode: "sensing_keypressed".into(), next: None, parent: Some("or1".into()),
                 inputs: HashMap::from([("KEY_OPTION".into(), json!([1, [10, "d"]]))]),
-                fields: HashMap::new(), shadow: false, top_level: false,
+                fields: HashMap::new(), shadow: false, top_level: false, collapsed: false,
             }),
             ("or1".into(), BlockDef {
                 opcode: "operator_or".into(), next: None, parent: Some("if1".into()),
                 inputs: HashMap::from([("OPERAND1".into(), json!([2, "k1"]))]),
-                fields: HashMap::new(), shadow: false, top_level: false,
+                fields: HashMap::new(), shadow: false, top_level: false, collapsed: false,
             }),
             ("if1".into(), BlockDef {
                 opcode: "control_if".into(), next: None, parent: None,
                 inputs: HashMap::from([("CONDITION".into(), json!([2, "or1"]))]),
-                fields: HashMap::new(), shadow: false, top_level: true,
+                fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
             }),
             ("k2".into(), BlockDef {
                 opcode: "sensing_keypressed".into(), next: None, parent: None,
                 inputs: HashMap::from([("KEY_OPTION".into(), json!([1, [10, "a"]]))]),
-                fields: HashMap::new(), shadow: false, top_level: true,
+                fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
             }),
         ]);
         let (w_nested, h_nested) = reporters::measure_block_header("if1", &cat, &blocks, 1.0, 0);

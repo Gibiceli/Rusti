@@ -11,6 +11,7 @@ pub struct BlockLayout {
     pub id: String,
     pub pos: Pos2,
     pub width: f32,
+    pub header_content_w: f32,
     pub header_h: f32,
     pub shape: BlockShape,
     pub is_cap_bottom: bool,
@@ -19,6 +20,8 @@ pub struct BlockLayout {
     pub total_h: f32,
     pub sub1: Vec<BlockLayout>,
     pub sub2: Vec<BlockLayout>,
+    pub collapsed: bool,
+    pub collapsed_count: usize,
 }
 
 /// Pase de layout recursivo puro sobre `HashMap<String, BlockDef>`.
@@ -81,6 +84,13 @@ fn layout_stack_inner(
         let spec = catalog.get_block(&block.opcode);
         let shape = spec.map(|s| s.shape).unwrap_or(BlockShape::Stack);
         let is_cap_bottom = shape == BlockShape::Cap || block.opcode == "control_forever";
+        let collapsible = crate::collapse::is_collapsible(shape);
+        let is_collapsed = collapsible && block.collapsed;
+        let collapsed_count = if is_collapsed {
+            crate::collapse::count_collapsed_children(&id, shape, blocks)
+        } else {
+            0
+        };
 
         if shape == BlockShape::Hat {
             cursor.y += m.hat_h;
@@ -94,13 +104,24 @@ fn layout_stack_inner(
         } else {
             measured_h.max(base_header_h)
         };
+        let extra_toggle_w = if collapsible { 20.0 * zoom } else { 0.0 };
         let mut width = if crate::reporters::is_expr_shape(shape) {
             measured_w
         } else {
-            (base_w - (depth as f32) * 8.0 * zoom).max(measured_w).max(168.0 * zoom)
+            (base_w - (depth as f32) * 8.0 * zoom)
+                .max(measured_w + extra_toggle_w)
+                .max(168.0 * zoom)
         };
 
-        let (sub1, sub1_h, sub2, sub2_h, total_h) = match shape {
+        let (sub1, sub1_h, sub2, sub2_h, total_h) = if is_collapsed {
+            let summary = if collapsed_count > 0 || matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
+                crate::collapse::collapsed_summary_h(zoom)
+            } else {
+                0.0
+            };
+            (Vec::new(), 0.0, Vec::new(), 0.0, header_h + summary)
+        } else {
+            match shape {
             BlockShape::CBlock => {
                 let mut s1 = Vec::new();
                 let mut s1_cursor = Pos2::new(pos.x + m.c_col_w, pos.y + header_h);
@@ -169,10 +190,11 @@ fn layout_stack_inner(
                 (s1, c1_h, s2, c2_h, total)
             }
             _ => (Vec::new(), 0.0, Vec::new(), 0.0, header_h),
+            }
         };
 
         // Si un bloque C envuelve hijos más anchos, estira también el ancho del brazo C.
-        if matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
+        if !is_collapsed && matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
             let max_child_w = sub1
                 .iter()
                 .chain(sub2.iter())
@@ -187,6 +209,7 @@ fn layout_stack_inner(
             id: id.clone(),
             pos,
             width,
+            header_content_w: measured_w,
             header_h,
             shape,
             is_cap_bottom,
@@ -195,9 +218,14 @@ fn layout_stack_inner(
             total_h,
             sub1,
             sub2,
+            collapsed: is_collapsed,
+            collapsed_count,
         });
 
         cursor.y += total_h;
+        if shape == BlockShape::Hat && is_collapsed {
+            break;
+        }
         *cur_id = block.next.clone();
     }
 
@@ -226,6 +254,7 @@ mod tests {
             fields: HashMap::new(),
             shadow: false,
             top_level: false,
+            collapsed: false,
         }
     }
 

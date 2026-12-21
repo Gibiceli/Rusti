@@ -1,0 +1,276 @@
+use crate::canvas::BlocksCanvas;
+use crate::catalog::{BlockCatalog, BlockShape};
+use crate::collapse;
+use crate::context_menu;
+use crate::drag;
+use crate::inline_inputs::InputSlotHit;
+use crate::layout::BlockLayout;
+use crate::layout_cache;
+use crate::ops;
+use crate::palette;
+use crate::quick_add;
+use crate::reporters::{self, ExprRegistry, SlotDropTarget};
+use crate::shapes;
+use crate::snap::{self, SnapTarget};
+use crate::viewport_nav;
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Rounding, Stroke, Ui, Vec2};
+use rusti_player::project::BlockDef;
+use std::collections::HashMap;
+
+/// Barra superior del lienzo (título, zoom +/- anclado al centro y categorías).
+pub fn show_canvas_header(
+    canvas: &mut BlocksCanvas,
+    ui: &mut Ui,
+    catalog: &BlockCatalog,
+    title: &str,
+    block_count: usize,
+) {
+    ui.horizontal(|ui| {
+        ui.strong(title);
+        ui.separator();
+        ui.label(format!("{} bloques", block_count));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui.small_button("Reset vista").clicked() {
+                canvas.pan = Vec2::new(32.0, 28.0);
+                canvas.zoom = 1.0;
+            }
+            if ui.small_button("+").clicked() {
+                zoom_around_center(canvas, 1.15);
+            }
+            ui.label(format!("{:.0}%", canvas.zoom * 100.0));
+            if ui.small_button("-").clicked() {
+                zoom_around_center(canvas, 1.0 / 1.15);
+            }
+        });
+    });
+    ui.separator();
+    ui.horizontal_wrapped(|ui| {
+        for cat in &catalog.categories {
+            let sample = catalog
+                .blocks_in_category(&cat.id)
+                .first()
+                .map(|b| b.opcode.as_str())
+                .unwrap_or("");
+            let (fill, _) = catalog.colors_for_opcode(sample);
+            let btn = egui::Button::new(egui::RichText::new(&cat.name).size(11.0).color(Color32::WHITE))
+                .fill(if canvas.selected_category == cat.id {
+                    fill
+                } else {
+                    fill.gamma_multiply(0.55)
+                })
+                .rounding(Rounding::same(5.0));
+            if ui.add(btn).clicked() {
+                canvas.selected_category = cat.id.clone();
+            }
+        }
+    });
+    ui.add_space(4.0);
+}
+
+fn zoom_around_center(canvas: &mut BlocksCanvas, factor: f32) {
+    if canvas.last_canvas_rect.is_positive() {
+        let anchor = canvas.last_canvas_rect.center();
+        let (np, nz) =
+            viewport_nav::zoom_at_cursor(canvas.last_canvas_rect.min, canvas.pan, canvas.zoom, anchor, factor);
+        canvas.pan = np;
+        canvas.zoom = nz;
+    } else {
+        canvas.zoom = (canvas.zoom * factor).clamp(viewport_nav::MIN_ZOOM, viewport_nav::MAX_ZOOM);
+    }
+}
+
+/// Finaliza drops de pila, paleta, variables, menú contextual y Quick Add tras pintar el lienzo.
+#[allow(clippy::too_many_arguments)]
+pub fn finish_frame_interactions(
+    canvas: &mut BlocksCanvas,
+    ctx: &egui::Context,
+    catalog: &BlockCatalog,
+    blocks: &mut HashMap<String, BlockDef>,
+    canvas_rect: Rect,
+    palette_rect: Rect,
+    palette_snap: Option<&SnapTarget>,
+    expr_drop: Option<&SlotDropTarget>,
+) -> bool {
+    let mut modified = false;
+    let var_names: Vec<String> = canvas.available_variables.iter().map(|v| v.name.clone()).collect();
+    if canvas.inline_inputs.show_active_editor(
+        ctx,
+        blocks,
+        &var_names,
+        &canvas.available_objects,
+        &canvas.current_object_name,
+    ) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
+
+    let drag_ptr = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
+    let over_trash = canvas.active_drag.is_some() && drag_ptr.is_some_and(|p| palette_rect.contains(p));
+    if over_trash {
+        let fg = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("rusti_trash_overlay")));
+        context_menu::draw_trash_overlay(&fg, palette_rect);
+    }
+    if canvas.active_drag.is_some() && ctx.input(|i| i.pointer.any_released()) {
+        if let Some(active) = canvas.active_drag.take() {
+            if over_trash {
+                if ops::delete_stack(&active.root_id, blocks, &mut canvas.dropped_positions, &mut canvas.z_order) > 0 {
+                    modified = true;
+                }
+                if canvas.selected_block_id.as_deref() == Some(active.root_id.as_str()) {
+                    canvas.selected_block_id = None;
+                }
+            } else if let Some(ed) = expr_drop {
+                reporters::apply_expr_drop(
+                    &active.root_id, ed, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, active.world_pos,
+                );
+                modified = true;
+            } else if drag::finish_drag(active, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, catalog) {
+                modified = true;
+            }
+            canvas.layout_cache.invalidate();
+        }
+    }
+    if context_menu::apply_context_action(
+        ctx, &mut canvas.context_menu, blocks, catalog,
+        &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
+    ) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
+    if let Some(opcode) = canvas.dragging_opcode.clone() {
+        let pointer_pos = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());
+        if let Some(pos) = pointer_pos {
+            palette::draw_drag_ghost(ctx, catalog, &opcode, pos, canvas.zoom);
+        }
+        if ctx.input(|i| i.pointer.any_released()) {
+            if let Some(pos) = pointer_pos.filter(|p| canvas_rect.contains(*p)) {
+                if let Some(spec) = catalog.get_block(&opcode) {
+                    let new_id = palette::instantiate_block(spec, blocks);
+                    let wp = viewport_nav::screen_to_world(canvas_rect.min, canvas.pan, canvas.zoom, pos);
+                    if let Some(ed) = expr_drop {
+                        reporters::apply_expr_drop(
+                            &new_id, ed, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, wp,
+                        );
+                    } else if !palette_snap.is_some_and(|t| {
+                        snap::apply_snap(&new_id, t, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, catalog)
+                    }) {
+                        canvas.dropped_positions.insert(new_id.clone(), wp);
+                        drag::bring_to_front(&mut canvas.z_order, &new_id);
+                    }
+                    canvas.selected_block_id = Some(new_id);
+                    canvas.layout_cache.invalidate();
+                    modified = true;
+                }
+            }
+            canvas.dragging_opcode = None;
+        }
+    }
+    if crate::variables_ui::handle_var_drag_and_drop(
+        ctx, &mut canvas.dragging_var_name, canvas_rect, canvas.pan, canvas.zoom, catalog,
+        expr_drop, blocks, &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
+    ) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
+    if quick_add::show_quick_add_popup(
+        ctx, &mut canvas.quick_add, catalog, blocks,
+        &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
+    ) {
+        canvas.layout_cache.invalidate();
+        modified = true;
+    }
+    modified
+}
+
+/// Pinta las layouts de una pila aplicando viewport culling por bloque y registrando
+/// hits de inputs, reporteros anidados y botones de plegado (`▸`/`▾`).
+#[allow(clippy::too_many_arguments)]
+pub fn paint_layouts(
+    painter: &Painter,
+    viewport: Rect,
+    catalog: &BlockCatalog,
+    blocks: &HashMap<String, BlockDef>,
+    layouts: &[BlockLayout],
+    zoom: f32,
+    inline_hits: &mut Vec<InputSlotHit>,
+    exprs: &mut ExprRegistry,
+    collapse_hits: &mut Vec<(String, Rect)>,
+) {
+    let m = shapes::BlockMetrics::scaled(zoom);
+    let mid_font = FontId::proportional((10.5 * zoom).clamp(8.0, 16.0));
+    for item in layouts {
+        if !layout_cache::is_stack_visible(layout_cache::compute_block_bounds(item, zoom), viewport) {
+            continue;
+        }
+        let Some(block) = blocks.get(&item.id) else {
+            continue;
+        };
+        let (fill, stroke_col) = catalog.colors_for_opcode(&block.opcode);
+        let hdr = Rect::from_min_size(item.pos, Vec2::new(item.width, item.header_h));
+        let stroke = Stroke::new(1.2_f32, stroke_col);
+        let collapsible = collapse::is_collapsible(item.shape);
+
+        if item.collapsed && collapsible {
+            let shell_shape = match item.shape {
+                BlockShape::Hat => BlockShape::Hat,
+                _ if item.is_cap_bottom => BlockShape::Cap,
+                _ => BlockShape::Stack,
+            };
+            shapes::draw_block_shape(painter, hdr, shell_shape, zoom, fill, stroke);
+            reporters::paint_block_header(
+                painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
+            );
+            let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
+            collapse::draw_toggle_button(painter, btn, true, zoom);
+            collapse_hits.push((item.id.clone(), btn));
+            if item.collapsed_count > 0 || matches!(item.shape, BlockShape::CBlock | BlockShape::CElse) {
+                collapse::draw_collapsed_summary(painter, hdr, item.collapsed_count, zoom, fill, stroke);
+            }
+            continue;
+        }
+
+        match item.shape {
+            BlockShape::CBlock => {
+                shapes::draw_c_block_shape(painter, hdr, item.sub1_h, None, item.is_cap_bottom, zoom, fill, stroke);
+                reporters::paint_block_header(
+                    painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
+                );
+                let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
+                collapse::draw_toggle_button(painter, btn, false, zoom);
+                collapse_hits.push((item.id.clone(), btn));
+                paint_layouts(painter, viewport, catalog, blocks, &item.sub1, zoom, inline_hits, exprs, collapse_hits);
+            }
+            BlockShape::CElse => {
+                shapes::draw_c_block_shape(painter, hdr, item.sub1_h, Some(item.sub2_h), item.is_cap_bottom, zoom, fill, stroke);
+                reporters::paint_block_header(
+                    painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
+                );
+                let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
+                collapse::draw_toggle_button(painter, btn, false, zoom);
+                collapse_hits.push((item.id.clone(), btn));
+                let mid_y = hdr.max.y + item.sub1_h + m.mid_bar_h * 0.5;
+                painter.text(
+                    Pos2::new(hdr.min.x + 10.0 * zoom, mid_y),
+                    Align2::LEFT_CENTER,
+                    "si no",
+                    mid_font.clone(),
+                    Color32::WHITE,
+                );
+                paint_layouts(painter, viewport, catalog, blocks, &item.sub1, zoom, inline_hits, exprs, collapse_hits);
+                paint_layouts(painter, viewport, catalog, blocks, &item.sub2, zoom, inline_hits, exprs, collapse_hits);
+            }
+            _ => {
+                shapes::draw_block_shape(painter, hdr, item.shape, zoom, fill, stroke);
+                reporters::paint_block_header(
+                    painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
+                );
+                if collapsible {
+                    let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
+                    collapse::draw_toggle_button(painter, btn, false, zoom);
+                    collapse_hits.push((item.id.clone(), btn));
+                }
+            }
+        }
+    }
+}
+

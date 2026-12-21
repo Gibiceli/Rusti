@@ -114,6 +114,11 @@ pub fn save_script_blocks(
         obj.insert("fields".to_string(), json!(blk.fields));
         obj.insert("shadow".to_string(), json!(blk.shadow));
         obj.insert("topLevel".to_string(), json!(blk.top_level));
+        if blk.collapsed {
+            obj.insert("collapsed".to_string(), json!(true));
+        } else {
+            obj.remove("collapsed");
+        }
         out.insert(id.clone(), Value::Object(obj));
     }
     let pretty = serde_json::to_string_pretty(&Value::Object(out)).map_err(|e| e.to_string())?;

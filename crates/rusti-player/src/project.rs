@@ -99,6 +99,7 @@ pub struct BlockDef {
     pub fields: HashMap<String, Value>,
     pub top_level: bool,
     pub shadow: bool,
+    pub collapsed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -287,6 +288,10 @@ pub fn parse_blocks(val: &Value) -> HashMap<String, BlockDef> {
             .get("shadow")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+        let collapsed = bobj
+            .get("collapsed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
 
         map.insert(
             id.clone(),
@@ -298,6 +303,7 @@ pub fn parse_blocks(val: &Value) -> HashMap<String, BlockDef> {
                 fields,
                 top_level,
                 shadow,
+                collapsed,
             },
         );
     }
