@@ -54,8 +54,21 @@ impl RustiEngine {
             }
             "sensing_touchingobject" => {
                 let target = self.eval_str_input(inst_id, &block.inputs, "TOUCHINGOBJECTMENU");
-                json!(self.is_touching_object(inst_id, &target))
+                json!(self.is_touching_object_multi(inst_id, &target))
             }
+            "hitbox_touching" => {
+                let hb_name = self.eval_str_input(inst_id, &block.inputs, "NAME");
+                let target = self.eval_str_input(inst_id, &block.inputs, "TARGET");
+                json!(self.is_hitbox_touching_object(inst_id, &hb_name, &target))
+            }
+            // Events v2 reporters
+            "event_received_data" => self.current_event_payload(inst_id),
+            "event_last_return" => self
+                .pool
+                .items
+                .get(&inst_id)
+                .map(|i| i.last_event_return.clone())
+                .unwrap_or_else(|| self.last_event_return.clone()),
             "sensing_mousex" => json!(self.input.mouse_x),
             "sensing_mousey" => json!(self.input.mouse_y),
             "sensing_mousedown" => json!(self.input.mouse_down),
@@ -188,9 +201,11 @@ impl RustiEngine {
             }
             "rustiTilemap_isTouchingSolid" => {
                 let hit = self.pool.items.get(&inst_id).is_some_and(|sp| {
-                    self.tilemaps
-                        .get(self.active_tilemap)
-                        .is_some_and(|m| physics::is_hitbox_touching_solid(sp.x, sp.y, sp.size_pct, &sp.hitbox, m))
+                    self.tilemaps.get(self.active_tilemap).is_some_and(|m| {
+                        physics::is_any_hitbox_touching_solid(
+                            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled, &sp.hitboxes, m,
+                        )
+                    })
                 });
                 json!(hit)
             }
@@ -209,40 +224,6 @@ impl RustiEngine {
             "rustiTime_getElapsed" => json!(self.elapsed),
             _ => Value::Null,
         }
-    }
-
-    pub(crate) fn is_touching_object(&self, inst_id: u64, target: &str) -> bool {
-        let Some(sp) = self.pool.items.get(&inst_id) else {
-            return false;
-        };
-        if target == "_edge_" || target == "edge" || target == "borde" {
-            return physics::is_touching_edge(sp.x, sp.y, sp.size_pct, &sp.hitbox, self.stage_w, self.stage_h);
-        }
-        let Some(hb_a) = physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &sp.hitbox) else {
-            return false;
-        };
-        if target == "_mouse_" || target == "mouse" || target == "puntero del ratón" {
-            let b = hb_a.bounds;
-            return self.input.mouse_x >= b.left
-                && self.input.mouse_x <= b.right
-                && self.input.mouse_y >= b.bottom
-                && self.input.mouse_y <= b.top;
-        }
-        for other in self.pool.items.values() {
-            if other.id == inst_id || other.is_stage || !other.visible {
-                continue;
-            }
-            if other.template_name.eq_ignore_ascii_case(target) {
-                if let Some(hb_b) =
-                    physics::get_hitbox_world(other.x, other.y, other.size_pct, &other.hitbox)
-                {
-                    if physics::hitboxes_intersect(hb_a, hb_b) {
-                        return true;
-                    }
-                }
-            }
-        }
-        false
     }
 
     pub(crate) fn eval_value_input(&mut self, inst_id: u64, inputs: &HashMap<String, Value>, name: &str) -> Value {

@@ -1,6 +1,6 @@
 use crate::instances::{DeferredOp, InstancePool, ObjectTemplate};
 use crate::project::{RustiProject, TilemapData};
-use crate::vm_helpers::field_str;
+use serde_json::Value;
 use std::path::Path;
 
 pub use crate::vm_helpers::{normalize_key_name, CameraState, InputState, SpriteState};
@@ -18,11 +18,20 @@ pub(crate) enum Frame {
 }
 
 #[derive(Debug, Clone)]
+pub(crate) struct BroadcastMsg {
+    pub(crate) name: String,
+    pub(crate) target: Option<String>,
+    pub(crate) payload: Value,
+}
+
+#[derive(Debug, Clone)]
 pub(crate) struct ThreadState {
     pub(crate) instance_id: u64,
     pub(crate) stack: Vec<Frame>,
     pub(crate) current: Option<String>,
     pub(crate) done: bool,
+    pub(crate) event_payload: Value,
+    pub(crate) event_return: Option<Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -43,8 +52,11 @@ pub struct RustiEngine {
     pub stage_h: f32,
     pub input: InputState,
     pub tick_count: u64,
+    pub last_event_return: Value,
     pub(crate) threads: Vec<ThreadState>,
-    pub(crate) broadcast_queue: Vec<String>,
+    pub(crate) broadcast_queue: Vec<BroadcastMsg>,
+    pub(crate) active_event_payload: Value,
+    pub(crate) event_depth: u8,
     pub(crate) rng_state: u64,
 }
 
@@ -79,8 +91,11 @@ impl RustiEngine {
             stage_h: 360.0,
             input: InputState::default(),
             tick_count: 0,
+            last_event_return: Value::Null,
             threads: Vec::new(),
             broadcast_queue: Vec::new(),
+            active_event_payload: Value::Null,
+            event_depth: 0,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         };
         engine.spawn_initial_instances();
@@ -109,8 +124,11 @@ impl RustiEngine {
         self.camera = CameraState::default();
         self.elapsed = 0.0;
         self.tick_count = 0;
+        self.last_event_return = Value::Null;
         self.threads.clear();
         self.broadcast_queue.clear();
+        self.active_event_payload = Value::Null;
+        self.event_depth = 0;
         self.spawn_initial_instances();
     }
 
@@ -167,6 +185,8 @@ impl RustiEngine {
                 stack: Vec::new(),
                 current: Some(first_block),
                 done: false,
+                event_payload: Value::Null,
+                event_return: None,
             });
         }
     }
@@ -182,6 +202,8 @@ impl RustiEngine {
                 stack: Vec::new(),
                 current: Some(first_block),
                 done: false,
+                event_payload: Value::Null,
+                event_return: None,
             });
             self.step_thread(ti);
             if !keep_alive && ti < self.threads.len() {
@@ -189,36 +211,6 @@ impl RustiEngine {
             }
         }
         self.threads.retain(|t| !t.done);
-    }
-
-    pub fn trigger_broadcast(&mut self, msg: &str) {
-        let target_msg = msg.trim().to_lowercase();
-        for id in self.pool.sorted_ids() {
-            let tpl_idx = self.pool.items[&id].template_idx;
-            let mut starts: Vec<(String, String)> = Vec::new();
-            for (bid, b) in &self.templates[tpl_idx].blocks {
-                if b.top_level && b.opcode == "event_whenbroadcastreceived" {
-                    let bmsg = field_str(&b.fields, "BROADCAST_OPTION")
-                        .unwrap_or_default()
-                        .trim()
-                        .to_lowercase();
-                    if bmsg == target_msg {
-                        if let Some(next) = &b.next {
-                            starts.push((bid.clone(), next.clone()));
-                        }
-                    }
-                }
-            }
-            starts.sort_by(|a, b| a.0.cmp(&b.0));
-            for (_, first_block) in starts {
-                self.threads.push(ThreadState {
-                    instance_id: id,
-                    stack: Vec::new(),
-                    current: Some(first_block),
-                    done: false,
-                });
-            }
-        }
     }
 
     pub fn step(&mut self, raw_dt: f32) {
@@ -239,10 +231,7 @@ impl RustiEngine {
         }
         self.threads.retain(|t| !t.done);
 
-        let pending = std::mem::take(&mut self.broadcast_queue);
-        for msg in pending {
-            self.trigger_broadcast(&msg);
-        }
+        self.drain_broadcast_queue();
 
         self.flush_deferred_ops();
         self.pool.update_hierarchy();

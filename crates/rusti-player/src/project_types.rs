@@ -77,6 +77,21 @@ impl Default for HitboxConfig {
     }
 }
 
+fn default_hitbox_enabled() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NamedHitbox {
+    pub name: String,
+    #[serde(rename = "nodeId", default, skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
+    #[serde(default = "default_hitbox_enabled")]
+    pub enabled: bool,
+    #[serde(flatten)]
+    pub config: HitboxConfig,
+}
+
 #[derive(Debug, Clone)]
 pub struct CostumeRef {
     pub name: String,
@@ -110,6 +125,7 @@ pub struct SpriteDef {
     pub spawn_on_start: bool,
     pub tags: Vec<String>,
     pub hitbox: HitboxConfig,
+    pub hitboxes: Vec<NamedHitbox>,
     pub x: f32,
     pub y: f32,
     pub size: f32,
@@ -129,6 +145,7 @@ pub struct RustiProject {
     pub name: String,
     pub root_path: PathBuf,
     pub settings: ProjectSettings,
+    pub events: Vec<String>,
     pub objects: Vec<SpriteDef>,
     pub tilemaps: Vec<TilemapData>,
 }

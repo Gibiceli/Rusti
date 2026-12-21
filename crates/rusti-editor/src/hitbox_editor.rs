@@ -336,7 +336,7 @@ mod tests {
             spawn_on_start: true, tags: vec![],
             x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true,
             layer_order: 1, current_costume: 0, rotation_style: "all around".into(),
-            hitbox: Default::default(), costumes: vec![], blocks: Default::default(), variables: Default::default(), nodes: vec![],
+            hitbox: Default::default(), hitboxes: vec![], costumes: vec![], blocks: Default::default(), variables: Default::default(), nodes: vec![],
         };
         obj.hitbox.shape = "none".into();
         auto_fit_hitbox(&mut obj, 64.0, 48.0);

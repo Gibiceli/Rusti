@@ -192,28 +192,30 @@ pub fn add_node(project_root: &Path, object_name: &str, kind: NodeKind) -> Resul
             }
         }
         NodeKind::Hitbox => {
-            if is_stage {
-                return Err("Stage no admite Hitbox".to_string());
-            }
-            if nodes.iter().any(|n| n.kind == NodeKind::Hitbox) {
-                return Err("Este objeto ya tiene un nodo Hitbox".to_string());
-            }
-            if let Some(map) = val.as_object_mut() {
-                let hb = map.entry("hitbox").or_insert_with(|| {
-                    json!({
+            if is_stage { return Err("Stage no admite Hitbox".to_string()); }
+            let has_any = nodes.iter().any(|n| n.kind == NodeKind::Hitbox);
+            if !has_any {
+                if let Some(map) = val.as_object_mut() {
+                    let hb = map.entry("hitbox").or_insert_with(|| json!({
                         "shape": "box", "width": 52.0, "height": 52.0, "radius": 26.0,
                         "offsetX": 0.0, "offsetY": 0.0, "isTrigger": false, "debugVisible": false
-                    })
-                });
-                if let Some(hb_map) = hb.as_object_mut() {
-                    hb_map.insert("shape".to_string(), json!("box"));
+                    }));
+                    if let Some(hb_map) = hb.as_object_mut() { hb_map.insert("shape".to_string(), json!("box")); }
                 }
-            }
-            NodeDef {
-                id: unique_node_id(&nodes, "hitbox_main"),
-                kind: NodeKind::Hitbox,
-                name: unique_node_name(&nodes, "Hitbox"),
-                file: None,
+                NodeDef { id: unique_node_id(&nodes, "hitbox_main"), kind: NodeKind::Hitbox, name: unique_node_name(&nodes, "Hitbox"), file: None }
+            } else {
+                let id = unique_node_id(&nodes, "hitbox");
+                let name = unique_node_name(&nodes, "Hitbox");
+                if let Some(map) = val.as_object_mut() {
+                    let arr = map.entry("hitboxes").or_insert_with(|| json!([])).as_array_mut()
+                        .ok_or_else(|| "hitboxes debe ser una lista".to_string())?;
+                    arr.push(json!({
+                        "name": name, "nodeId": id, "enabled": true,
+                        "shape": "box", "width": 48.0, "height": 48.0, "radius": 24.0,
+                        "offsetX": 0.0, "offsetY": 0.0, "isTrigger": true, "debugVisible": false
+                    }));
+                }
+                NodeDef { id, kind: NodeKind::Hitbox, name, file: None }
             }
         }
     };
@@ -238,12 +240,19 @@ pub fn rename_node(
     }
     let (dir, mut val) = read_object_json(project_root, object_name)?;
     let mut nodes = extract_nodes(&val);
-    let node = nodes
-        .iter_mut()
-        .find(|n| n.id == node_id)
-        .ok_or_else(|| "Nodo no encontrado".to_string())?;
+    let node = nodes.iter_mut().find(|n| n.id == node_id).ok_or_else(|| "Nodo no encontrado".to_string())?;
+    let is_hb = node.kind == NodeKind::Hitbox;
     node.name = trimmed.to_string();
     if let Some(map) = val.as_object_mut() {
+        if is_hb {
+            if let Some(arr) = map.get_mut("hitboxes").and_then(|v| v.as_array_mut()) {
+                for hb in arr.iter_mut() {
+                    if hb.get("nodeId").and_then(|v| v.as_str()) == Some(node_id) {
+                        if let Some(hm) = hb.as_object_mut() { hm.insert("name".to_string(), json!(trimmed)); }
+                    }
+                }
+            }
+        }
         map.insert("nodes".to_string(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
     }
     write_object_json(&dir, &val)?;
@@ -298,8 +307,16 @@ pub fn delete_node(project_root: &Path, object_name: &str, node_id: &str) -> Res
 
     match removed.kind {
         NodeKind::Hitbox => {
-            if let Some(hb) = val.get_mut("hitbox").and_then(|v| v.as_object_mut()) {
-                hb.insert("shape".to_string(), json!("none"));
+            let mut removed_extra = false;
+            if let Some(arr) = val.get_mut("hitboxes").and_then(|v| v.as_array_mut()) {
+                let before = arr.len();
+                arr.retain(|hb| hb.get("nodeId").and_then(|v| v.as_str()) != Some(&removed.id));
+                removed_extra = arr.len() < before;
+            }
+            if !removed_extra {
+                if let Some(hb) = val.get_mut("hitbox").and_then(|v| v.as_object_mut()) {
+                    hb.insert("shape".to_string(), json!("none"));
+                }
             }
         }
         NodeKind::Costume => {

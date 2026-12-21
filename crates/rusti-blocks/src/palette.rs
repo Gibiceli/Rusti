@@ -22,6 +22,8 @@ pub fn show_palette_panel(
     dragging_opcode: &mut Option<String>,
     vars_ui: &mut crate::variables_ui::VariablesUiState,
     vars: &[crate::variables_ui::VariableItem],
+    events_ui: &mut crate::events_ui::EventsUiState,
+    events: &[String],
     is_stage: bool,
     dragging_var_name: &mut Option<String>,
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
@@ -49,6 +51,8 @@ pub fn show_palette_panel(
                     crate::variables_ui::show_variables_palette_section(
                         ui, vars_ui, vars, is_stage, dragging_var_name,
                     );
+                } else if selected_category == "events" {
+                    crate::events_ui::show_events_palette_section(ui, events_ui, events);
                 }
                 for spec in specs {
                     let (fill, stroke_col) = catalog.colors_for_opcode(&spec.opcode);

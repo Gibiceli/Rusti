@@ -55,6 +55,13 @@
     { "opcode": "event_whenbroadcastreceived", "category": "events", "shape": "hat", "label": "al recibir [BROADCAST_OPTION]", "inputs": [{ "name": "BROADCAST_OPTION", "kind": "field", "default": "mensaje1" }] },
     { "opcode": "event_broadcast", "category": "events", "shape": "stack", "label": "enviar [BROADCAST_INPUT]", "inputs": [{ "name": "BROADCAST_INPUT", "kind": "string", "default": "mensaje1" }] },
     { "opcode": "event_broadcastandwait", "category": "events", "shape": "stack", "label": "enviar [BROADCAST_INPUT] y esperar", "inputs": [{ "name": "BROADCAST_INPUT", "kind": "string", "default": "mensaje1" }] },
+    { "opcode": "event_broadcast_data", "category": "events", "shape": "stack", "label": "emitir [EVENT] con datos [DATA]", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "DATA", "kind": "string", "default": "" }] },
+    { "opcode": "event_broadcast_to", "category": "events", "shape": "stack", "label": "emitir [EVENT] a [TARGET] con datos [DATA]", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "TARGET", "kind": "string", "default": "" }, { "name": "DATA", "kind": "string", "default": "" }] },
+    { "opcode": "event_broadcast_wait_v2", "category": "events", "shape": "stack", "label": "emitir [EVENT] y esperar", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }] },
+    { "opcode": "event_broadcast_data_wait", "category": "events", "shape": "stack", "label": "emitir [EVENT] con datos [DATA] y esperar", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "DATA", "kind": "string", "default": "" }] },
+    { "opcode": "event_return", "category": "events", "shape": "cap", "label": "devolver [VALUE]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "0" }] },
+    { "opcode": "event_received_data", "category": "events", "shape": "reporter", "label": "datos recibidos", "inputs": [] },
+    { "opcode": "event_last_return", "category": "events", "shape": "reporter", "label": "valor devuelto", "inputs": [] },
 
     { "opcode": "instance_create", "category": "instances", "shape": "stack", "label": "crear instancia de [OBJECT] en x: [X] y: [Y]", "inputs": [{ "name": "OBJECT", "kind": "menu", "default": "" }, { "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
     { "opcode": "instance_last_created", "category": "instances", "shape": "reporter", "label": "última instancia creada", "inputs": [] },
@@ -101,6 +108,9 @@
 
     { "opcode": "sensing_keypressed", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] presionada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "space" }] },
     { "opcode": "sensing_touchingobject", "category": "sensing", "shape": "boolean", "label": "¿tocando [TOUCHINGOBJECTMENU]?", "inputs": [{ "name": "TOUCHINGOBJECTMENU", "kind": "menu", "default": "_edge_" }] },
+    { "opcode": "hitbox_enable", "category": "sensing", "shape": "stack", "label": "activar hitbox [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }] },
+    { "opcode": "hitbox_disable", "category": "sensing", "shape": "stack", "label": "desactivar hitbox [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }] },
+    { "opcode": "hitbox_touching", "category": "sensing", "shape": "boolean", "label": "¿hitbox [NAME] tocando [TARGET]?", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }, { "name": "TARGET", "kind": "menu", "default": "_edge_" }] },
     { "opcode": "sensing_mousex", "category": "sensing", "shape": "reporter", "label": "posición x del ratón", "inputs": [] },
     { "opcode": "sensing_mousey", "category": "sensing", "shape": "reporter", "label": "posición y del ratón", "inputs": [] },
     { "opcode": "sensing_mousedown", "category": "sensing", "shape": "boolean", "label": "¿ratón presionado?", "inputs": [] },

@@ -110,6 +110,22 @@ pub fn show_inspector(
                     res.transform_committed = true;
                 }
                 ui.end_row();
+
+                ui.label("Tags:");
+                let mut tags_csv = sprite.tags.join(", ");
+                let rt = ui.text_edit_singleline(&mut tags_csv);
+                if rt.changed() {
+                    sprite.tags = tags_csv
+                        .split(',')
+                        .map(|s| s.trim().to_string())
+                        .filter(|s| !s.is_empty())
+                        .collect();
+                    res.transform_changed = true;
+                }
+                if rt.lost_focus() {
+                    res.transform_committed = true;
+                }
+                ui.end_row();
             }
         });
 
@@ -207,6 +223,19 @@ pub fn show_inspector(
             if ui.checkbox(&mut sprite.hitbox.debug_visible, "Mostrar hitbox en rojo (0.3) en escena").changed() {
                 res.hitbox_changed = true;
                 res.hitbox_committed = true;
+            }
+        }
+        if !sprite.hitboxes.is_empty() {
+            ui.add_space(6.0);
+            ui.label(RichText::new("Hitboxes adicionales:").small().strong());
+            for nh in &mut sprite.hitboxes {
+                ui.horizontal(|ui| {
+                    if ui.checkbox(&mut nh.enabled, &nh.name).changed() {
+                        res.hitbox_changed = true;
+                        res.hitbox_committed = true;
+                    }
+                    ui.label(RichText::new(format!("({})", nh.config.shape)).small().weak());
+                });
             }
         }
     });

@@ -4,6 +4,7 @@ use crate::catalog::{BlockCatalog, BlockShape};
 use crate::collapse;
 use crate::context_menu::BlockContextMenu;
 use crate::drag::{self, ActiveStackDrag};
+use crate::events_ui::{EventAction, EventsUiState};
 use crate::hit_test::{self, TopCanvasHit};
 use crate::inline_inputs::{InlineInputState, InlineKind};
 use crate::layout::BlockLayout;
@@ -35,12 +36,14 @@ pub struct BlocksCanvas {
     pub inspect_bubble: Option<InspectBubble>,
     pub pending_inspect: Option<BubbleRequest>,
     pub available_variables: Vec<VariableItem>,
+    pub available_events: Vec<String>,
     pub available_objects: Vec<String>,
     pub current_object_name: String,
     pub external_drag_object: Option<String>,
     pub external_drop_object: Option<String>,
     pub is_stage_context: bool,
     pub variables_ui: VariablesUiState,
+    pub events_ui: EventsUiState,
     pub dragging_var_name: Option<String>,
     pub layout_cache: LayoutCache,
     pub collapse_hits: Vec<(String, Rect)>,
@@ -57,9 +60,9 @@ impl Default for BlocksCanvas {
             z_order: Vec::new(), active_drag: None, inline_inputs: InlineInputState::default(),
             context_menu: None, exprs: ExprRegistry::default(),
             inspect_bubble: None, pending_inspect: None,
-            available_variables: Vec::new(), available_objects: Vec::new(),
+            available_variables: Vec::new(), available_events: Vec::new(), available_objects: Vec::new(),
             current_object_name: String::new(), external_drag_object: None, external_drop_object: None,
-            is_stage_context: false, variables_ui: VariablesUiState::default(), dragging_var_name: None,
+            is_stage_context: false, variables_ui: VariablesUiState::default(), events_ui: EventsUiState::default(), dragging_var_name: None,
             layout_cache: LayoutCache::default(), collapse_hits: Vec::new(),
             quick_add: QuickAddState::default(), is_panning: false, last_canvas_rect: Rect::NOTHING,
         }
@@ -69,6 +72,7 @@ impl Default for BlocksCanvas {
 impl BlocksCanvas {
     pub fn take_inspect_request(&mut self) -> Option<BubbleRequest> { self.pending_inspect.take() }
     pub fn take_variable_action(&mut self) -> Option<VariableAction> { self.variables_ui.pending_action.take() }
+    pub fn take_event_action(&mut self) -> Option<EventAction> { self.events_ui.pending_action.take() }
     pub fn show_inspect_bubble(&mut self, ctx: &egui::Context, text: String, anchor: Rect) {
         self.inspect_bubble = Some(InspectBubble::new(text, anchor, ctx.input(|i| i.time)));
         ctx.request_repaint();
@@ -91,7 +95,7 @@ impl BlocksCanvas {
 
         ui.horizontal_top(|ui| {
             let (pr, req) = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
-                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode, &mut self.variables_ui, &self.available_variables, self.is_stage_context, &mut self.dragging_var_name)
+                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode, &mut self.variables_ui, &self.available_variables, &mut self.events_ui, &self.available_events, self.is_stage_context, &mut self.dragging_var_name)
             }).inner;
             palette_rect = pr;
             if req.is_some() { self.pending_inspect = req; }
@@ -321,6 +325,7 @@ impl BlocksCanvas {
             modified = true;
         }
         crate::variables_ui::show_variable_modal(ui.ctx(), &mut self.variables_ui, self.is_stage_context);
+        crate::events_ui::show_event_modal(ui.ctx(), &mut self.events_ui);
         bubble::paint_inspect_bubble(ui.ctx(), &mut self.inspect_bubble);
         modified
     }

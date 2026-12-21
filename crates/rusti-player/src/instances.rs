@@ -1,4 +1,4 @@
-use crate::project::{BlockDef, CostumeRef, HitboxConfig, SpriteDef};
+use crate::project::{BlockDef, CostumeRef, HitboxConfig, NamedHitbox, SpriteDef};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -9,6 +9,7 @@ pub struct ObjectTemplate {
     pub is_stage: bool,
     pub spawn_on_start: bool,
     pub hitbox: HitboxConfig,
+    pub hitboxes: Vec<NamedHitbox>,
     pub x: f32,
     pub y: f32,
     pub size_pct: f32,
@@ -26,23 +27,14 @@ pub struct ObjectTemplate {
 impl ObjectTemplate {
     pub fn from_sprite_def(template_idx: usize, def: &SpriteDef) -> Self {
         Self {
-            template_idx,
-            name: def.name.clone(),
-            is_stage: def.is_stage,
+            template_idx, name: def.name.clone(), is_stage: def.is_stage,
             spawn_on_start: def.is_stage || def.spawn_on_start,
-            hitbox: def.hitbox.clone(),
-            x: def.x,
-            y: def.y,
-            size_pct: def.size,
-            direction: def.direction,
-            visible: def.visible,
-            depth: def.layer_order,
-            current_costume: def.current_costume,
-            rotation_style: def.rotation_style.clone(),
-            tags: def.tags.clone(),
-            variables: def.variables.clone(),
-            costumes: def.costumes.clone(),
-            blocks: def.blocks.clone(),
+            hitbox: def.hitbox.clone(), hitboxes: def.hitboxes.clone(),
+            x: def.x, y: def.y, size_pct: def.size, direction: def.direction,
+            visible: def.visible, depth: def.layer_order,
+            current_costume: def.current_costume, rotation_style: def.rotation_style.clone(),
+            tags: def.tags.clone(), variables: def.variables.clone(),
+            costumes: def.costumes.clone(), blocks: def.blocks.clone(),
         }
     }
 }
@@ -54,6 +46,8 @@ pub struct Instance {
     pub template_name: String,
     pub is_stage: bool,
     pub hitbox: HitboxConfig,
+    pub hitbox_enabled: bool,
+    pub hitboxes: Vec<NamedHitbox>,
     pub x: f32,
     pub y: f32,
     pub direction: f32,
@@ -69,52 +63,38 @@ pub struct Instance {
     pub inherit_rotation: bool,
     pub destroy_with_parent: bool,
     pub create_event_fired: bool,
+    pub last_event_data: Value,
+    pub last_event_return: Value,
 }
 
 impl Instance {
     pub fn from_template(id: u64, tpl: &ObjectTemplate, x: f32, y: f32) -> Self {
         Self {
-            id,
-            template_idx: tpl.template_idx,
-            template_name: tpl.name.clone(),
-            is_stage: tpl.is_stage,
-            hitbox: tpl.hitbox.clone(),
-            x,
-            y,
-            direction: tpl.direction,
-            size_pct: tpl.size_pct,
-            visible: tpl.visible,
-            depth: tpl.depth,
-            current_costume: tpl.current_costume,
-            rotation_style: tpl.rotation_style.clone(),
-            tags: tpl.tags.clone(),
-            variables: tpl.variables.clone(),
-            parent_id: None,
-            local_offset: (0.0, 0.0),
-            inherit_rotation: false,
-            destroy_with_parent: false,
-            create_event_fired: false,
+            id, template_idx: tpl.template_idx, template_name: tpl.name.clone(),
+            is_stage: tpl.is_stage, hitbox: tpl.hitbox.clone(), hitbox_enabled: true,
+            hitboxes: tpl.hitboxes.clone(), x, y, direction: tpl.direction,
+            size_pct: tpl.size_pct, visible: tpl.visible, depth: tpl.depth,
+            current_costume: tpl.current_costume, rotation_style: tpl.rotation_style.clone(),
+            tags: tpl.tags.clone(), variables: tpl.variables.clone(),
+            parent_id: None, local_offset: (0.0, 0.0),
+            inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
+            last_event_data: Value::Null, last_event_return: Value::Null,
         }
     }
 
     pub fn add_tag(&mut self, tag: &str) {
-        let trimmed = tag.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        if !self.has_tag(trimmed) {
-            self.tags.push(trimmed.to_string());
-        }
+        let t = tag.trim();
+        if !t.is_empty() && !self.has_tag(t) { self.tags.push(t.to_string()); }
     }
 
     pub fn remove_tag(&mut self, tag: &str) {
-        let trimmed = tag.trim();
-        self.tags.retain(|t| !t.eq_ignore_ascii_case(trimmed));
+        let t = tag.trim();
+        self.tags.retain(|s| !s.eq_ignore_ascii_case(t));
     }
 
     pub fn has_tag(&self, tag: &str) -> bool {
-        let trimmed = tag.trim();
-        !trimmed.is_empty() && self.tags.iter().any(|t| t.eq_ignore_ascii_case(trimmed))
+        let t = tag.trim();
+        !t.is_empty() && self.tags.iter().any(|s| s.eq_ignore_ascii_case(t))
     }
 }
 

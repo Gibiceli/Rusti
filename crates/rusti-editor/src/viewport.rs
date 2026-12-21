@@ -250,37 +250,38 @@ impl StageViewport {
 
     fn draw_hitbox(&self, painter: &egui::Painter, si: usize, center: Pos2, base_scale: f32) {
         let sp = &self.engine.sprites[si];
-        if sp.is_stage || !sp.visible || (!sp.hitbox.debug_visible && !self.show_all_hitboxes) {
-            return;
-        }
-        let Some(hw) = physics::get_hitbox_world(sp.x, sp.y, sp.size, &sp.hitbox) else {
-            return;
+        if sp.is_stage || !sp.visible { return; }
+        let inst = self.engine.pool.items.get(&sp.instance_id);
+        let (primary_en, extras): (bool, &[rusti_player::NamedHitbox]) = match inst {
+            Some(i) => (i.hitbox_enabled, &i.hitboxes),
+            None => (true, &[]),
         };
-        let outline = physics::hitbox_world_outline(hw);
-        if outline.len() < 3 {
-            return;
+        let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
+        let active = physics::active_hitboxes_world(
+            sp.x, sp.y, sp.size, &sp.hitbox, primary_en && show_primary, extras,
+        );
+        for (name, is_primary, is_trigger, hw) in active {
+            if !is_primary && !self.show_all_hitboxes && !extras.iter().any(|h| h.name == name && h.config.debug_visible) {
+                continue;
+            }
+            let outline = physics::hitbox_world_outline(hw);
+            if outline.len() < 3 { continue; }
+            let center_scr = self.world_to_screen(hw.cx, hw.cy, center, base_scale);
+            let pts: Vec<Pos2> = outline.into_iter().map(|(wx, wy)| self.world_to_screen(wx, wy, center, base_scale)).collect();
+            let (fill, stroke_col) = if is_primary {
+                (Color32::from_rgba_unmultiplied(235, 65, 65, 82), if hw.shape == HitboxShape::PixelPerfect { Color32::from_rgba_unmultiplied(255, 200, 92, 240) } else { Color32::from_rgba_unmultiplied(255, 98, 98, 240) })
+            } else if is_trigger {
+                (Color32::from_rgba_unmultiplied(245, 170, 50, 72), Color32::from_rgba_unmultiplied(255, 198, 86, 240))
+            } else {
+                (Color32::from_rgba_unmultiplied(70, 205, 225, 72), Color32::from_rgba_unmultiplied(104, 232, 248, 240))
+            };
+            let mut mesh = Mesh::default();
+            mesh.colored_vertex(center_scr, fill);
+            for &p in &pts { mesh.colored_vertex(p, fill); }
+            let n = pts.len() as u32;
+            for i in 0..n { mesh.add_triangle(0, 1 + i, 1 + ((i + 1) % n)); }
+            painter.add(Shape::mesh(mesh));
+            painter.add(Shape::closed_line(pts, Stroke::new(1.6_f32, stroke_col)));
         }
-        let center_scr = self.world_to_screen(hw.cx, hw.cy, center, base_scale);
-        let pts: Vec<Pos2> = outline
-            .into_iter()
-            .map(|(wx, wy)| self.world_to_screen(wx, wy, center, base_scale))
-            .collect();
-        let fill = Color32::from_rgba_unmultiplied(235, 65, 65, 82);
-        let mut mesh = Mesh::default();
-        mesh.colored_vertex(center_scr, fill);
-        for &p in &pts {
-            mesh.colored_vertex(p, fill);
-        }
-        let n = pts.len() as u32;
-        for i in 0..n {
-            mesh.add_triangle(0, 1 + i, 1 + ((i + 1) % n));
-        }
-        painter.add(Shape::mesh(mesh));
-        let stroke_col = if hw.shape == HitboxShape::PixelPerfect {
-            Color32::from_rgba_unmultiplied(255, 200, 92, 240)
-        } else {
-            Color32::from_rgba_unmultiplied(255, 98, 98, 240)
-        };
-        painter.add(Shape::closed_line(pts, Stroke::new(1.6_f32, stroke_col)));
     }
 }

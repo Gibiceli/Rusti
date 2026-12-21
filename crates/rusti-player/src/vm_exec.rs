@@ -11,6 +11,15 @@ impl RustiEngine {
             self.threads[ti].done = true;
             return;
         };
+        let saved_payload = std::mem::replace(
+            &mut self.active_event_payload,
+            self.threads[ti].event_payload.clone(),
+        );
+        self.step_thread_inner(ti, inst_id, tpl_idx);
+        self.active_event_payload = saved_payload;
+    }
+
+    fn step_thread_inner(&mut self, ti: usize, inst_id: u64, tpl_idx: usize) {
         let mut ops = 0usize;
 
         while ops < MAX_OPS_PER_TICK {
@@ -152,12 +161,13 @@ impl RustiEngine {
                     self.threads[ti].done = true;
                     return;
                 }
-                "event_broadcast" | "event_broadcastandwait" => {
-                    let msg = self.eval_str_input(inst_id, &block.inputs, "BROADCAST_INPUT");
-                    if !msg.is_empty() {
-                        self.broadcast_queue.push(msg);
-                    }
-                    self.threads[ti].current = block.next;
+                "event_broadcast" | "event_broadcast_data" | "event_broadcast_to"
+                | "event_broadcastandwait" | "event_broadcast_wait_v2" | "event_broadcast_data_wait" => {
+                    self.exec_event_opcode(ti, inst_id, &block.opcode, &block.inputs, block.next);
+                }
+                "event_return" => {
+                    self.exec_event_opcode(ti, inst_id, &block.opcode, &block.inputs, None);
+                    return;
                 }
                 _ => {
                     self.exec_command(inst_id, tpl_idx, &block.opcode, &block.inputs, &block.fields);
@@ -320,6 +330,15 @@ impl RustiEngine {
                 }
             }
             "instance_detach_parent" => self.instance_detach_parent(inst_id),
+            // === Hitboxes ===
+            "hitbox_enable" => {
+                let name = self.eval_str_input(inst_id, inputs, "NAME");
+                self.set_instance_hitbox_enabled(inst_id, &name, true);
+            }
+            "hitbox_disable" => {
+                let name = self.eval_str_input(inst_id, inputs, "NAME");
+                self.set_instance_hitbox_enabled(inst_id, &name, false);
+            }
 
             _ => self.exec_world_command(inst_id, opcode, inputs),
         }

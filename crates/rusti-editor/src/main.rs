@@ -1,34 +1,15 @@
-mod edit_menu;
-mod exporter;
-mod exporter_fs;
-mod external_player;
-mod folder_io;
-mod history;
-mod history_sync;
-mod hitbox_editor;
-mod inspector;
-mod node_views;
-mod nodes_io;
-mod object_io;
-mod object_modals;
-mod object_nodes;
-mod object_tree;
-mod project_io;
-mod theme;
-mod tree_dnd;
-mod tree_preview;
-mod variables_io;
-mod viewport;
+mod edit_menu; mod events_io; mod exporter; mod exporter_fs; mod external_player;
+mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
+mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
+mod object_tree; mod project_io; mod theme; mod tree_dnd; mod tree_preview;
+mod variables_io; mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
 use history::{HistoryManager, InspectorSnapshot};
 use history_sync::PendingEdits;
 use inspector::show_inspector;
 use object_tree::{ObjectAction, ObjectTreeState};
-use project_io::{
-    compute_folder_signature, empty_fallback_project, parse_args, pick_rusti_folder,
-    stop_external_player,
-};
+use project_io::{compute_folder_signature, empty_fallback_project, parse_args, pick_rusti_folder, stop_external_player};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::nodes::load_and_merge_extra_scripts;
 use rusti_player::project::BlockDef;
@@ -108,6 +89,7 @@ impl RustiEditorApp {
             self.blocks_canvas.current_object_name.clear(); return;
         };
         self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
+        self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
         self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
         self.blocks_canvas.current_object_name = obj.name.clone();
         self.blocks_canvas.is_stage_context = obj.is_stage;
@@ -325,6 +307,11 @@ impl eframe::App for RustiEditorApp {
         if let Some(act) = pending_action { self.apply_object_action(act); }
         if let Some(vact) = self.blocks_canvas.take_variable_action() {
             match variables_io::apply_variable_action(&self.project_path, &self.viewport.engine.project.objects, self.selected_idx, vact) {
+                Ok(msg) => { let p = self.project_path.clone(); self.load_folder(p, &msg); }
+                Err(e) => self.status = e,
+            }
+        } else if let Some(eact) = self.blocks_canvas.take_event_action() {
+            match events_io::apply_event_action(&self.project_path, &self.viewport.engine.project.objects, eact) {
                 Ok(msg) => { let p = self.project_path.clone(); self.load_folder(p, &msg); }
                 Err(e) => self.status = e,
             }

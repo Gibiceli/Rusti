@@ -9,6 +9,7 @@ pub mod tilemap;
 pub mod vm;
 mod vm_api;
 mod vm_eval;
+mod vm_events;
 mod vm_exec;
 mod vm_helpers;
 mod vm_world_ops;
@@ -18,15 +19,17 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.1a";
+pub const RUSTI_VERSION: &str = "v0.2.1b";
 
 pub use instances::{Instance, ObjectTemplate};
 pub use nodes::{NodeDef, NodeKind};
-pub use project::{HitboxConfig, RustiProject, TilemapData};
+pub use project::{HitboxConfig, NamedHitbox, RustiProject, TilemapData};
 pub use vm::RustiEngine;
 
 #[cfg(test)]
 mod instance_tests;
+#[cfg(test)]
+mod v021b_tests;
 
 #[cfg(test)]
 mod tests {
@@ -77,6 +80,7 @@ mod tests {
             spawn_on_start: true,
             tags: Vec::new(),
             hitbox,
+            hitboxes: Vec::new(),
             x: 0.0,
             y: 0.0,
             size: 100.0,
@@ -95,6 +99,7 @@ mod tests {
             name: "Test".to_string(),
             root_path: Path::new(".").to_path_buf(),
             settings: project::ProjectSettings::default(),
+            events: Vec::new(),
             objects: vec![sprite],
             tilemaps: vec![project::TilemapData {
                 name: "m1".to_string(),

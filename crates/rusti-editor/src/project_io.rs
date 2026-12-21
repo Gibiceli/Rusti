@@ -76,14 +76,29 @@ pub fn save_sprite_inspector_to_disk(project_root: &Path, sprite: &SpriteDef) ->
     map.insert("direction".to_string(), json!(sprite.direction));
     map.insert("visible".to_string(), json!(sprite.visible));
     map.insert("folder".to_string(), json!(sprite.folder));
+    map.insert("spawnOnStart".to_string(), json!(sprite.spawn_on_start));
+    map.insert("tags".to_string(), json!(sprite.tags));
     map.insert(
         "hitbox".to_string(),
         serde_json::to_value(&sprite.hitbox).map_err(|e| e.to_string())?,
     );
+    if !sprite.hitboxes.is_empty() || map.contains_key("hitboxes") {
+        map.insert(
+            "hitboxes".to_string(),
+            serde_json::to_value(&sprite.hitboxes).map_err(|e| e.to_string())?,
+        );
+    }
     if map.contains_key("nodes") {
         if let Ok(mut nodes) = serde_json::from_value::<Vec<rusti_player::NodeDef>>(map["nodes"].clone()) {
-            let has_hb = nodes.iter().any(|n| n.kind == rusti_player::NodeKind::Hitbox);
-            if sprite.hitbox.shape != "none" && !has_hb && !sprite.is_stage {
+            let extra_ids: std::collections::HashSet<&str> = sprite
+                .hitboxes
+                .iter()
+                .filter_map(|h| h.node_id.as_deref())
+                .collect();
+            let has_primary_hb = nodes
+                .iter()
+                .any(|n| n.kind == rusti_player::NodeKind::Hitbox && !extra_ids.contains(n.id.as_str()));
+            if sprite.hitbox.shape != "none" && !has_primary_hb && !sprite.is_stage {
                 nodes.push(rusti_player::NodeDef {
                     id: "hitbox_main".to_string(),
                     kind: rusti_player::NodeKind::Hitbox,
@@ -91,8 +106,8 @@ pub fn save_sprite_inspector_to_disk(project_root: &Path, sprite: &SpriteDef) ->
                     file: None,
                 });
                 map.insert("nodes".to_string(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
-            } else if sprite.hitbox.shape == "none" && has_hb {
-                nodes.retain(|n| n.kind != rusti_player::NodeKind::Hitbox);
+            } else if sprite.hitbox.shape == "none" && has_primary_hb {
+                nodes.retain(|n| n.kind != rusti_player::NodeKind::Hitbox || extra_ids.contains(n.id.as_str()));
                 map.insert("nodes".to_string(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
             }
         }
@@ -255,6 +270,7 @@ pub fn empty_fallback_project(root: &PathBuf) -> rusti_player::RustiProject {
         name: "Sin proyecto".to_string(),
         root_path: root.clone(),
         settings: Default::default(),
+        events: Vec::new(),
         objects: Vec::new(),
         tilemaps: Vec::new(),
     }

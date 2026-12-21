@@ -24,6 +24,7 @@ fn make_sprite(
         spawn_on_start,
         tags: Vec::new(),
         hitbox,
+        hitboxes: Vec::new(),
         x: 0.0,
         y: 0.0,
         size: 100.0,
@@ -44,6 +45,7 @@ fn make_project(objects: Vec<SpriteDef>) -> RustiProject {
         name: "InstanceTest".to_string(),
         root_path: Path::new(".").to_path_buf(),
         settings: project::ProjectSettings::default(),
+        events: Vec::new(),
         objects,
         tilemaps: Vec::new(),
     }

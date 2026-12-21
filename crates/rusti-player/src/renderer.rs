@@ -180,53 +180,43 @@ impl RustiPlayerApp {
         painter.add(Shape::mesh(mesh));
     }
 
-    pub fn draw_hitbox_overlay(
-        &self,
-        painter: &egui::Painter,
-        sp: &Instance,
-        stage_center: Pos2,
-        base_scale: f32,
-    ) -> bool {
-        if sp.is_stage || !sp.visible || (!sp.hitbox.debug_visible && !self.show_all_hitboxes) {
-            return false;
+    pub fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
+        if sp.is_stage || !sp.visible { return false; }
+        let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
+        let active = physics::active_hitboxes_world(
+            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled && show_primary, &sp.hitboxes,
+        );
+        let mut drew = false;
+        for (name, is_primary, is_trigger, hw) in active {
+            if !is_primary && !self.show_all_hitboxes && !sp.hitboxes.iter().any(|h| h.name == name && h.config.debug_visible) {
+                continue;
+            }
+            let outline = physics::hitbox_world_outline(hw);
+            if outline.len() < 3 { continue; }
+            let center_scr = self.world_to_screen(hw.cx, hw.cy, stage_center, base_scale);
+            let pts: Vec<Pos2> = outline.into_iter().map(|(wx, wy)| self.world_to_screen(wx, wy, stage_center, base_scale)).collect();
+            let (fill, border_col) = if is_primary {
+                (Color32::from_rgba_unmultiplied(235, 65, 65, 86), if hw.shape == HitboxShape::PixelPerfect { Color32::from_rgba_unmultiplied(255, 200, 92, 245) } else { Color32::from_rgba_unmultiplied(255, 102, 102, 248) })
+            } else if is_trigger {
+                (Color32::from_rgba_unmultiplied(245, 170, 50, 72), Color32::from_rgba_unmultiplied(255, 198, 86, 245))
+            } else {
+                (Color32::from_rgba_unmultiplied(70, 205, 225, 72), Color32::from_rgba_unmultiplied(104, 232, 248, 245))
+            };
+            let mut mesh = Mesh::default();
+            mesh.colored_vertex(center_scr, fill);
+            for &p in &pts { mesh.colored_vertex(p, fill); }
+            let n = pts.len() as u32;
+            for i in 0..n { mesh.add_triangle(0, 1 + i, 1 + ((i + 1) % n)); }
+            painter.add(Shape::mesh(mesh));
+            painter.add(Shape::closed_line(pts.clone(), Stroke::new(3.0_f32, Color32::from_rgba_unmultiplied(18, 10, 10, 165))));
+            painter.add(Shape::closed_line(pts, Stroke::new(1.8_f32, border_col)));
+            painter.circle_filled(center_scr, 2.6, Color32::from_rgb(255, 232, 232));
+            if self.show_all_hitboxes && !is_primary {
+                painter.text(center_scr - Vec2::new(0.0, 10.0), egui::Align2::CENTER_CENTER, name, egui::FontId::monospace(9.5), border_col);
+            }
+            drew = true;
         }
-        let Some(hw) = physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &sp.hitbox) else {
-            return false;
-        };
-        let outline_world = physics::hitbox_world_outline(hw);
-        if outline_world.len() < 3 {
-            return false;
-        }
-        let center_scr = self.world_to_screen(hw.cx, hw.cy, stage_center, base_scale);
-        let pts: Vec<Pos2> = outline_world
-            .into_iter()
-            .map(|(wx, wy)| self.world_to_screen(wx, wy, stage_center, base_scale))
-            .collect();
-
-        let fill = Color32::from_rgba_unmultiplied(235, 65, 65, 86);
-        let mut mesh = Mesh::default();
-        mesh.colored_vertex(center_scr, fill);
-        for &p in &pts {
-            mesh.colored_vertex(p, fill);
-        }
-        let n = pts.len() as u32;
-        for i in 0..n {
-            mesh.add_triangle(0, 1 + i, 1 + ((i + 1) % n));
-        }
-        painter.add(Shape::mesh(mesh));
-
-        let border_col = if hw.shape == HitboxShape::PixelPerfect {
-            Color32::from_rgba_unmultiplied(255, 200, 92, 245)
-        } else {
-            Color32::from_rgba_unmultiplied(255, 102, 102, 248)
-        };
-        painter.add(Shape::closed_line(
-            pts.clone(),
-            Stroke::new(3.0_f32, Color32::from_rgba_unmultiplied(18, 10, 10, 165)),
-        ));
-        painter.add(Shape::closed_line(pts, Stroke::new(1.8_f32, border_col)));
-        painter.circle_filled(center_scr, 2.6, Color32::from_rgb(255, 232, 232));
-        true
+        drew
     }
 
     fn apply_hud_action(&mut self, action: HudAction) {

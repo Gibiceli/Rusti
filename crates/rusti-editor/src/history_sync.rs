@@ -141,8 +141,27 @@ impl RustiEditorApp {
         tex: Option<&TextureHandle>,
     ) {
         let obj_name = self.viewport.engine.project.objects[si].name.clone();
+        let sel_nid = self.selected_node_id.clone();
+        let extra_idx = sel_nid.as_deref().and_then(|nid| {
+            self.viewport.engine.project.objects[si]
+                .hitboxes
+                .iter()
+                .position(|h| h.node_id.as_deref() == Some(nid))
+        });
+        let saved_primary = extra_idx.map(|ei| {
+            let obj = &mut self.viewport.engine.project.objects[si];
+            std::mem::replace(&mut obj.hitbox, obj.hitboxes[ei].config.clone())
+        });
         let pre_hb = self.viewport.engine.project.objects[si].hitbox.clone();
         let res = self.hitbox_editor.show(ui, &mut self.viewport.engine.project.objects[si], node_name, tex);
+        let edited_hb = if let (Some(ei), Some(orig)) = (extra_idx, saved_primary) {
+            let obj = &mut self.viewport.engine.project.objects[si];
+            let new_extra = std::mem::replace(&mut obj.hitbox, orig);
+            obj.hitboxes[ei].config = new_extra.clone();
+            new_extra
+        } else {
+            self.viewport.engine.project.objects[si].hitbox.clone()
+        };
         if self.hitbox_editor.is_dragging()
             && self.pending_edits.hitbox_drag_before.as_ref().is_none_or(|(n, _)| n != &obj_name)
         {
@@ -150,27 +169,23 @@ impl RustiEditorApp {
         }
         if res.changed {
             self.pending_edits.scope_override = None;
-            let hb = self.viewport.engine.project.objects[si].hitbox.clone();
-            if let Some(st) = self.viewport.engine.sprites.get_mut(si) {
-                st.hitbox = hb;
+            let extras = self.viewport.engine.project.objects[si].hitboxes.clone();
+            if extra_idx.is_none() {
+                if let Some(st) = self.viewport.engine.sprites.get_mut(si) { st.hitbox = edited_hb.clone(); }
+            }
+            for inst in self.viewport.engine.pool.items.values_mut() {
+                if inst.template_idx == si { inst.hitboxes = extras.clone(); }
             }
         }
         if res.committed {
-            let before = self
-                .pending_edits
-                .hitbox_drag_before
-                .take()
-                .filter(|(n, _)| n == &obj_name)
-                .map(|(_, h)| h)
-                .unwrap_or(pre_hb);
-            let after = HistorySnapshot::Hitbox(self.viewport.engine.project.objects[si].hitbox.clone());
-            self.history.record(HistoryScope::Hitbox(obj_name), HistorySnapshot::Hitbox(before), &after);
+            let before = self.pending_edits.hitbox_drag_before.take().filter(|(n, _)| n == &obj_name).map(|(_, h)| h).unwrap_or(pre_hb);
+            if extra_idx.is_none() {
+                let after = HistorySnapshot::Hitbox(edited_hb);
+                self.history.record(HistoryScope::Hitbox(obj_name), HistorySnapshot::Hitbox(before), &after);
+            }
             let def = &self.viewport.engine.project.objects[si];
             match save_sprite_inspector_to_disk(&self.project_path, def) {
-                Ok(()) => {
-                    self.last_sig = compute_folder_signature(&self.project_path);
-                    self.status = format!("Hitbox guardada: {}", def.name);
-                }
+                Ok(()) => { self.last_sig = compute_folder_signature(&self.project_path); self.status = format!("Hitbox guardada: {}", def.name); }
                 Err(e) => self.status = e,
             }
         }
@@ -293,6 +308,12 @@ impl RustiEditorApp {
                 st.direction = def.direction;
                 st.visible = def.visible;
                 st.hitbox = def.hitbox.clone();
+            }
+            for inst in self.viewport.engine.pool.items.values_mut() {
+                if inst.template_idx == self.selected_idx {
+                    inst.hitboxes = def.hitboxes.clone();
+                    inst.tags = def.tags.clone();
+                }
             }
             match save_sprite_inspector_to_disk(&self.project_path, &def) {
                 Ok(()) => {

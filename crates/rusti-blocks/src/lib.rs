@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod collapse;
 pub mod context_menu;
 pub mod drag;
+pub mod events_ui;
 pub mod hit_test;
 pub mod inline_inputs;
 pub mod key_picker;
@@ -23,6 +24,7 @@ pub mod viewport_nav;
 pub use bubble::{BubbleRequest, InspectBubble};
 pub use canvas::BlocksCanvas;
 pub use catalog::{BlockCatalog, BlockShape, BlockSpec, CategoryDef, InputSpec, ThemeTokens};
+pub use events_ui::{EventAction, EventsUiState};
 pub use variables_ui::{VariableAction, VariableItem};
 
 #[cfg(test)]

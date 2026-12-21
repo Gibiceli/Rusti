@@ -44,12 +44,13 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Fase 2 — Bloque A: Núcleo de Juego 2D (`crates/rusti-player`)
 
-- [x] **Tarea 2.1a (`v0.2.1a`) — Plantillas e Instancias estilo GameMaker + Jerarquía opcional:**
+- [x] **Tarea 2.1 (`v0.2.1`) — Plantillas e Instancias, Múltiples Hitboxes nombradas y Sistema de Eventos v2:**
+  - [x] **Tarea 2.1a (`v0.2.1a`) — Plantillas e Instancias estilo GameMaker + Jerarquía opcional:**
   - Modelo de **Plantillas e Instancias** (`instances.rs`, `ObjectTemplate` + `spawnOnStart: bool` retrocompatible editable desde el Inspector en `rusti-editor`).
   - Pool `HashMap<u64, Instance>` con IDs crecientes, `depth` ordenado en el renderer, `tags`, variables locales aisladas por instancia y Hats de ciclo de vida (`event_on_create`, `event_on_step`, `event_on_destroy`) con cola diferida al final del tick (sin `Rc`/`RefCell`).
   - Jerarquía padre→hijo estrictamente opcional por ID (`parent_id: Option<u64>`, `local_offset`, `inherit_rotation`, `destroy_with_parent`) con prevención de ciclos, actualización BFS multinivel y destrucción en cascada.
   - Nuevos bloques en `assets/blocks_catalog.json` y VM (`instance_create`, `instance_last_created`, `instance_destroy`, `instance_set_depth`, `instance_add_tag`, `instance_remove_tag`, `instance_set_parent`, `instance_detach_parent`, `instance_my_id`, `instance_exists`, `instance_count`, `instance_has_tag`) + `sensing_touchingobject` multi-instancia sin autocolisión.
-- [ ] **Tarea 2.1b — Múltiples Hitboxes nombradas y Sistema de Eventos v2:**
+- [x] **Tarea 2.1b (`v0.2.1b`) — Múltiples Hitboxes nombradas y Sistema de Eventos v2:**
   - Soporte de múltiples nodos `Hitbox` nombrados por objeto (activables/desactivables en runtime para hurtbox + hitboxes de ataque/sensores) preservando `object.json["hitbox"]` para `rusti-mcp`.
   - **Sistema de Eventos v2:** gestor en la categoría Eventos (`+ Crear evento`, renombrar propagando a todos los scripts, borrar), `emitir [evento] con datos (valor)`, `emitir [evento] a [objetivo / ID / tag]`, `emitir y esperar` (con `return` opcional) y reportero `datos recibidos`.
 - [ ] **Tarea 2.2 — Bloques de Matemática 2D, Control avanzado y Texto:**

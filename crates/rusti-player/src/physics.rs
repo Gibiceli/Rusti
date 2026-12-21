@@ -1,4 +1,4 @@
-use crate::project::{HitboxConfig, TilemapData};
+use crate::project::{HitboxConfig, NamedHitbox, TilemapData};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldBounds {
@@ -271,4 +271,58 @@ pub fn is_hitbox_touching_solid(
         }
     }
     false
+}
+
+pub fn is_primary_hitbox_alias(name: &str) -> bool {
+    let n = name.trim().to_lowercase();
+    matches!(n.as_str(), "" | "principal" | "hurtbox" | "main" | "default" | "hitbox")
+}
+
+/// Returns all enabled hitboxes in world space: `(name, is_primary, is_trigger, world)`.
+pub fn active_hitboxes_world(
+    x: f32, y: f32, size_pct: f32,
+    primary: &HitboxConfig, primary_enabled: bool,
+    extras: &[NamedHitbox],
+) -> Vec<(String, bool, bool, HitboxWorld)> {
+    let mut out = Vec::new();
+    if primary_enabled {
+        if let Some(hw) = get_hitbox_world(x, y, size_pct, primary) {
+            out.push(("hurtbox".to_string(), true, primary.is_trigger, hw));
+        }
+    }
+    for nh in extras {
+        if nh.enabled {
+            if let Some(hw) = get_hitbox_world(x, y, size_pct, &nh.config) {
+                out.push((nh.name.clone(), false, nh.config.is_trigger, hw));
+            }
+        }
+    }
+    out
+}
+
+/// Looks up a single enabled hitbox by name (checking extras first, then primary aliases).
+pub fn named_hitbox_world(
+    x: f32, y: f32, size_pct: f32,
+    primary: &HitboxConfig, primary_enabled: bool,
+    extras: &[NamedHitbox], name: &str,
+) -> Option<HitboxWorld> {
+    let trimmed = name.trim();
+    if let Some(nh) = extras.iter().find(|h| h.name.eq_ignore_ascii_case(trimmed)) {
+        return if nh.enabled { get_hitbox_world(x, y, size_pct, &nh.config) } else { None };
+    }
+    if is_primary_hitbox_alias(trimmed) && primary_enabled {
+        return get_hitbox_world(x, y, size_pct, primary);
+    }
+    None
+}
+
+pub fn is_any_hitbox_touching_solid(
+    x: f32, y: f32, size_pct: f32,
+    primary: &HitboxConfig, primary_enabled: bool,
+    extras: &[NamedHitbox], map: &TilemapData,
+) -> bool {
+    if primary_enabled && is_hitbox_touching_solid(x, y, size_pct, primary, map) {
+        return true;
+    }
+    extras.iter().any(|nh| nh.enabled && is_hitbox_touching_solid(x, y, size_pct, &nh.config, map))
 }

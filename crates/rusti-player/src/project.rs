@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use crate::project_types::{
-    BlockDef, CostumeRef, HitboxConfig, ProjectSettings, RustiProject, SpriteDef,
+    BlockDef, CostumeRef, HitboxConfig, NamedHitbox, ProjectSettings, RustiProject, SpriteDef,
 };
 pub use crate::tilemap::{TileLayer, TilePaletteEntry, TilemapData};
 
@@ -80,6 +80,10 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         .unwrap_or_default();
     let hitbox: HitboxConfig = obj
         .get("hitbox")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+    let hitboxes: Vec<NamedHitbox> = obj
+        .get("hitboxes")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
 
@@ -172,6 +176,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         spawn_on_start,
         tags,
         hitbox,
+        hitboxes,
         x,
         y,
         size,
@@ -207,6 +212,16 @@ impl RustiProject {
         let settings: ProjectSettings = manifest
             .get("settings")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        let events: Vec<String> = manifest
+            .get("events")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
             .unwrap_or_default();
 
         let objects_root = root_path.join("objects");
@@ -269,6 +284,6 @@ impl RustiProject {
             }
         }
 
-        Ok(Self { name, root_path, settings, objects, tilemaps })
+        Ok(Self { name, root_path, settings, events, objects, tilemaps })
     }
 }
