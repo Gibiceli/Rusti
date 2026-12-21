@@ -209,10 +209,22 @@ impl RustiProject {
             .and_then(|v| v.as_str())
             .unwrap_or("Proyecto Rusti")
             .to_string();
-        let settings: ProjectSettings = manifest
+        let mut settings: ProjectSettings = manifest
             .get("settings")
             .and_then(|v| serde_json::from_value(v.clone()).ok())
             .unwrap_or_default();
+        if manifest.get("settings").and_then(|s| s.get("stageWidth")).is_none() {
+            if let Some(w) = manifest.get("stageWidth").and_then(|v| v.as_u64()) {
+                settings.stage_width = w as u32;
+            }
+        }
+        if manifest.get("settings").and_then(|s| s.get("stageHeight")).is_none() {
+            if let Some(h) = manifest.get("stageHeight").and_then(|v| v.as_u64()) {
+                settings.stage_height = h as u32;
+            }
+        }
+        settings.stage_width = settings.stage_width.clamp(160, 4096);
+        settings.stage_height = settings.stage_height.clamp(160, 4096);
         let events: Vec<String> = manifest
             .get("events")
             .and_then(|v| v.as_array())

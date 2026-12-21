@@ -270,16 +270,15 @@ impl RustiPlayerApp {
             .frame(egui::Frame::none().fill(Color32::BLACK))
             .show(ctx, |ui| {
                 let avail = ui.available_size();
-                let aspect = self.engine.stage_w / self.engine.stage_h;
+                let aspect = self.engine.stage_w / self.engine.stage_h.max(1.0);
                 let margin = if self.show_hud { 12.0 } else { 0.0 };
-                let (view_w, view_h) = if avail.x / avail.y.max(1.0) > aspect {
-                    let h = (avail.y - margin).max(120.0);
-                    (h * aspect, h)
+                let (aw, ah) = ((avail.x - margin).max(160.0), (avail.y - margin).max(120.0));
+                let (view_w, view_h) = if aw / ah > aspect {
+                    (ah * aspect, ah)
                 } else {
-                    let w = (avail.x - margin).max(160.0);
-                    (w, w / aspect)
+                    (aw, aw / aspect)
                 };
-                let base_scale = view_w / self.engine.stage_w;
+                let base_scale = view_w / self.engine.stage_w.max(1.0);
                 let stage_rect = Rect::from_center_size(ui.max_rect().center(), Vec2::new(view_w, view_h));
                 let stage_center = stage_rect.center();
 
@@ -290,13 +289,14 @@ impl RustiPlayerApp {
                 let rounding = if self.show_hud { 6.0 } else { 0.0 };
                 painter.rect_filled(stage_rect, rounding, Color32::from_rgb(31, 41, 37));
 
-                let tl = self.world_to_screen(-240.0, 180.0, stage_center, base_scale);
-                let br = self.world_to_screen(240.0, -180.0, stage_center, base_scale);
+                let (hw, hh) = (self.engine.stage_w * 0.5, self.engine.stage_h * 0.5);
+                let tl = self.world_to_screen(-hw, hh, stage_center, base_scale);
+                let br = self.world_to_screen(hw, -hh, stage_center, base_scale);
                 self.draw_rotated_quad(
                     &painter,
                     Pos2::new((tl.x + br.x) * 0.5, (tl.y + br.y) * 0.5),
-                    480.0 * self.engine.camera.scale * base_scale,
-                    360.0 * self.engine.camera.scale * base_scale,
+                    self.engine.stage_w * self.engine.camera.scale * base_scale,
+                    self.engine.stage_h * self.engine.camera.scale * base_scale,
                     self.engine.camera.dir.to_radians(),
                     Color32::from_rgb(38, 50, 45),
                     Some(Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(92, 141, 118, 120))),

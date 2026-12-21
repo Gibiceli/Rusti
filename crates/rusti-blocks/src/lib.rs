@@ -17,6 +17,7 @@ pub mod multi_branch_paint;
 pub mod object_drop;
 pub mod ops;
 pub mod palette;
+pub mod palette_preview;
 pub mod quick_add;
 pub mod reporters;
 pub mod shapes;
@@ -34,6 +35,8 @@ pub use variables_ui::{VariableAction, VariableItem};
 mod canvas_tests;
 #[cfg(test)]
 mod multi_branch_tests;
+#[cfg(test)]
+mod palette_preview_tests;
 
 #[cfg(test)]
 mod tests {

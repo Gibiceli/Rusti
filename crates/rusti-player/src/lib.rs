@@ -22,7 +22,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.2b";
+pub const RUSTI_VERSION: &str = "v0.2.2c";
 
 pub use instances::{Instance, ObjectTemplate};
 pub use nodes::{NodeDef, NodeKind};

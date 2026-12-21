@@ -82,6 +82,8 @@ impl RustiEngine {
             .collect();
         let tilemaps = project.tilemaps.clone();
         let target_fps = project.settings.target_fps.clamp(10, 240);
+        let stage_w = project.settings.stage_width.clamp(160, 4096) as f32;
+        let stage_h = project.settings.stage_height.clamp(160, 4096) as f32;
         let mut engine = Self {
             project,
             templates,
@@ -95,8 +97,8 @@ impl RustiEngine {
             elapsed: 0.0,
             smooth_fps: target_fps as f32,
             target_fps,
-            stage_w: 480.0,
-            stage_h: 360.0,
+            stage_w,
+            stage_h,
             input: InputState::default(),
             tick_count: 0,
             last_event_return: Value::Null,

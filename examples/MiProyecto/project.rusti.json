@@ -1,0 +1,23 @@
+{
+  "extensions": [],
+  "foldersOrder": [],
+  "format": "rusti-project",
+  "formatVersion": 1,
+  "meta": {
+    "agent": "Rusti",
+    "semver": "3.0.0",
+    "vm": "0.2.0"
+  },
+  "monitors": [],
+  "name": "MiProyecto",
+  "objectsOrder": [
+    "Stage",
+    "Jugador"
+  ],
+  "settings": {
+    "fpsMode": "delta_time",
+    "stageHeight": 480,
+    "stageWidth": 640,
+    "targetFps": 60
+  }
+}

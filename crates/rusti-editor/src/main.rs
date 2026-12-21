@@ -1,8 +1,8 @@
 mod edit_menu; mod events_io; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
-mod object_tree; mod project_io; mod theme; mod tree_dnd; mod tree_preview;
-mod variables_io; mod viewport;
+mod object_tree; mod project_create; mod project_io; mod project_modals; mod theme;
+mod tree_dnd; mod tree_preview; mod variables_io; mod viewport;
 
 use eframe::egui::{self, Color32, RichText, Rounding};
 use history::{HistoryManager, InspectorSnapshot};
@@ -43,6 +43,8 @@ pub(crate) struct RustiEditorApp {
     pub external_player: Option<Child>,
     pub external_build_rx: Option<std::sync::mpsc::Receiver<Result<(Child, u32), String>>>,
     pub exporter: exporter::ExportState,
+    pub new_project_modal: project_modals::NewProjectModal,
+    pub project_modal: project_modals::ProjectSettingsModal,
     pub windowed: bool,
     pub startup_frames: u8,
     pub status: String,
@@ -67,7 +69,9 @@ impl RustiEditorApp {
             history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
             active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
-            last_poll: Instant::now(), external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(), windowed, startup_frames: 0, status,
+            last_poll: Instant::now(), external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(),
+            new_project_modal: project_modals::NewProjectModal::default(), project_modal: project_modals::ProjectSettingsModal::default(),
+            windowed, startup_frames: 0, status,
         };
         app.sync_active_script(true);
         app
@@ -198,14 +202,11 @@ impl RustiEditorApp {
                 ui.label(RichText::new(format!("🦀 Rusti Native — {}", self.viewport.engine.project.name)).strong().size(14.5).color(ACCENT_SAGE));
                 ui.label(RichText::new(RUSTI_EDITOR_VERSION).small().weak());
                 ui.separator();
-                if ui.button("📂 Abrir .rusti").clicked() {
-                    if let Some(dir) = pick_rusti_folder() { self.load_folder(dir, "Proyecto cargado"); }
-                }
+                if ui.button("Nuevo").clicked() { self.new_project_modal.open_near(&self.project_path); }
+                if ui.button("📂 Abrir .rusti").clicked() { if let Some(dir) = pick_rusti_folder() { self.load_folder(dir, "Proyecto cargado"); } }
+                if ui.button("Proyecto").clicked() { self.project_modal.open_with(self.viewport.engine.stage_w.round() as u32, self.viewport.engine.stage_h.round() as u32); }
                 self.show_edit_menu(ui);
-                if ui.button(self.theme.label()).clicked() {
-                    self.theme = self.theme.next();
-                    apply_theme(ctx, self.theme);
-                }
+                if ui.button(self.theme.label()).clicked() { self.theme = self.theme.next(); apply_theme(ctx, self.theme); }
                 ui.separator();
                 let is_playing = self.viewport.playing;
                 let play_btn = egui::Button::new(RichText::new(if is_playing { "■ Stop" } else { "▶ Play" }).strong().color(Color32::WHITE))
@@ -241,6 +242,13 @@ impl eframe::App for RustiEditorApp {
         self.poll_external_player(ctx);
         if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
         self.exporter.show_modal(ctx, &self.project_path);
+        if let Some(new_dir) = self.new_project_modal.show(ctx) { self.load_folder(new_dir, "Proyecto nuevo creado"); }
+        if let Some((w, h)) = self.project_modal.show(ctx, &self.project_path) {
+            self.viewport.engine.project.settings.stage_width = w; self.viewport.engine.project.settings.stage_height = h;
+            self.viewport.engine.stage_w = w as f32; self.viewport.engine.stage_h = h as f32;
+            self.last_sig = compute_folder_signature(&self.project_path);
+            self.status = format!("Resolución actualizada a {}×{}", w, h);
+        }
         ctx.request_repaint_after(Duration::from_millis(600));
         if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
         self.poll_edit_shortcuts(ctx);

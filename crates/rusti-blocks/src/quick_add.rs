@@ -1,6 +1,7 @@
-use crate::catalog::{BlockCatalog, BlockShape, BlockSpec};
+use crate::catalog::{BlockCatalog, BlockSpec};
 use crate::drag;
 use crate::palette;
+use crate::palette_preview;
 use crate::shapes;
 use egui::{
     Area, Color32, Context, FontId, Frame, Id, Key, Modifiers, Order, Pos2, Rect, RichText,
@@ -9,8 +10,8 @@ use egui::{
 use rusti_player::project::BlockDef;
 use std::collections::HashMap;
 
-const POPUP_WIDTH: f32 = 380.0;
-const LIST_MAX_HEIGHT: f32 = 330.0;
+const POPUP_WIDTH: f32 = 430.0;
+const LIST_MAX_HEIGHT: f32 = 360.0;
 const PREVIEW_ZOOM: f32 = 0.80;
 
 /// Estado del popup flotante Quick Add (`Tab` o `Ctrl+Espacio`).
@@ -157,7 +158,6 @@ pub fn show_quick_add_popup(
     let popup_pos = clamp_to_viewport(ctx, state.screen_pos, Vec2::new(POPUP_WIDTH + 20.0, est_h));
     let font = FontId::proportional(10.0);
     let pill_font = FontId::proportional(9.4);
-    let m = shapes::BlockMetrics::scaled(PREVIEW_ZOOM);
     let scroll_to_sel = std::mem::take(&mut state.scroll_to_selected);
 
     let area_resp = Area::new(Id::new("rusti_quick_add_popup"))
@@ -212,12 +212,8 @@ pub fn show_quick_add_popup(
                                 let cat_name = cat_labels.get(spec.category.as_str()).copied().unwrap_or(&spec.category);
                                 let hdr_h = 27.0;
                                 let overhang = shapes::top_overhang(spec.shape, PREVIEW_ZOOM);
-                                let shape_h = match spec.shape {
-                                    BlockShape::CBlock => hdr_h + 14.0 + m.bottom_arm_h,
-                                    BlockShape::CElse | BlockShape::CMulti => hdr_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
-                                    _ => overhang + hdr_h,
-                                };
-                                let row_h = (shape_h + 10.0).max(38.0);
+                                let shape_h = palette_preview::preview_total_height(spec, hdr_h, PREVIEW_ZOOM);
+                                let row_h = (shape_h + 12.0).max(38.0);
                                 let (row_rect, click_resp) = ui.allocate_exact_size(
                                     Vec2::new(POPUP_WIDTH - 14.0, row_h),
                                     Sense::click(),
@@ -232,14 +228,19 @@ pub fn show_quick_add_popup(
                                 let cat_reserve = cat_g.size().x + 16.0;
                                 let raw_w = palette::measure_spec_width(&p, spec, &font, &pill_font, PREVIEW_ZOOM);
                                 let max_blk_w = (row_rect.width() - cat_reserve - 10.0).max(130.0);
-                                let blk_w = raw_w.clamp(100.0, max_blk_w);
+                                let blk_w = raw_w.max(100.0).min(max_blk_w);
                                 let blk_y = row_rect.center().y - shape_h * 0.5 + overhang;
-                                let body_rect = Rect::from_min_size(Pos2::new(row_rect.min.x + 8.0, blk_y), Vec2::new(blk_w, hdr_h));
+                                let body_rect = Rect::from_min_size(Pos2::new(row_rect.min.x + 8.0, blk_y), Vec2::new(raw_w.max(100.0), hdr_h));
                                 let clip_right = (row_rect.max.x - cat_reserve).max(row_rect.min.x + 80.0);
                                 let blk_clip = ui.painter_at(Rect::from_min_max(row_rect.min, Pos2::new(clip_right, row_rect.max.y)));
                                 let stroke = Stroke::new(1.0_f32, stroke_col);
-                                palette::draw_palette_block_shape(&blk_clip, body_rect, spec, PREVIEW_ZOOM, fill, stroke);
-                                palette::paint_spec_preview(&blk_clip, body_rect, spec, &font, &pill_font, PREVIEW_ZOOM);
+                                let draw_rect = if raw_w > max_blk_w {
+                                    Rect::from_min_size(body_rect.min, Vec2::new(blk_w, hdr_h))
+                                } else {
+                                    body_rect
+                                };
+                                palette::draw_palette_block_shape(&blk_clip, draw_rect, spec, PREVIEW_ZOOM, fill, stroke);
+                                palette::paint_spec_preview(&blk_clip, draw_rect, spec, &font, &pill_font, PREVIEW_ZOOM);
                                 p.text(
                                     Pos2::new(row_rect.max.x - 8.0, row_rect.center().y),
                                     egui::Align2::RIGHT_CENTER,
@@ -257,6 +258,9 @@ pub fn show_quick_add_popup(
                                 if click_resp.clicked() {
                                     chosen_opcode = Some(spec.opcode.clone());
                                     close = true;
+                                }
+                                if raw_w > max_blk_w {
+                                    click_resp.on_hover_text(&spec.label);
                                 }
                                 ui.add_space(2.0);
                             }

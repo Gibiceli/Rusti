@@ -85,13 +85,20 @@ impl StageViewport {
         self.ensure_textures(&ctx);
 
         let avail_w = ui.available_width().max(260.0);
-        let aspect = self.engine.stage_w / self.engine.stage_h;
-        let view_w = avail_w;
-        let view_h = (view_w / aspect).min(ui.available_height().max(180.0));
-        let final_w = view_h * aspect;
-        let base_scale = final_w / self.engine.stage_w;
+        let max_h = (ui.available_height() * 0.50).clamp(220.0, 340.0);
+        let sw = self.engine.stage_w.max(1.0);
+        let sh = self.engine.stage_h.max(1.0);
+        let aspect = sw / sh;
+        let (final_w, view_h) = if avail_w / max_h > aspect {
+            (max_h * aspect, max_h)
+        } else {
+            (avail_w, avail_w / aspect)
+        };
+        let box_h = view_h.max(if aspect < 1.0 { max_h } else { view_h });
+        let base_scale = final_w / sw;
 
-        let (stage_rect, _) = ui.allocate_exact_size(Vec2::new(final_w, view_h), egui::Sense::click());
+        let (outer_rect, _) = ui.allocate_exact_size(Vec2::new(avail_w, box_h), egui::Sense::click());
+        let stage_rect = Rect::from_center_size(outer_rect.center(), Vec2::new(final_w, view_h));
         let center = stage_rect.center();
 
         if self.playing {
@@ -103,8 +110,11 @@ impl StageViewport {
             ctx.request_repaint();
         }
 
+        let outer_painter = ui.painter_at(outer_rect);
+        outer_painter.rect_filled(outer_rect, 6.0, Color32::from_rgb(10, 14, 12));
+
         let painter = ui.painter_at(stage_rect);
-        painter.rect_filled(stage_rect, 6.0, Color32::from_rgb(31, 41, 37));
+        painter.rect_filled(stage_rect, 4.0, Color32::from_rgb(31, 41, 37));
 
         self.draw_tilemap(&painter, center, base_scale);
 
@@ -121,7 +131,7 @@ impl StageViewport {
 
         painter.rect_stroke(
             stage_rect,
-            6.0,
+            4.0,
             Stroke::new(1.5_f32, Color32::from_rgb(56, 74, 65)),
         );
 
@@ -133,8 +143,10 @@ impl StageViewport {
             };
             ui.label(
                 RichText::new(format!(
-                    "{} · {} FPS · Cam ({:.0}, {:.0})",
+                    "{} · {:.0}×{:.0} · {} FPS · Cam ({:.0}, {:.0})",
                     if self.playing { "En vivo" } else { "Vista previa" },
+                    self.engine.stage_w,
+                    self.engine.stage_h,
                     fps,
                     self.engine.camera.x,
                     self.engine.camera.y

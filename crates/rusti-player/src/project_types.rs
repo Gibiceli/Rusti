@@ -11,6 +11,10 @@ pub struct ProjectSettings {
     pub fps_mode: String,
     #[serde(rename = "targetFps", default = "default_target_fps")]
     pub target_fps: u32,
+    #[serde(rename = "stageWidth", default = "default_stage_width")]
+    pub stage_width: u32,
+    #[serde(rename = "stageHeight", default = "default_stage_height")]
+    pub stage_height: u32,
 }
 
 fn default_fps_mode() -> String {
@@ -21,11 +25,24 @@ fn default_target_fps() -> u32 {
     60
 }
 
+pub const DEFAULT_STAGE_WIDTH: u32 = 480;
+pub const DEFAULT_STAGE_HEIGHT: u32 = 360;
+
+fn default_stage_width() -> u32 {
+    DEFAULT_STAGE_WIDTH
+}
+
+fn default_stage_height() -> u32 {
+    DEFAULT_STAGE_HEIGHT
+}
+
 impl Default for ProjectSettings {
     fn default() -> Self {
         Self {
             fps_mode: default_fps_mode(),
             target_fps: default_target_fps(),
+            stage_width: default_stage_width(),
+            stage_height: default_stage_height(),
         }
     }
 }

@@ -22,6 +22,8 @@
   ],
   "settings": {
     "fpsMode": "delta_time",
+    "stageHeight": 720,
+    "stageWidth": 1280,
     "targetFps": 60
   }
 }

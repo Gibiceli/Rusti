@@ -1,6 +1,8 @@
-use crate::catalog::{BlockCatalog, BlockShape, BlockSpec};
+use crate::catalog::{BlockCatalog, BlockSpec};
 use crate::inline_inputs::{tokenize_label, LabelSegment};
+use crate::palette_preview;
 use crate::shapes;
+use egui::epaint::Shape;
 use egui::{
     Align2, Color32, Context, FontId, Id, LayerId, Order, Painter, Pos2, Rect, Rounding,
     ScrollArea, Sense, Stroke, Ui, Vec2,
@@ -29,7 +31,6 @@ pub fn show_palette_panel(
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
     let specs = catalog.blocks_in_category(selected_category);
     let preview_zoom = 0.86;
-    let m = shapes::BlockMetrics::scaled(preview_zoom);
     let font = FontId::proportional(10.6);
     let pill_font = FontId::proportional(9.8);
     let mut inspect_req = None;
@@ -61,13 +62,9 @@ pub fn show_palette_panel(
                     let w = measure_spec_width(ui.painter(), spec, &font, &pill_font, preview_zoom)
                         .max((PALETTE_WIDTH - 22.0).max(160.0));
                     let overhang = shapes::top_overhang(spec.shape, preview_zoom);
-                    let total_h = match spec.shape {
-                        BlockShape::CBlock => header_h + 14.0 + m.bottom_arm_h,
-                        BlockShape::CElse | BlockShape::CMulti => header_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
-                        _ => overhang + header_h,
-                    };
+                    let total_h = palette_preview::preview_total_height(spec, header_h, preview_zoom);
 
-                    let alloc_h = total_h + if spec.shape == BlockShape::Cap { 2.0 } else { 5.0 };
+                    let alloc_h = total_h + if spec.shape == crate::catalog::BlockShape::Cap { 2.0 } else { 5.0 };
                     let (rect, response) =
                         ui.allocate_exact_size(Vec2::new(w + 6.0, alloc_h), Sense::click_and_drag());
                     let painter = ui.painter_at(rect.expand(4.0));
@@ -89,6 +86,9 @@ pub fn show_palette_panel(
                     }
                     if response.hovered() {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
+                    if w > PALETTE_WIDTH - 16.0 {
+                        response.on_hover_text(&spec.label);
                     }
                     ui.add_space(6.0);
                 }
@@ -112,7 +112,7 @@ pub fn draw_drag_ghost(
     let stroke = Stroke::new(1.4_f32, stroke_col);
     let font = FontId::proportional((11.0 * zoom).clamp(9.0, 16.0));
     let pill_font = FontId::proportional((10.2 * zoom).clamp(8.5, 15.0));
-    let w = measure_spec_width(&painter, spec, &font, &pill_font, zoom).clamp(160.0, 380.0);
+    let w = measure_spec_width(&painter, spec, &font, &pill_font, zoom).clamp(160.0, 680.0);
     let h = (28.0 * zoom).clamp(22.0, 42.0);
     let header_rect = Rect::from_min_size(pointer_pos - Vec2::new(24.0, h * 0.5), Vec2::new(w, h));
 
@@ -135,36 +135,7 @@ pub fn measure_spec_width(
     pill_font: &FontId,
     zoom: f32,
 ) -> f32 {
-    let mut x = 18.0 * zoom;
-    for seg in tokenize_label(&spec.label) {
-        match seg {
-            LabelSegment::Text(t) => {
-                let text = t.trim();
-                if text.is_empty() { continue; }
-                let g = painter.layout_no_wrap(text.to_string(), font.clone(), Color32::WHITE);
-                x += g.size().x + 5.0 * zoom;
-            }
-            LabelSegment::Slot(name) => {
-                let (kind, default) = spec_slot_info(spec, &name);
-                let pill_w = match kind {
-                    "boolean" => 26.0 * zoom,
-                    "field" | "menu" => {
-                        let disp = if default.is_empty() { "..." } else { default };
-                        let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
-                        (g.size().x + 20.0 * zoom).max(32.0 * zoom)
-                    }
-                    "color" => 22.0 * zoom,
-                    _ => {
-                        let disp = if default.is_empty() { " " } else { default };
-                        let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
-                        (g.size().x + 12.0 * zoom).max(24.0 * zoom)
-                    }
-                };
-                x += pill_w + 5.0 * zoom;
-            }
-        }
-    }
-    x + 8.0 * zoom
+    palette_preview::measure_preview_width(painter, spec, font, pill_font, zoom)
 }
 
 pub fn paint_spec_preview(
@@ -175,6 +146,7 @@ pub fn paint_spec_preview(
     pill_font: &FontId,
     zoom: f32,
 ) {
+    use crate::catalog::BlockShape;
     let y_off = match spec.shape {
         BlockShape::Hat | BlockShape::Reporter | BlockShape::Boolean => 0.0,
         _ => 1.1 * zoom,
@@ -183,7 +155,7 @@ pub fn paint_spec_preview(
     let mut x = hdr.min.x + 10.0 * zoom;
     let pill_h = (18.5 * zoom).min(hdr.height() - 6.0).max(14.0);
 
-    for seg in tokenize_label(&spec.label) {
+    for seg in tokenize_label(palette_preview::effective_header_label(spec)) {
         match seg {
             LabelSegment::Text(t) => {
                 let text = t.trim();
@@ -197,7 +169,8 @@ pub fn paint_spec_preview(
                 match kind {
                     "boolean" => {
                         let pr = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(26.0 * zoom, pill_h));
-                        painter.rect_filled(pr, Rounding::same(pill_h * 0.5), Color32::from_rgba_unmultiplied(0, 0, 0, 72));
+                        let hex = crate::join_controls::build_hex_rect(pr);
+                        painter.add(Shape::convex_polygon(hex, Color32::from_rgba_unmultiplied(0, 0, 0, 72), Stroke::NONE));
                         x += pr.width() + 5.0 * zoom;
                     }
                     "field" | "menu" => {
@@ -231,6 +204,8 @@ pub fn paint_spec_preview(
             }
         }
     }
+    palette_preview::paint_preview_badges(painter, x, cy, &spec.opcode, zoom);
+    palette_preview::paint_preview_branches(painter, hdr, spec, font, pill_font, zoom);
 }
 
 /// Crea un nuevo `BlockDef` en `blocks` a partir de un `BlockSpec` del catálogo y devuelve su ID.
@@ -288,12 +263,7 @@ pub fn draw_palette_block_shape(
     fill: Color32,
     stroke: Stroke,
 ) {
-    let is_cap_bottom = spec.shape == BlockShape::Cap || spec.opcode == "control_forever";
-    match spec.shape {
-        BlockShape::CBlock => shapes::draw_c_block_shape(painter, body_rect, 14.0, None, is_cap_bottom, zoom, fill, stroke),
-        BlockShape::CElse | BlockShape::CMulti => shapes::draw_c_block_shape(painter, body_rect, 12.0, Some(10.0), false, zoom, fill, stroke),
-        _ => shapes::draw_block_shape(painter, body_rect, spec.shape, zoom, fill, stroke),
-    }
+    palette_preview::draw_preview_block_shape(painter, body_rect, spec, zoom, fill, stroke);
 }
 
 #[cfg(test)]
