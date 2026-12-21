@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 /// Indica si la forma de un bloque admite plegado (`Hat`, `CBlock` o `CElse`).
 pub fn is_collapsible(shape: BlockShape) -> bool {
-    matches!(shape, BlockShape::Hat | BlockShape::CBlock | BlockShape::CElse)
+    matches!(shape, BlockShape::Hat | BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti)
 }
 
 /// Altura adicional que ocupa la barra resumen de un bloque plegado.
@@ -33,8 +33,8 @@ pub fn count_collapsed_children(
                 stack.push(nid.clone());
             }
         }
-        BlockShape::CBlock | BlockShape::CElse => {
-            for key in ["SUBSTACK", "SUBSTACK2"] {
+        BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti => {
+            for key in root.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k)) {
                 if let Some(cid) = extract_input_block_id(&root.inputs, key) {
                     stack.push(cid);
                 }
@@ -55,7 +55,7 @@ pub fn count_collapsed_children(
         if let Some(nid) = &blk.next {
             stack.push(nid.clone());
         }
-        for key in ["SUBSTACK", "SUBSTACK2"] {
+        for key in blk.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k)) {
             if let Some(cid) = extract_input_block_id(&blk.inputs, key) {
                 stack.push(cid);
             }

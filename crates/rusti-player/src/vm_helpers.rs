@@ -221,6 +221,17 @@ pub(crate) fn wrap_dir(mut d: f32) -> f32 {
 
 impl crate::vm::RustiEngine {
     pub(crate) fn get_variable(&self, inst_id: u64, name: &str) -> Value {
+        if let Some(ti) = self.active_thread_idx {
+            if let Some(thread) = self.threads.get(ti) {
+                for frame in thread.stack.iter().rev() {
+                    if let crate::vm::Frame::For { var_name, current, .. } = frame {
+                        if var_name == name {
+                            return serde_json::json!(*current);
+                        }
+                    }
+                }
+            }
+        }
         if let Some(v) = self.pool.items.get(&inst_id).and_then(|i| i.variables.get(name)) {
             return v.clone();
         }
@@ -239,6 +250,18 @@ impl crate::vm::RustiEngine {
     }
 
     pub(crate) fn set_variable(&mut self, inst_id: u64, name: &str, value: Value) {
+        if let Some(ti) = self.active_thread_idx {
+            if let Some(thread) = self.threads.get_mut(ti) {
+                for frame in thread.stack.iter_mut().rev() {
+                    if let crate::vm::Frame::For { var_name, current, .. } = frame {
+                        if var_name == name {
+                            *current = val_to_f32(&value, *current);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
         if let Some(inst) = self.pool.items.get_mut(&inst_id) {
             if inst.variables.contains_key(name) {
                 inst.variables.insert(name.to_string(), value);

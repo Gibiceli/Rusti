@@ -12,6 +12,8 @@ pub mod join_controls;
 pub mod key_picker;
 pub mod layout;
 pub mod layout_cache;
+pub mod multi_branch;
+pub mod multi_branch_paint;
 pub mod object_drop;
 pub mod ops;
 pub mod palette;
@@ -30,6 +32,8 @@ pub use variables_ui::{VariableAction, VariableItem};
 
 #[cfg(test)]
 mod canvas_tests;
+#[cfg(test)]
+mod multi_branch_tests;
 
 #[cfg(test)]
 mod tests {

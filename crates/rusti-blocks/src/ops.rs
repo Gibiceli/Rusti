@@ -25,14 +25,11 @@ pub fn detach_single_block(
             if parent.next.as_deref() == Some(id) {
                 parent.next = next_valid.clone();
             }
-            for key in ["SUBSTACK", "SUBSTACK2"] {
-                if extract_input_block_id(&parent.inputs, key).as_deref() == Some(id) {
+            let sub_keys: Vec<String> = parent.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k)).cloned().collect();
+            for key in sub_keys {
+                if extract_input_block_id(&parent.inputs, &key).as_deref() == Some(id) {
                     linked_via_substack = true;
-                    if let Some(ref nid) = next_valid {
-                        parent.inputs.insert(key.to_string(), json!([2, nid]));
-                    } else {
-                        parent.inputs.remove(key);
-                    }
+                    if let Some(ref nid) = next_valid { parent.inputs.insert(key, json!([2, nid])); } else { parent.inputs.remove(&key); }
                 }
             }
         }
@@ -108,7 +105,7 @@ pub fn delete_single_block(
         .unwrap_or_default();
     let mut to_remove = vec![id.to_string()];
     for (key, cid) in child_refs {
-        if key == "SUBSTACK" || key == "SUBSTACK2" {
+        if crate::multi_branch::is_substack_key(&key) {
             // Promueve la sub-pila interior a top_level para no perder bloques del usuario.
             if let Some(child) = blocks.get_mut(&cid) {
                 child.parent = None;

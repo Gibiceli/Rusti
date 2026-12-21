@@ -264,9 +264,5 @@ impl RustiEngine {
     pub(crate) fn eval_bool_input(&mut self, inst_id: u64, inputs: &HashMap<String, Value>, name: &str) -> bool {
         val_to_bool(&self.eval_value_input(inst_id, inputs, name))
     }
-
-    pub(crate) fn eval_bool_block(&mut self, inst_id: u64, block_id: &str) -> bool {
-        val_to_bool(&self.eval_reporter(inst_id, block_id))
-    }
 }
 

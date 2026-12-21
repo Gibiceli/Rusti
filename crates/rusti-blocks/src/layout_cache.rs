@@ -127,6 +127,11 @@ pub fn compute_stack_bounds(layouts: &[BlockLayout], zoom: f32) -> Rect {
         if !item.sub2.is_empty() {
             bounds = bounds.union(compute_stack_bounds(&item.sub2, zoom));
         }
+        for br in &item.extra_branches {
+            if !br.blocks.is_empty() {
+                bounds = bounds.union(compute_stack_bounds(&br.blocks, zoom));
+            }
+        }
     }
     bounds
 }
@@ -142,6 +147,11 @@ fn translate_layouts(layouts: &[BlockLayout], offset: Vec2) -> Vec<BlockLayout> 
             }
             if !copy.sub2.is_empty() {
                 copy.sub2 = translate_layouts(&copy.sub2, offset);
+            }
+            for br in &mut copy.extra_branches {
+                if !br.blocks.is_empty() {
+                    br.blocks = translate_layouts(&br.blocks, offset);
+                }
             }
             copy
         })

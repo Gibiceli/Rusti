@@ -63,7 +63,7 @@ pub fn show_palette_panel(
                     let overhang = shapes::top_overhang(spec.shape, preview_zoom);
                     let total_h = match spec.shape {
                         BlockShape::CBlock => header_h + 14.0 + m.bottom_arm_h,
-                        BlockShape::CElse => header_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
+                        BlockShape::CElse | BlockShape::CMulti => header_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
                         _ => overhang + header_h,
                     };
 
@@ -248,6 +248,12 @@ pub fn instantiate_block(spec: &BlockSpec, blocks: &mut HashMap<String, BlockDef
             _ => { inputs.insert(inp.name.clone(), json!([1, [10, inp.default]])); }
         }
     }
+    if spec.opcode == "control_if_else_if" {
+        fields.insert("BRANCHES".to_string(), json!(["1", Value::Null]));
+        fields.insert("HAS_ELSE".to_string(), json!(["true", Value::Null]));
+    } else if spec.opcode == "control_switch" {
+        fields.insert("BRANCHES".to_string(), json!(["1", Value::Null]));
+    }
 
     blocks.insert(
         id.clone(),
@@ -285,7 +291,7 @@ pub fn draw_palette_block_shape(
     let is_cap_bottom = spec.shape == BlockShape::Cap || spec.opcode == "control_forever";
     match spec.shape {
         BlockShape::CBlock => shapes::draw_c_block_shape(painter, body_rect, 14.0, None, is_cap_bottom, zoom, fill, stroke),
-        BlockShape::CElse => shapes::draw_c_block_shape(painter, body_rect, 12.0, Some(10.0), false, zoom, fill, stroke),
+        BlockShape::CElse | BlockShape::CMulti => shapes::draw_c_block_shape(painter, body_rect, 12.0, Some(10.0), false, zoom, fill, stroke),
         _ => shapes::draw_block_shape(painter, body_rect, spec.shape, zoom, fill, stroke),
     }
 }

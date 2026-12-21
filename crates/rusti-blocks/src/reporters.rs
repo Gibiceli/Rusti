@@ -13,15 +13,15 @@ pub struct SlotDropTarget { pub parent_id: String, pub slot_name: String, pub re
 #[derive(Debug, Clone)]
 pub struct EmbeddedExprHit { pub block_id: String, pub parent_id: String, pub slot_name: String, pub rect: Rect, pub shape: BlockShape }
 #[derive(Debug, Clone, Default)]
-pub struct ExprRegistry { pub slot_targets: Vec<SlotDropTarget>, pub embedded_hits: Vec<EmbeddedExprHit>, pub join_hits: Vec<crate::join_controls::JoinControlHit> }
+pub struct ExprRegistry { pub slot_targets: Vec<SlotDropTarget>, pub embedded_hits: Vec<EmbeddedExprHit>, pub join_hits: Vec<crate::join_controls::JoinControlHit>, pub branch_hits: Vec<crate::multi_branch::MultiBranchHit> }
 impl ExprRegistry {
-    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); self.join_hits.clear(); }
+    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); self.join_hits.clear(); self.branch_hits.clear(); }
     pub fn hit_test_embedded(&self, pos: Pos2) -> Option<&EmbeddedExprHit> { self.embedded_hits.iter().rev().find(|h| h.rect.contains(pos)) }
 }
 
 pub fn is_expr_shape(shape: BlockShape) -> bool { matches!(shape, BlockShape::Reporter | BlockShape::Boolean) }
 pub fn slot_kind_for(spec: Option<&BlockSpec>, slot: &str) -> String {
-    if let Some(dk) = spec.and_then(|s| crate::join_controls::dynamic_slot_kind(&s.opcode, slot)) { return dk.to_string(); }
+    if let Some(dk) = spec.and_then(|s| crate::join_controls::dynamic_slot_kind(&s.opcode, slot).or_else(|| crate::multi_branch::dynamic_slot_kind(&s.opcode, slot))) { return dk.to_string(); }
     spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot)).map(|i| i.kind.clone()).unwrap_or_else(|| "text".to_string())
 }
 pub fn slot_accepts_expr(slot_kind: &str, expr_shape: BlockShape) -> bool {
@@ -99,6 +99,7 @@ pub fn measure_block_header(
         }
     }
     if crate::join_controls::is_extensible_join(&block.opcode) { w += crate::join_controls::buttons_total_width(zoom); }
+    if crate::multi_branch::is_multi_branch(&block.opcode) { w += crate::multi_branch::buttons_total_width(&block.opcode, zoom); }
     let min_w = if is_expr { 44.0 * zoom } else { 156.0 * zoom };
     ((w - gap * 0.3).max(min_w), max_h)
 }
@@ -230,6 +231,9 @@ pub fn paint_block_header(
         let can_rm = crate::join_controls::join_input_count(block) > crate::join_controls::MIN_JOIN_INPUTS;
         crate::join_controls::draw_join_buttons(painter, x, cy, can_rm, zoom, block_id, &mut exprs.join_hits);
     }
+    if crate::multi_branch::is_multi_branch(&block.opcode) {
+        crate::multi_branch_paint::draw_branch_buttons(painter, x, cy, block, zoom, block_id, &mut exprs.branch_hits);
+    }
 }
 
 use crate::join_controls::build_hex_rect;
@@ -274,6 +278,7 @@ pub fn restore_default_input(parent: &mut BlockDef, slot_name: &str, catalog: &B
     match inp.map(|i| i.kind.as_str()) {
         Some("boolean") | Some("substack") => { parent.inputs.remove(slot_name); }
         None if crate::join_controls::dynamic_slot_kind(&parent.opcode, slot_name).is_some() => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
+        None if crate::multi_branch::dynamic_slot_kind(&parent.opcode, slot_name) == Some("string") => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
         None => { parent.inputs.remove(slot_name); }
         Some("number") | Some("angle") => {
             parent.inputs.insert(slot_name.to_string(), json!([1, [4, inp.unwrap().default]]));

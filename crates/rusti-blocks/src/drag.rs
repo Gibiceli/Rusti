@@ -107,12 +107,11 @@ fn hit_test_layouts(
     zoom: f32,
 ) -> Option<HitBlock> {
     for item in layouts.iter().rev() {
-        if let Some(hit) = hit_test_layouts(pointer, &item.sub2, m, zoom) {
-            return Some(hit);
+        for br in item.extra_branches.iter().rev() {
+            if let Some(hit) = hit_test_layouts(pointer, &br.blocks, m, zoom) { return Some(hit); }
         }
-        if let Some(hit) = hit_test_layouts(pointer, &item.sub1, m, zoom) {
-            return Some(hit);
-        }
+        if let Some(hit) = hit_test_layouts(pointer, &item.sub2, m, zoom) { return Some(hit); }
+        if let Some(hit) = hit_test_layouts(pointer, &item.sub1, m, zoom) { return Some(hit); }
         if block_contains(item, pointer, m, zoom) {
             let overhang = shapes::top_overhang(item.shape, zoom);
             return Some(HitBlock {
@@ -151,6 +150,17 @@ fn block_contains(item: &BlockLayout, pointer: Pos2, m: &BlockMetrics, zoom: f32
             );
             hdr.contains(pointer) || col.contains(pointer) || mid.contains(pointer) || bot.contains(pointer)
         }
+        BlockShape::CMulti => {
+            let mut y = item.pos.y + item.header_h + item.sub1_h;
+            if hdr.contains(pointer) { return true; }
+            for br in &item.extra_branches {
+                if Rect::from_min_size(Pos2::new(item.pos.x, y), Vec2::new(item.width, br.bar_h)).contains(pointer) { return true; }
+                y += br.bar_h + br.cavity_h;
+            }
+            let col = Rect::from_min_size(Pos2::new(item.pos.x, item.pos.y + item.header_h), Vec2::new(m.c_col_w, y - (item.pos.y + item.header_h)));
+            let bot = Rect::from_min_size(Pos2::new(item.pos.x, y), Vec2::new(item.width, m.bottom_arm_h));
+            col.contains(pointer) || bot.contains(pointer)
+        }
         _ => {
             let overhang = shapes::top_overhang(item.shape, zoom);
             Rect::from_min_max(
@@ -174,10 +184,8 @@ pub fn collect_subtree_ids(root_id: &str, blocks: &HashMap<String, BlockDef>) ->
         if let Some(next_id) = &blk.next {
             stack.push(next_id.clone());
         }
-        for key in ["SUBSTACK", "SUBSTACK2"] {
-            if let Some(child_id) = extract_input_block_id(&blk.inputs, key) {
-                stack.push(child_id);
-            }
+        for key in blk.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k)) {
+            if let Some(child_id) = extract_input_block_id(&blk.inputs, key) { stack.push(child_id); }
         }
     }
     visited
@@ -223,11 +231,8 @@ pub fn detach_block(id: &str, blocks: &mut HashMap<String, BlockDef>) -> bool {
             if parent.next.as_deref() == Some(id) {
                 parent.next = None;
             }
-            for key in ["SUBSTACK", "SUBSTACK2"] {
-                if extract_input_block_id(&parent.inputs, key).as_deref() == Some(id) {
-                    parent.inputs.remove(key);
-                }
-            }
+            let rm: Vec<String> = parent.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k) && extract_input_block_id(&parent.inputs, k).as_deref() == Some(id)).cloned().collect();
+            for key in rm { parent.inputs.remove(&key); }
         }
     }
     if let Some(blk) = blocks.get_mut(id) {

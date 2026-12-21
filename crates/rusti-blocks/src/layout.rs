@@ -20,6 +20,7 @@ pub struct BlockLayout {
     pub total_h: f32,
     pub sub1: Vec<BlockLayout>,
     pub sub2: Vec<BlockLayout>,
+    pub extra_branches: Vec<crate::multi_branch::BranchLayout>,
     pub collapsed: bool,
     pub collapsed_count: usize,
 }
@@ -113,91 +114,72 @@ fn layout_stack_inner(
                 .max(168.0 * zoom)
         };
 
-        let (sub1, sub1_h, sub2, sub2_h, total_h) = if is_collapsed {
-            let summary = if collapsed_count > 0 || matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
+        let (sub1, sub1_h, sub2, sub2_h, extra_branches, total_h) = if is_collapsed {
+            let summary = if collapsed_count > 0 || matches!(shape, BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti) {
                 crate::collapse::collapsed_summary_h(zoom)
             } else {
                 0.0
             };
-            (Vec::new(), 0.0, Vec::new(), 0.0, header_h + summary)
+            (Vec::new(), 0.0, Vec::new(), 0.0, Vec::new(), header_h + summary)
         } else {
             match shape {
             BlockShape::CBlock => {
                 let mut s1 = Vec::new();
                 let mut s1_cursor = Pos2::new(pos.x + m.c_col_w, pos.y + header_h);
                 let mut s1_id = extract_input_block_id(&block.inputs, "SUBSTACK");
-                let raw_h = layout_stack_inner(
-                    &mut s1_id,
-                    &mut s1_cursor,
-                    depth + 1,
-                    catalog,
-                    blocks,
-                    zoom,
-                    m,
-                    visited,
-                    &mut s1,
-                );
-                let cavity_h = if s1.is_empty() {
-                    m.min_cavity_h
-                } else {
-                    raw_h.max(m.min_cavity_h)
-                };
-                let total = header_h + cavity_h + m.bottom_arm_h;
-                (s1, cavity_h, Vec::new(), 0.0, total)
+                let raw_h = layout_stack_inner(&mut s1_id, &mut s1_cursor, depth + 1, catalog, blocks, zoom, m, visited, &mut s1);
+                let cavity_h = if s1.is_empty() { m.min_cavity_h } else { raw_h.max(m.min_cavity_h) };
+                (s1, cavity_h, Vec::new(), 0.0, Vec::new(), header_h + cavity_h + m.bottom_arm_h)
             }
             BlockShape::CElse => {
                 let mut s1 = Vec::new();
                 let mut s1_cursor = Pos2::new(pos.x + m.c_col_w, pos.y + header_h);
                 let mut s1_id = extract_input_block_id(&block.inputs, "SUBSTACK");
-                let raw1 = layout_stack_inner(
-                    &mut s1_id,
-                    &mut s1_cursor,
-                    depth + 1,
-                    catalog,
-                    blocks,
-                    zoom,
-                    m,
-                    visited,
-                    &mut s1,
-                );
-                let c1_h = if s1.is_empty() {
-                    m.min_cavity_h
-                } else {
-                    raw1.max(m.min_cavity_h)
-                };
-
+                let raw1 = layout_stack_inner(&mut s1_id, &mut s1_cursor, depth + 1, catalog, blocks, zoom, m, visited, &mut s1);
+                let c1_h = if s1.is_empty() { m.min_cavity_h } else { raw1.max(m.min_cavity_h) };
                 let mut s2 = Vec::new();
-                let mut s2_cursor =
-                    Pos2::new(pos.x + m.c_col_w, pos.y + header_h + c1_h + m.mid_bar_h);
+                let mut s2_cursor = Pos2::new(pos.x + m.c_col_w, pos.y + header_h + c1_h + m.mid_bar_h);
                 let mut s2_id = extract_input_block_id(&block.inputs, "SUBSTACK2");
-                let raw2 = layout_stack_inner(
-                    &mut s2_id,
-                    &mut s2_cursor,
-                    depth + 1,
-                    catalog,
-                    blocks,
-                    zoom,
-                    m,
-                    visited,
-                    &mut s2,
-                );
-                let c2_h = if s2.is_empty() {
-                    m.min_cavity_h
-                } else {
-                    raw2.max(m.min_cavity_h)
-                };
-                let total = header_h + c1_h + m.mid_bar_h + c2_h + m.bottom_arm_h;
-                (s1, c1_h, s2, c2_h, total)
+                let raw2 = layout_stack_inner(&mut s2_id, &mut s2_cursor, depth + 1, catalog, blocks, zoom, m, visited, &mut s2);
+                let c2_h = if s2.is_empty() { m.min_cavity_h } else { raw2.max(m.min_cavity_h) };
+                (s1, c1_h, s2, c2_h, Vec::new(), header_h + c1_h + m.mid_bar_h + c2_h + m.bottom_arm_h)
             }
-            _ => (Vec::new(), 0.0, Vec::new(), 0.0, header_h),
+            BlockShape::CMulti => {
+                let is_switch = block.opcode == "control_switch";
+                let (mut s1, c1_h) = if is_switch { (Vec::new(), 0.0) } else {
+                    let mut v = Vec::new();
+                    let mut cur = Pos2::new(pos.x + m.c_col_w, pos.y + header_h);
+                    let mut sid = extract_input_block_id(&block.inputs, "SUBSTACK");
+                    let rh = layout_stack_inner(&mut sid, &mut cur, depth + 1, catalog, blocks, zoom, m, visited, &mut v);
+                    let ch = if v.is_empty() { m.min_cavity_h } else { rh.max(m.min_cavity_h) };
+                    (v, ch)
+                };
+                let _ = &mut s1;
+                let mut y = pos.y + header_h + c1_h;
+                let mut extras = Vec::new();
+                for (slot, label, cond_slot, is_bool) in crate::multi_branch::branch_specs(block) {
+                    let (bw, bh) = crate::multi_branch::measure_branch_bar(block, &label, cond_slot.as_deref(), catalog, blocks, zoom);
+                    width = width.max(bw + 10.0 * zoom);
+                    let mut bv = Vec::new();
+                    let mut bcur = Pos2::new(pos.x + m.c_col_w, y + bh);
+                    let mut bid = extract_input_block_id(&block.inputs, &slot);
+                    let brh = layout_stack_inner(&mut bid, &mut bcur, depth + 1, catalog, blocks, zoom, m, visited, &mut bv);
+                    let ch = if bv.is_empty() { m.min_cavity_h } else { brh.max(m.min_cavity_h) };
+                    y += bh + ch;
+                    extras.push(crate::multi_branch::BranchLayout { slot, label, cond_slot, is_boolean_cond: is_bool, bar_h: bh, cavity_h: ch, blocks: bv });
+                }
+                (s1, c1_h, Vec::new(), 0.0, extras, (y - pos.y) + m.bottom_arm_h)
+            }
+            _ => (Vec::new(), 0.0, Vec::new(), 0.0, Vec::new(), header_h),
             }
         };
 
         // Si un bloque C envuelve hijos más anchos, estira también el ancho del brazo C.
-        if !is_collapsed && matches!(shape, BlockShape::CBlock | BlockShape::CElse) {
+        if !is_collapsed && matches!(shape, BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti) {
             let max_child_w = sub1
                 .iter()
                 .chain(sub2.iter())
+                .chain(extra_branches.iter().flat_map(|b| b.blocks.iter()))
                 .map(|c| c.width)
                 .fold(0.0_f32, f32::max);
             if max_child_w > 0.0 {
@@ -218,6 +200,7 @@ fn layout_stack_inner(
             total_h,
             sub1,
             sub2,
+            extra_branches,
             collapsed: is_collapsed,
             collapsed_count,
         });

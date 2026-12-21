@@ -223,7 +223,7 @@ pub fn paint_layouts(
             let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
             collapse::draw_toggle_button(painter, btn, true, zoom);
             collapse_hits.push((item.id.clone(), btn));
-            if item.collapsed_count > 0 || matches!(item.shape, BlockShape::CBlock | BlockShape::CElse) {
+            if item.collapsed_count > 0 || matches!(item.shape, BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti) {
                 collapse::draw_collapsed_summary(painter, hdr, item.collapsed_count, zoom, fill, stroke);
             }
             continue;
@@ -232,9 +232,7 @@ pub fn paint_layouts(
         match item.shape {
             BlockShape::CBlock => {
                 shapes::draw_c_block_shape(painter, hdr, item.sub1_h, None, item.is_cap_bottom, zoom, fill, stroke);
-                reporters::paint_block_header(
-                    painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
-                );
+                reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0);
                 let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
                 collapse::draw_toggle_button(painter, btn, false, zoom);
                 collapse_hits.push((item.id.clone(), btn));
@@ -242,22 +240,33 @@ pub fn paint_layouts(
             }
             BlockShape::CElse => {
                 shapes::draw_c_block_shape(painter, hdr, item.sub1_h, Some(item.sub2_h), item.is_cap_bottom, zoom, fill, stroke);
-                reporters::paint_block_header(
-                    painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0,
-                );
+                reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0);
                 let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
                 collapse::draw_toggle_button(painter, btn, false, zoom);
                 collapse_hits.push((item.id.clone(), btn));
                 let mid_y = hdr.max.y + item.sub1_h + m.mid_bar_h * 0.5;
-                painter.text(
-                    Pos2::new(hdr.min.x + 10.0 * zoom, mid_y),
-                    Align2::LEFT_CENTER,
-                    "si no",
-                    mid_font.clone(),
-                    Color32::WHITE,
-                );
+                painter.text(Pos2::new(hdr.min.x + 10.0 * zoom, mid_y), Align2::LEFT_CENTER, "si no", mid_font.clone(), Color32::WHITE);
                 paint_layouts(painter, viewport, catalog, blocks, &item.sub1, zoom, inline_hits, exprs, collapse_hits);
                 paint_layouts(painter, viewport, catalog, blocks, &item.sub2, zoom, inline_hits, exprs, collapse_hits);
+            }
+            BlockShape::CMulti => {
+                crate::multi_branch_paint::draw_multi_c_block_shape(painter, hdr, item.sub1_h, &item.extra_branches, item.is_cap_bottom, zoom, fill, stroke);
+                reporters::paint_block_header(painter, &item.id, block, hdr, item.shape, catalog, blocks, zoom, inline_hits, exprs, 0);
+                let btn = collapse::toggle_button_rect(hdr, item.header_content_w, zoom);
+                collapse::draw_toggle_button(painter, btn, false, zoom);
+                collapse_hits.push((item.id.clone(), btn));
+                if !item.sub1.is_empty() {
+                    paint_layouts(painter, viewport, catalog, blocks, &item.sub1, zoom, inline_hits, exprs, collapse_hits);
+                }
+                let mut y = hdr.max.y + item.sub1_h;
+                for br in &item.extra_branches {
+                    let bar_rect = Rect::from_min_size(Pos2::new(hdr.min.x, y), Vec2::new(hdr.width(), br.bar_h));
+                    crate::multi_branch_paint::paint_branch_bar(painter, &item.id, block, bar_rect, br, catalog, blocks, zoom, inline_hits, exprs);
+                    if !br.blocks.is_empty() {
+                        paint_layouts(painter, viewport, catalog, blocks, &br.blocks, zoom, inline_hits, exprs, collapse_hits);
+                    }
+                    y += br.bar_h + br.cavity_h;
+                }
             }
             _ => {
                 shapes::draw_block_shape(painter, hdr, item.shape, zoom, fill, stroke);

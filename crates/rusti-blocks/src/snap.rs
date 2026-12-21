@@ -69,7 +69,7 @@ pub fn find_snap_target_for_opcode(
     let drag_ends_in_cap = spec.shape == BlockShape::Cap || opcode == "control_forever";
     let drag_total_h = match spec.shape {
         BlockShape::CBlock => header_h + m.min_cavity_h + m.bottom_arm_h,
-        BlockShape::CElse => header_h + m.min_cavity_h + m.mid_bar_h + m.min_cavity_h + m.bottom_arm_h,
+        BlockShape::CElse | BlockShape::CMulti => header_h + m.min_cavity_h + m.mid_bar_h + m.min_cavity_h + m.bottom_arm_h,
         _ => header_h,
     };
     let empty = HashSet::new();
@@ -124,13 +124,14 @@ fn scan_candidates(
             consider(best, max_dist, drag_pos.distance(seam), SnapTarget { kind: SnapKind::After { prev_id: item.id.clone() }, preview_pos: seam, preview_w: item.width });
         }
 
-        // 2. Dentro de SUBSTACK / SUBSTACK2 de bloques C.
-        if matches!(item.shape, BlockShape::CBlock | BlockShape::CElse) {
+        if matches!(item.shape, BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti) {
             let mouth_w = (item.width - m.c_col_w).max(80.0 * zoom);
-            let sub1_full = extract_input_block_id(&blk.inputs, "SUBSTACK").is_some();
-            if !(sub1_full && drag_ends_in_cap) {
-                let seam = Pos2::new(item.pos.x + m.c_col_w, item.pos.y + item.header_h);
-                consider(best, max_dist, drag_pos.distance(seam), SnapTarget { kind: SnapKind::InsideSubstack { parent_id: item.id.clone(), input_name: "SUBSTACK".to_string() }, preview_pos: seam, preview_w: mouth_w });
+            if !(item.shape == BlockShape::CMulti && blk.opcode == "control_switch") {
+                let sub1_full = extract_input_block_id(&blk.inputs, "SUBSTACK").is_some();
+                if !(sub1_full && drag_ends_in_cap) {
+                    let seam = Pos2::new(item.pos.x + m.c_col_w, item.pos.y + item.header_h);
+                    consider(best, max_dist, drag_pos.distance(seam), SnapTarget { kind: SnapKind::InsideSubstack { parent_id: item.id.clone(), input_name: "SUBSTACK".to_string() }, preview_pos: seam, preview_w: mouth_w });
+                }
             }
             if item.shape == BlockShape::CElse {
                 let sub2_full = extract_input_block_id(&blk.inputs, "SUBSTACK2").is_some();
@@ -139,20 +140,25 @@ fn scan_candidates(
                     consider(best, max_dist, drag_pos.distance(seam), SnapTarget { kind: SnapKind::InsideSubstack { parent_id: item.id.clone(), input_name: "SUBSTACK2".to_string() }, preview_pos: seam, preview_w: mouth_w });
                 }
             }
+            if item.shape == BlockShape::CMulti {
+                let mut y = item.pos.y + item.header_h + item.sub1_h;
+                for br in &item.extra_branches {
+                    let full = extract_input_block_id(&blk.inputs, &br.slot).is_some();
+                    if !(full && drag_ends_in_cap) {
+                        let seam = Pos2::new(item.pos.x + m.c_col_w, y + br.bar_h);
+                        consider(best, max_dist, drag_pos.distance(seam), SnapTarget { kind: SnapKind::InsideSubstack { parent_id: item.id.clone(), input_name: br.slot.clone() }, preview_pos: seam, preview_w: mouth_w });
+                    }
+                    y += br.bar_h + br.cavity_h;
+                }
+            }
         }
-
-        // 3. Encima de una cabeza suelta sin padre.
-        if blk.parent.is_none()
-            && blk.top_level
-            && matches!(item.shape, BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse)
-            && !drag_ends_in_cap
-        {
+        if blk.parent.is_none() && blk.top_level && matches!(item.shape, BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti) && !drag_ends_in_cap {
             let origin = Pos2::new(item.pos.x, item.pos.y - drag_total_h);
             consider(best, max_dist, drag_pos.distance(origin), SnapTarget { kind: SnapKind::Before { next_id: item.id.clone() }, preview_pos: item.pos, preview_w: item.width });
         }
-
         scan_candidates(&item.sub1, subtree_ids, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
         scan_candidates(&item.sub2, subtree_ids, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best);
+        for br in &item.extra_branches { scan_candidates(&br.blocks, subtree_ids, drag_pos, drag_total_h, drag_ends_in_cap, blocks, m, zoom, max_dist, best); }
     }
 }
 
@@ -192,8 +198,8 @@ pub fn apply_snap(
             let full = extract_input_block_id(&p.inputs, input_name).is_some();
             let shape = block_shape(p, catalog);
             let ok_slot = (shape == BlockShape::CBlock && input_name == "SUBSTACK")
-                || (shape == BlockShape::CElse
-                    && (input_name == "SUBSTACK" || input_name == "SUBSTACK2"));
+                || (shape == BlockShape::CElse && (input_name == "SUBSTACK" || input_name == "SUBSTACK2"))
+                || (shape == BlockShape::CMulti && crate::multi_branch::is_substack_key(input_name));
             ok_slot && !(full && drag_ends_in_cap)
         }),
         SnapKind::Before { next_id } => blocks.get(next_id).is_some_and(|n| {
@@ -201,7 +207,7 @@ pub fn apply_snap(
             !drag_ends_in_cap
                 && n.parent.is_none()
                 && n.top_level
-                && matches!(ns, BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse)
+                && matches!(ns, BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti)
         }),
     };
     if !valid {
@@ -325,12 +331,8 @@ fn dfs_cycle(id: &str, blocks: &HashMap<String, BlockDef>, path: &mut HashSet<St
         if blk.next.as_ref().is_some_and(|n| dfs_cycle(n, blocks, path)) {
             return true;
         }
-        for key in ["SUBSTACK", "SUBSTACK2"] {
-            if extract_input_block_id(&blk.inputs, key)
-                .is_some_and(|c| dfs_cycle(&c, blocks, path))
-            {
-                return true;
-            }
+        for key in blk.inputs.keys().filter(|k| crate::multi_branch::is_substack_key(k)) {
+            if extract_input_block_id(&blk.inputs, key).is_some_and(|c| dfs_cycle(&c, blocks, path)) { return true; }
         }
     }
     path.remove(id);

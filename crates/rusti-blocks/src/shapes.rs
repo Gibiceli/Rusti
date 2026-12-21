@@ -45,14 +45,14 @@ pub fn build_block_edges(rect: Rect, shape: BlockShape, zoom: f32) -> (Vec<Pos2>
 
     let top = match shape {
         BlockShape::Hat => build_hat_top_edge(x0, x1, y0, r, &m),
-        BlockShape::Stack | BlockShape::Cap | BlockShape::CBlock | BlockShape::CElse => {
+        BlockShape::Stack | BlockShape::Cap | BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti => {
             build_notched_edge(x0, x1, y0, r, &m, true, x0)
         }
         BlockShape::Reporter | BlockShape::Boolean => vec![Pos2::new(x0, y0), Pos2::new(x1, y0)],
     };
     let bottom = match shape {
         BlockShape::Cap => build_flat_bottom_edge(x0, x1, y1, r),
-        BlockShape::Hat | BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse => {
+        BlockShape::Hat | BlockShape::Stack | BlockShape::CBlock | BlockShape::CElse | BlockShape::CMulti => {
             build_notched_edge(x0, x1, y1, r, &m, false, x0)
         }
         BlockShape::Reporter | BlockShape::Boolean => vec![Pos2::new(x0, y1), Pos2::new(x1, y1)],
@@ -194,7 +194,7 @@ fn build_hat_top_edge(x0: f32, x1: f32, y0: f32, r: f32, m: &BlockMetrics) -> Ve
     pts
 }
 
-fn build_notched_edge(
+pub(crate) fn build_notched_edge(
     x0: f32,
     x1: f32,
     y: f32,
@@ -219,7 +219,7 @@ fn build_notched_edge(
 }
 
 /// Borde inferior de una barra de bloque C: plano sobre la columna y muesca en `x_in + notch_x`.
-fn build_inner_bottom_edge(
+pub(crate) fn build_inner_bottom_edge(
     x0: f32,
     x_in: f32,
     x1: f32,
@@ -235,7 +235,7 @@ fn build_inner_bottom_edge(
     pts
 }
 
-fn build_inner_top_edge(x0: f32, x1: f32, y: f32, r: f32) -> Vec<Pos2> {
+pub(crate) fn build_inner_top_edge(x0: f32, x1: f32, y: f32, r: f32) -> Vec<Pos2> {
     let mut pts = Vec::with_capacity(6);
     pts.push(Pos2::new(x0, y));
     push_corner_arc(&mut pts, x1 - r, y + r, r, -FRAC_PI_2, FRAC_PI_2);
@@ -255,7 +255,7 @@ fn push_notch(pts: &mut Vec<Pos2>, origin_x: f32, x1: f32, y: f32, r: f32, m: &B
     }
 }
 
-fn build_flat_bottom_edge(x0: f32, x1: f32, y1: f32, r: f32) -> Vec<Pos2> {
+pub(crate) fn build_flat_bottom_edge(x0: f32, x1: f32, y1: f32, r: f32) -> Vec<Pos2> {
     let mut pts = Vec::with_capacity(10);
     push_corner_arc(&mut pts, x0 + r, y1 - r, r, std::f32::consts::PI, -FRAC_PI_2);
     push_corner_arc(&mut pts, x1 - r, y1 - r, r, FRAC_PI_2, -FRAC_PI_2);
@@ -269,7 +269,7 @@ fn push_corner_arc(pts: &mut Vec<Pos2>, cx: f32, cy: f32, r: f32, start: f32, de
     }
 }
 
-fn push_reversed_dedup(dst: &mut Vec<Pos2>, src: &[Pos2]) {
+pub(crate) fn push_reversed_dedup(dst: &mut Vec<Pos2>, src: &[Pos2]) {
     for &pt in src.iter().rev() {
         if dst
             .last()
@@ -304,7 +304,7 @@ fn cubic_bezier(p0: Pos2, p1: Pos2, p2: Pos2, p3: Pos2, t: f32) -> Pos2 {
 }
 
 /// Rellena una región monótona en X mediante franjas verticales (sin artefactos en muescas).
-fn draw_filled_monotone(painter: &Painter, top: &[Pos2], bottom: &[Pos2], fill: Color32) {
+pub(crate) fn draw_filled_monotone(painter: &Painter, top: &[Pos2], bottom: &[Pos2], fill: Color32) {
     if top.len() < 2 || bottom.len() < 2 {
         return;
     }

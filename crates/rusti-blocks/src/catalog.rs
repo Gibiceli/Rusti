@@ -35,6 +35,7 @@ pub enum BlockShape {
     Stack,
     CBlock,
     CElse,
+    CMulti,
     Cap,
     Reporter,
     Boolean,

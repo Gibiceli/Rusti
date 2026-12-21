@@ -214,7 +214,7 @@ pub fn show_quick_add_popup(
                                 let overhang = shapes::top_overhang(spec.shape, PREVIEW_ZOOM);
                                 let shape_h = match spec.shape {
                                     BlockShape::CBlock => hdr_h + 14.0 + m.bottom_arm_h,
-                                    BlockShape::CElse => hdr_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
+                                    BlockShape::CElse | BlockShape::CMulti => hdr_h + 12.0 + m.mid_bar_h + 10.0 + m.bottom_arm_h,
                                     _ => overhang + hdr_h,
                                 };
                                 let row_h = (shape_h + 10.0).max(38.0);

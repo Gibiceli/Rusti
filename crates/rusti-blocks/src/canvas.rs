@@ -154,12 +154,13 @@ impl BlocksCanvas {
             let press_origin = ui.input(|i| i.pointer.press_origin()).or_else(|| response.interact_pointer_pos());
             let press_on_toggle = press_origin.and_then(|p| self.collapse_hits.iter().rev().find(|(_, r)| r.contains(p)).map(|(id, _)| id.clone()));
             let press_on_join = press_origin.and_then(|p| self.exprs.join_hits.iter().rev().find(|h| h.rect.contains(p)).cloned());
-            let press_hit = if press_on_toggle.is_some() || press_on_join.is_some() { None } else {
+            let press_on_branch = press_origin.and_then(|p| self.exprs.branch_hits.iter().rev().find(|h| h.rect.contains(p)).cloned());
+            let press_hit = if press_on_toggle.is_some() || press_on_join.is_some() || press_on_branch.is_some() { None } else {
                 press_origin.and_then(|p| hit_test::hit_test_canvas_topmost(p, &layouts_by_stack, blocks, &self.inline_inputs.hits, &self.exprs.embedded_hits, self.zoom, true))
             };
             let press_on_input = matches!(press_hit, Some(TopCanvasHit::Input { .. }));
 
-            if !self.is_panning && !space_held && !self.quick_add.open && press_on_toggle.is_none() && press_on_join.is_none()
+            if !self.is_panning && !space_held && !self.quick_add.open && press_on_toggle.is_none() && press_on_join.is_none() && press_on_branch.is_none()
                 && response.drag_started() && !press_on_input && !self.inline_inputs.is_editing()
                 && self.dragging_opcode.is_none() && self.active_drag.is_none()
             {
@@ -216,6 +217,13 @@ impl BlocksCanvas {
                             self.layout_cache.ensure(blocks, &self.dropped_positions, &self.z_order, None, self.zoom, catalog);
                             (layouts_by_stack, stack_bounds) = self.layout_cache.screen_stacks(offset);
                         }
+                    } else if let Some(bh) = self.exprs.branch_hits.iter().rev().find(|h| h.rect.contains(p)).cloned() {
+                        let wp = viewport_nav::screen_to_world(rect.min, self.pan, self.zoom, p);
+                        if crate::multi_branch::apply_branch_button(&bh, blocks, &mut self.dropped_positions, &mut self.z_order, wp) {
+                            modified = true; self.layout_cache.invalidate();
+                            self.layout_cache.ensure(blocks, &self.dropped_positions, &self.z_order, None, self.zoom, catalog);
+                            (layouts_by_stack, stack_bounds) = self.layout_cache.screen_stacks(offset);
+                        }
                     } else if let Some((tid, _)) = self.collapse_hits.iter().rev().find(|(_, r)| r.contains(p)).cloned() {
                         if collapse::toggle_collapsed(&tid, blocks, catalog) {
                             modified = true;
@@ -260,7 +268,7 @@ impl BlocksCanvas {
                 (layouts_by_stack, stack_bounds) = self.layout_cache.screen_stacks(offset);
             } else if response.hovered() && !space_held && !self.is_panning && self.dragging_opcode.is_none() && !self.quick_add.open {
                 if let Some(p) = ui.ctx().pointer_hover_pos() {
-                    if self.collapse_hits.iter().any(|(_, r)| r.contains(p)) || self.exprs.join_hits.iter().any(|h| h.rect.contains(p)) {
+                    if self.collapse_hits.iter().any(|(_, r)| r.contains(p)) || self.exprs.join_hits.iter().any(|h| h.rect.contains(p)) || self.exprs.branch_hits.iter().any(|h| h.rect.contains(p)) {
                         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     } else {
                         match hit_test::hit_test_canvas_topmost(p, &layouts_by_stack, blocks, &self.inline_inputs.hits, &self.exprs.embedded_hits, self.zoom, true) {

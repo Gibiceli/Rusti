@@ -8,6 +8,7 @@ pub mod project_types;
 pub mod tilemap;
 pub mod vm;
 mod vm_api;
+mod vm_control;
 mod vm_eval;
 mod vm_events;
 mod vm_exec;
@@ -21,7 +22,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.2a";
+pub const RUSTI_VERSION: &str = "v0.2.2b";
 
 pub use instances::{Instance, ObjectTemplate};
 pub use nodes::{NodeDef, NodeKind};
@@ -34,6 +35,8 @@ mod instance_tests;
 mod v021b_tests;
 #[cfg(test)]
 mod v022a_tests;
+#[cfg(test)]
+mod v022b_tests;
 
 #[cfg(test)]
 mod tests {

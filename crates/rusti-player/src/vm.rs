@@ -6,6 +6,8 @@ use std::path::Path;
 pub use crate::vm_helpers::{normalize_key_name, CameraState, InputState, SpriteState};
 
 pub(crate) const MAX_OPS_PER_TICK: usize = 2000;
+pub(crate) const MAX_ALL_AT_ONCE_OPS_PER_TICK: usize = 100_000;
+pub(crate) const MAX_LOOP_ITERS_PER_TICK: usize = 10_000;
 const MAX_DEFERRED_PASSES: usize = 8;
 
 #[derive(Debug, Clone)]
@@ -13,8 +15,13 @@ pub(crate) enum Frame {
     Chain { next_block: Option<String> },
     Forever { body_start: String },
     Repeat { body_start: String, remaining: i64 },
-    RepeatUntil { body_start: String, condition_block: String },
+    RepeatUntil { body_start: String, control_block: String },
+    While { body_start: String, control_block: String },
+    For { body_start: String, var_name: String, current: f32, end: f32, step: f32 },
+    Switch,
+    AllAtOnce,
     Wait { remaining: f32 },
+    WaitUntil { control_block: String },
 }
 
 #[derive(Debug, Clone)]
@@ -56,6 +63,7 @@ pub struct RustiEngine {
     pub(crate) threads: Vec<ThreadState>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
+    pub(crate) active_thread_idx: Option<usize>,
     pub(crate) event_depth: u8,
     pub(crate) rng_state: u64,
 }
@@ -95,6 +103,7 @@ impl RustiEngine {
             threads: Vec::new(),
             broadcast_queue: Vec::new(),
             active_event_payload: Value::Null,
+            active_thread_idx: None,
             event_depth: 0,
             rng_state: 0x9E37_79B9_7F4A_7C15,
         };
