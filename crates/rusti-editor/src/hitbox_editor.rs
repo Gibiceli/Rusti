@@ -333,6 +333,7 @@ mod tests {
         assert_eq!(apply_magnetic_snap(2.5, -2.0, 2.0, true), (2.5, -2.0, false, false));
         let mut obj = SpriteDef {
             name: "Heroe".into(), is_stage: false, folder: String::new(),
+            spawn_on_start: true, tags: vec![],
             x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true,
             layer_order: 1, current_costume: 0, rotation_style: "all around".into(),
             hitbox: Default::default(), costumes: vec![], blocks: Default::default(), variables: Default::default(), nodes: vec![],

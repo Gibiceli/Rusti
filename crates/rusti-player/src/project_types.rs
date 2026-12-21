@@ -1,0 +1,135 @@
+use crate::nodes::NodeDef;
+use crate::tilemap::TilemapData;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectSettings {
+    #[serde(rename = "fpsMode", default = "default_fps_mode")]
+    pub fps_mode: String,
+    #[serde(rename = "targetFps", default = "default_target_fps")]
+    pub target_fps: u32,
+}
+
+fn default_fps_mode() -> String {
+    "delta_time".to_string()
+}
+
+fn default_target_fps() -> u32 {
+    60
+}
+
+impl Default for ProjectSettings {
+    fn default() -> Self {
+        Self {
+            fps_mode: default_fps_mode(),
+            target_fps: default_target_fps(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HitboxConfig {
+    #[serde(default = "default_hitbox_shape")]
+    pub shape: String,
+    #[serde(default = "default_dim")]
+    pub width: f32,
+    #[serde(default = "default_dim")]
+    pub height: f32,
+    #[serde(default = "default_radius")]
+    pub radius: f32,
+    #[serde(rename = "offsetX", default)]
+    pub offset_x: f32,
+    #[serde(rename = "offsetY", default)]
+    pub offset_y: f32,
+    #[serde(rename = "isTrigger", default)]
+    pub is_trigger: bool,
+    #[serde(rename = "debugVisible", default)]
+    pub debug_visible: bool,
+}
+
+fn default_hitbox_shape() -> String {
+    "none".to_string()
+}
+
+fn default_dim() -> f32 {
+    64.0
+}
+
+fn default_radius() -> f32 {
+    32.0
+}
+
+impl Default for HitboxConfig {
+    fn default() -> Self {
+        Self {
+            shape: default_hitbox_shape(),
+            width: 64.0,
+            height: 64.0,
+            radius: 32.0,
+            offset_x: 0.0,
+            offset_y: 0.0,
+            is_trigger: false,
+            debug_visible: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CostumeRef {
+    pub name: String,
+    pub data_format: String,
+    pub file: String,
+    pub full_path: PathBuf,
+    pub rotation_center_x: f32,
+    pub rotation_center_y: f32,
+    pub has_rotation_center: bool,
+    pub bitmap_resolution: f32,
+    pub logical_size: Option<(f32, f32)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BlockDef {
+    pub opcode: String,
+    pub next: Option<String>,
+    pub parent: Option<String>,
+    pub inputs: HashMap<String, Value>,
+    pub fields: HashMap<String, Value>,
+    pub top_level: bool,
+    pub shadow: bool,
+    pub collapsed: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpriteDef {
+    pub name: String,
+    pub is_stage: bool,
+    pub folder: String,
+    pub spawn_on_start: bool,
+    pub tags: Vec<String>,
+    pub hitbox: HitboxConfig,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub direction: f32,
+    pub visible: bool,
+    pub layer_order: i32,
+    pub current_costume: usize,
+    pub rotation_style: String,
+    pub variables: HashMap<String, Value>,
+    pub costumes: Vec<CostumeRef>,
+    pub blocks: HashMap<String, BlockDef>,
+    pub nodes: Vec<NodeDef>,
+}
+
+#[derive(Debug, Clone)]
+pub struct RustiProject {
+    pub name: String,
+    pub root_path: PathBuf,
+    pub settings: ProjectSettings,
+    pub objects: Vec<SpriteDef>,
+    pub tilemaps: Vec<TilemapData>,
+}
+

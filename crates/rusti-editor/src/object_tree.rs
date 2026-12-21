@@ -305,6 +305,7 @@ mod tests {
     fn dummy_sprite(name: &str, folder: &str, is_stage: bool) -> SpriteDef {
         SpriteDef {
             name: name.to_string(), is_stage, folder: folder.to_string(),
+            spawn_on_start: true, tags: vec![],
             x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true,
             layer_order: 0, current_costume: 0, rotation_style: "all around".into(),
             hitbox: Default::default(), costumes: vec![], blocks: Default::default(),

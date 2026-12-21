@@ -1,5 +1,6 @@
 use crate::costume::{load_costume_image, parse_hex_color};
 use crate::costume_metrics::costume_world_metrics;
+use crate::instances::Instance;
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
 use crate::vm::RustiEngine;
@@ -136,19 +137,18 @@ impl RustiPlayerApp {
         }
     }
 
-    fn draw_sprite_textured(&self, painter: &egui::Painter, si: usize, stage_center: Pos2, base_scale: f32) {
-        let sp = &self.engine.sprites[si];
-        let def = &self.engine.project.objects[si];
+    fn draw_sprite_textured(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) {
+        let def = &self.engine.project.objects[sp.template_idx];
         if !sp.visible {
             return;
         }
-        let (Some(tex), Some(cref)) = (self.textures.get(&(si, sp.current_costume)), def.costumes.get(sp.current_costume)) else {
+        let (Some(tex), Some(cref)) = (self.textures.get(&(sp.template_idx, sp.current_costume)), def.costumes.get(sp.current_costume)) else {
             return;
         };
         let tsz = tex.size_vec2();
         let (world_w, world_h, px, py) = costume_world_metrics(cref, Some((tsz.x, tsz.y)));
         let cam = &self.engine.camera;
-        let scale = (sp.size / 100.0) * cam.scale * base_scale;
+        let scale = (sp.size_pct / 100.0) * cam.scale * base_scale;
         let (draw_w, draw_h, pivot_x, pivot_y) = (world_w * scale, world_h * scale, px * scale, py * scale);
 
         let screen_pos = self.world_to_screen(sp.x, sp.y, stage_center, base_scale);
@@ -183,15 +183,14 @@ impl RustiPlayerApp {
     pub fn draw_hitbox_overlay(
         &self,
         painter: &egui::Painter,
-        si: usize,
+        sp: &Instance,
         stage_center: Pos2,
         base_scale: f32,
     ) -> bool {
-        let sp = &self.engine.sprites[si];
         if sp.is_stage || !sp.visible || (!sp.hitbox.debug_visible && !self.show_all_hitboxes) {
             return false;
         }
-        let Some(hw) = physics::get_hitbox_world(sp.x, sp.y, sp.size, &sp.hitbox) else {
+        let Some(hw) = physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &sp.hitbox) else {
             return false;
         };
         let outline_world = physics::hitbox_world_outline(hw);
@@ -315,15 +314,13 @@ impl RustiPlayerApp {
 
                 self.draw_tilemap(&painter, stage_center, base_scale);
 
-                let mut order: Vec<usize> = (0..self.engine.sprites.len()).collect();
-                order.sort_by_key(|&i| self.engine.sprites[i].layer_order);
-                for &si in &order {
-                    if !self.engine.sprites[si].is_stage {
-                        self.draw_sprite_textured(&painter, si, stage_center, base_scale);
-                    }
+                let order = self.engine.pool.render_order_ids();
+                for &id in &order {
+                    let sp = &self.engine.pool.items[&id];
+                    if !sp.is_stage { self.draw_sprite_textured(&painter, sp, stage_center, base_scale); }
                 }
-                for &si in &order {
-                    self.draw_hitbox_overlay(&painter, si, stage_center, base_scale);
+                for &id in &order {
+                    self.draw_hitbox_overlay(&painter, &self.engine.pool.items[&id], stage_center, base_scale);
                 }
                 if self.show_hud {
                     painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));

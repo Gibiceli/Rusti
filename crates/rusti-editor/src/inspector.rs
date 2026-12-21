@@ -100,6 +100,16 @@ pub fn show_inspector(
                     res.transform_committed = true;
                 }
                 ui.end_row();
+
+                ui.label("Escena:");
+                if ui
+                    .checkbox(&mut sprite.spawn_on_start, "Instanciar al iniciar escena")
+                    .changed()
+                {
+                    res.transform_changed = true;
+                    res.transform_committed = true;
+                }
+                ui.end_row();
             }
         });
 

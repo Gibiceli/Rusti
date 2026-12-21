@@ -117,7 +117,7 @@ pub fn create_object(
     let layer_order = order.len() as i32;
 
     let obj_json = json!({
-        "name": name, "isStage": false, "folder": folder.trim(),
+        "name": name, "isStage": false, "folder": folder.trim(), "spawnOnStart": true,
         "x": 0.0, "y": 0.0, "size": 100.0, "direction": 90.0, "visible": true,
         "draggable": false, "rotationStyle": "all around", "currentCostume": 0,
         "layerOrder": layer_order, "volume": 100,
