@@ -30,6 +30,19 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
     };
 
     hash_file(&folder.join("project.rusti.json"), "manifest");
+    let sounds_root = folder.join("sounds");
+    if sounds_root.is_dir() {
+        let mut stack = vec![sounds_root];
+        while let Some(dir) = stack.pop() {
+            if let Ok(entries) = fs::read_dir(&dir) {
+                let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+                paths.sort();
+                for p in paths {
+                    if p.is_dir() { stack.push(p); } else { hash_file(&p, &p.to_string_lossy()); }
+                }
+            }
+        }
+    }
     let objects_root = folder.join("objects");
     if let Ok(entries) = fs::read_dir(&objects_root) {
         let mut dirs: Vec<PathBuf> = entries
@@ -271,30 +284,14 @@ pub fn empty_fallback_project(root: &PathBuf) -> rusti_player::RustiProject {
         root_path: root.clone(),
         settings: Default::default(),
         events: Vec::new(),
+        sounds: Vec::new(),
         objects: Vec::new(),
         tilemaps: Vec::new(),
     }
 }
 
-pub fn parse_args() -> (PathBuf, bool) {
-    let mut folder = PathBuf::from("examples/demo_rusti_folder");
-    let mut windowed = false;
+pub fn parse_args() -> (Option<PathBuf>, bool) {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--project" => {
-                if let Some(v) = args.get(i + 1) {
-                    folder = PathBuf::from(v);
-                    i += 1;
-                }
-            }
-            "--windowed" => windowed = true,
-            other if !other.starts_with("--") => folder = PathBuf::from(other),
-            _ => {}
-        }
-        i += 1;
-    }
-    (folder, windowed)
+    crate::unsaved_session::parse_cli_args(&args)
 }
 

@@ -5,14 +5,16 @@ edition.workspace = true
 license.workspace = true
 
 [features]
-default = ["gui"]
+default = ["gui", "audio"]
 gui = ["dep:eframe"]
+audio = ["dep:kira"]
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 eframe = { version = "0.30", default-features = false, features = ["glow", "default_fonts"], optional = true }
+kira = { version = "0.12", default-features = false, features = ["cpal", "wav", "ogg", "vorbis", "pcm"], optional = true }
 
 [lib]
 name = "rusti_player"

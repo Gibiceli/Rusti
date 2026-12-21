@@ -60,6 +60,13 @@ pub fn paint_node_icon(painter: &Painter, rect: Rect, kind: NodeKind) {
             painter.rect_stroke(r, Rounding::same(1.5), Stroke::new(1.3_f32, col));
             painter.circle_filled(r.center(), 1.6, col);
         }
+        NodeKind::Sound => {
+            let col = Color32::from_rgb(207, 99, 207);
+            painter.rect_filled(r, Rounding::same(2.0), col.linear_multiply(0.25));
+            painter.circle_filled(Pos2::new(r.left() + r.width() * 0.42, r.bottom() - 2.6), 2.2, col);
+            painter.line_segment([Pos2::new(r.left() + r.width() * 0.56, r.bottom() - 2.8), Pos2::new(r.left() + r.width() * 0.56, r.top() + 1.5)], Stroke::new(1.4_f32, col));
+            painter.line_segment([Pos2::new(r.left() + r.width() * 0.56, r.top() + 1.5), Pos2::new(r.right() - 1.5, r.top() + 3.0)], Stroke::new(1.4_f32, col));
+        }
     }
 }
 
@@ -87,6 +94,13 @@ pub fn show_add_node_menu(ui: &mut Ui, obj: &SpriteDef, action: &mut Option<Obje
         *action = Some(ObjectAction::AddNode {
             object_name: obj.name.clone(),
             kind: NodeKind::Hitbox,
+        });
+        ui.close_menu();
+    }
+    if ui.button("+ Sonido").clicked() {
+        *action = Some(ObjectAction::AddNode {
+            object_name: obj.name.clone(),
+            kind: NodeKind::Sound,
         });
         ui.close_menu();
     }
@@ -236,6 +250,7 @@ pub fn show_node_modal(
                     NodeKind::Hitbox => " (la hitbox pasará a 'none')",
                     NodeKind::Costume => " (se vaciarán los disfraces)",
                     NodeKind::Script => " (se eliminarán sus bloques)",
+                    NodeKind::Sound => " (solo quita la referencia en el objeto)",
                 };
                 ui.label(format!("¿Eliminar el nodo '{}' de '{}'{}?", node_name, object_name, extra));
                 ui.horizontal(|ui| {

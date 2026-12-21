@@ -31,6 +31,7 @@ fn make_engine() -> RustiEngine {
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
         events: Vec::new(),
+        sounds: Vec::new(),
         objects: vec![sprite],
         tilemaps: Vec::new(),
     };

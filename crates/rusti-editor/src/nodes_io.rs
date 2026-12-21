@@ -218,6 +218,7 @@ pub fn add_node(project_root: &Path, object_name: &str, kind: NodeKind) -> Resul
                 NodeDef { id, kind: NodeKind::Hitbox, name, file: None }
             }
         }
+        NodeKind::Sound => crate::sound_io::create_sound_node_asset(project_root, object_name, &nodes)?,
     };
 
     nodes.push(created.clone());
@@ -334,6 +335,7 @@ pub fn delete_node(project_root: &Path, object_name: &str, node_id: &str) -> Res
                 let _ = fs::remove_file(&path);
             }
         }
+        NodeKind::Sound => {}
     }
 
     if let Some(map) = val.as_object_mut() {

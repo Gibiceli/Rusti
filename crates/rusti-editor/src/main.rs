@@ -1,15 +1,17 @@
 mod edit_menu; mod events_io; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
-mod object_tree; mod project_create; mod project_io; mod project_modals; mod theme;
-mod tree_dnd; mod tree_preview; mod variables_io; mod viewport;
+mod object_tree; mod project_create; mod project_io; mod project_modals;
+mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
+mod session_actions; mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport;
+#[cfg(test)] mod sound_tests;
 
-use eframe::egui::{self, Color32, RichText, Rounding};
+use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};
 use history_sync::PendingEdits;
 use inspector::show_inspector;
 use object_tree::{ObjectAction, ObjectTreeState};
-use project_io::{compute_folder_signature, empty_fallback_project, parse_args, pick_rusti_folder, stop_external_player};
+use project_io::{compute_folder_signature, empty_fallback_project, parse_args, stop_external_player};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::nodes::load_and_merge_extra_scripts;
 use rusti_player::project::BlockDef;
@@ -18,17 +20,24 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Child;
 use std::time::{Duration, Instant};
-use theme::{apply_theme, EditorTheme, ACCENT_PLAY, ACCENT_SAGE, ACCENT_STOP};
+use theme::{apply_theme, EditorTheme};
 use viewport::StageViewport;
 
 const RUSTI_EDITOR_VERSION: &str = rusti_player::RUSTI_VERSION;
 
 pub(crate) struct RustiEditorApp {
     pub project_path: PathBuf,
+    pub is_unsaved: bool,
+    pub unsaved_initial_sig: u64,
+    pub pending_leave: Option<unsaved_session::PendingLeaveAction>,
+    pub allow_close: bool,
     pub viewport: StageViewport,
     pub catalog: BlockCatalog,
     pub blocks_canvas: BlocksCanvas,
     pub hitbox_editor: hitbox_editor::HitboxEditorState,
+    pub sound_editor: sound_editor::SoundEditorState,
+    pub sound_tree: sound_tree::SoundTreeState,
+    pub selected_sound_key: Option<String>,
     pub history: HistoryManager,
     pub pending_edits: PendingEdits,
     pub selected_idx: usize,
@@ -51,22 +60,26 @@ pub(crate) struct RustiEditorApp {
 }
 
 impl RustiEditorApp {
-    fn new(cc: &eframe::CreationContext<'_>, project_path: PathBuf, windowed: bool) -> Self {
-        let theme = EditorTheme::Dark;
-        apply_theme(&cc.egui_ctx, theme);
+    fn new(cc: &eframe::CreationContext<'_>, project_path: PathBuf, is_unsaved: bool, windowed: bool) -> Self {
+        let theme = EditorTheme::Dark; apply_theme(&cc.egui_ctx, theme);
         let catalog = BlockCatalog::load_embedded().expect("blocks_catalog.json válido");
         let (project, status) = match RustiProject::load_from_folder(&project_path) {
-            Ok(p) => (p, "Proyecto cargado".to_string()),
+            Ok(p) => (p, if is_unsaved { "Sesión temporal (sin guardar)".into() } else { "Proyecto cargado".into() }),
             Err(e) => (empty_fallback_project(&project_path), format!("Aviso: {}", e)),
         };
         let selected_idx = project.objects.iter().position(|o| !o.is_stage).unwrap_or(0);
         let last_sig = compute_folder_signature(&project_path);
-        let mut object_tree = ObjectTreeState::default();
-        object_tree.folders_order = folder_io::load_folders_order(&project_path);
+        let mut object_tree = ObjectTreeState::default(); object_tree.folders_order = folder_io::load_folders_order(&project_path);
+        let mut viewport = StageViewport::from_project(project);
+        viewport.engine.audio.prewarm();
+        let mut sound_editor = sound_editor::SoundEditorState::default();
+        sound_editor.reset_project(&project_path, &viewport.engine.project.sounds);
         let mut app = Self {
-            project_path, viewport: StageViewport::from_project(project), catalog,
+            project_path, is_unsaved, unsaved_initial_sig: if is_unsaved { last_sig } else { 0 },
+            pending_leave: None, allow_close: false, viewport, catalog,
             blocks_canvas: BlocksCanvas::default(), hitbox_editor: hitbox_editor::HitboxEditorState::default(),
-            history: HistoryManager::default(), pending_edits: PendingEdits::default(),
+            sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
+            selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
             active_script_file: None, scroll_to_hitbox: false, object_tree, theme, last_sig,
             last_poll: Instant::now(), external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(),
@@ -94,6 +107,7 @@ impl RustiEditorApp {
         };
         self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
         self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
+        self.blocks_canvas.available_sounds = sound_io::collect_sound_keys(&self.viewport.engine.project.sounds);
         self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
         self.blocks_canvas.current_object_name = obj.name.clone();
         self.blocks_canvas.is_stage_context = obj.is_stage;
@@ -119,7 +133,7 @@ impl RustiEditorApp {
         obj.blocks = merged;
     }
 
-    fn load_folder(&mut self, folder: PathBuf, reason: &str) {
+    pub(crate) fn load_folder(&mut self, folder: PathBuf, reason: &str) {
         let project_changed = folder != self.project_path;
         let prev_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
         match RustiProject::load_from_folder(&folder) {
@@ -132,6 +146,7 @@ impl RustiEditorApp {
                 self.project_path = folder;
                 self.object_tree.folders_order = folder_io::load_folders_order(&self.project_path);
                 self.last_sig = compute_folder_signature(&self.project_path);
+                self.sound_editor.reset_project(&self.project_path, &proj.sounds);
                 self.viewport.reload_project(proj);
                 self.sync_active_script(true);
                 self.status = reason.to_string();
@@ -154,10 +169,10 @@ impl RustiEditorApp {
     fn apply_object_action(&mut self, action: ObjectAction) {
         match action {
             ObjectAction::Select(idx) => {
-                self.selected_idx = idx; self.selected_node_id = None; self.sync_active_script(true); return;
+                self.selected_idx = idx; self.selected_node_id = None; self.selected_sound_key = None; self.sync_active_script(true); return;
             }
             ObjectAction::SelectNode { object_idx, node_id } => {
-                self.selected_idx = object_idx; self.selected_node_id = Some(node_id);
+                self.selected_idx = object_idx; self.selected_node_id = Some(node_id); self.selected_sound_key = None;
                 if self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Hitbox) { self.scroll_to_hitbox = true; }
                 self.sync_active_script(false); return;
             }
@@ -186,8 +201,8 @@ impl RustiEditorApp {
         }
     }
 
-    fn launch_external(&mut self) {
-        self.status = external_player::trigger_async_launch(&self.project_path, &mut self.external_player, &mut self.external_build_rx, RUSTI_EDITOR_VERSION);
+    pub(crate) fn launch_external(&mut self, force_rebuild: bool) {
+        self.status = external_player::trigger_async_launch(&self.project_path, &mut self.external_player, &mut self.external_build_rx, RUSTI_EDITOR_VERSION, force_rebuild);
     }
 
     fn poll_external_player(&mut self, ctx: &egui::Context) {
@@ -195,40 +210,13 @@ impl RustiEditorApp {
             self.status = msg;
         }
     }
-
-    fn show_top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("rusti_editor_top").exact_height(44.0).show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.label(RichText::new(format!("🦀 Rusti Native — {}", self.viewport.engine.project.name)).strong().size(14.5).color(ACCENT_SAGE));
-                ui.label(RichText::new(RUSTI_EDITOR_VERSION).small().weak());
-                ui.separator();
-                if ui.button("Nuevo").clicked() { self.new_project_modal.open_near(&self.project_path); }
-                if ui.button("📂 Abrir .rusti").clicked() { if let Some(dir) = pick_rusti_folder() { self.load_folder(dir, "Proyecto cargado"); } }
-                if ui.button("Proyecto").clicked() { self.project_modal.open_with(self.viewport.engine.stage_w.round() as u32, self.viewport.engine.stage_h.round() as u32); }
-                self.show_edit_menu(ui);
-                if ui.button(self.theme.label()).clicked() { self.theme = self.theme.next(); apply_theme(ctx, self.theme); }
-                ui.separator();
-                let is_playing = self.viewport.playing;
-                let play_btn = egui::Button::new(RichText::new(if is_playing { "■ Stop" } else { "▶ Play" }).strong().color(Color32::WHITE))
-                    .fill(if is_playing { ACCENT_STOP } else { ACCENT_PLAY }).rounding(Rounding::same(5.0));
-                if ui.add(play_btn).clicked() {
-                    if is_playing { self.viewport.stop(); self.status = "Detenido".into(); }
-                    else { self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
-                }
-                if ui.button("▶ Play Externo (F5)").clicked() { self.launch_external(); }
-                if ui.button("Exportar").clicked() {
-                    self.exporter.open_for_project(&self.viewport.engine.project.name, &self.project_path);
-                }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(&self.status).small().weak());
-                });
-            });
-        });
-    }
 }
 
 impl Drop for RustiEditorApp {
-    fn drop(&mut self) { stop_external_player(&mut self.external_player); }
+    fn drop(&mut self) {
+        self.sound_editor.stop_preview(); stop_external_player(&mut self.external_player);
+        if self.is_unsaved { unsaved_session::cleanup_temp_project(&self.project_path); }
+    }
 }
 
 impl eframe::App for RustiEditorApp {
@@ -242,7 +230,8 @@ impl eframe::App for RustiEditorApp {
         self.poll_external_player(ctx);
         if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
         self.exporter.show_modal(ctx, &self.project_path);
-        if let Some(new_dir) = self.new_project_modal.show(ctx) { self.load_folder(new_dir, "Proyecto nuevo creado"); }
+        self.handle_unsaved_close_and_modal(ctx);
+        if let Some(new_dir) = self.new_project_modal.show(ctx) { self.request_leave_action(ctx, unsaved_session::PendingLeaveAction::NewProject(new_dir)); }
         if let Some((w, h)) = self.project_modal.show(ctx, &self.project_path) {
             self.viewport.engine.project.settings.stage_width = w; self.viewport.engine.project.settings.stage_height = h;
             self.viewport.engine.stage_w = w as f32; self.viewport.engine.stage_h = h as f32;
@@ -250,7 +239,7 @@ impl eframe::App for RustiEditorApp {
             self.status = format!("Resolución actualizada a {}×{}", w, h);
         }
         ctx.request_repaint_after(Duration::from_millis(600));
-        if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(); }
+        if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(false); }
         self.poll_edit_shortcuts(ctx);
 
         self.show_top_bar(ctx);
@@ -259,9 +248,12 @@ impl eframe::App for RustiEditorApp {
         egui::SidePanel::left("rusti_objects_panel")
             .resizable(true).default_width(240.0).min_width(180.0).max_width(360.0)
             .show(ctx, |ui| {
-                if let Some(act) = self.object_tree.show(ctx, ui, &self.viewport.engine.project.objects, self.selected_idx, self.selected_node_id.as_deref(), |si| self.viewport.first_costume_texture(si)) {
-                    self.apply_object_action(act);
-                }
+                let snd_h = if self.sound_tree.section_collapsed && self.object_tree.search_query.trim().is_empty() { 34.0 } else { 190.0 };
+                let act = ui.allocate_ui(egui::Vec2::new(ui.available_width(), (ui.available_height() - snd_h).max(140.0)), |ui| {
+                    self.object_tree.show(ctx, ui, &self.viewport.engine.project.objects, self.selected_idx, self.selected_node_id.as_deref(), |si| self.viewport.first_costume_texture(si))
+                }).inner;
+                if let Some(a) = act { self.apply_object_action(a); }
+                if let Some(sact) = self.sound_tree.show(ui, &self.viewport.engine.project.sounds, self.selected_sound_key.as_deref(), &self.object_tree.search_query) { self.handle_sound_tree_action(sact); }
             });
 
         let selected_node = self.current_selected_node();
@@ -287,6 +279,7 @@ impl eframe::App for RustiEditorApp {
         let drag_obj = self.object_tree.dragging_object().map(str::to_string);
         let drop_obj = self.object_tree.take_released_object();
         egui::CentralPanel::default().show(ctx, |ui| {
+            if self.try_show_sound_editor(ui) { return; }
             let obj_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
             match (&obj_name, &selected_node) {
                 (Some(name), Some(node)) if node.kind == NodeKind::Script => {
@@ -328,13 +321,21 @@ impl eframe::App for RustiEditorApp {
 }
 
 fn main() -> eframe::Result<()> {
-    let (project_path, windowed) = parse_args();
+    let (cli_path, windowed) = parse_args();
+    let (project_path, is_unsaved) = match cli_path {
+        Some(p) => (p, false),
+        None => (unsaved_session::create_unsaved_temp_project(std::process::id()).expect("sesión temporal"), true),
+    };
+    let init_title = if is_unsaved {
+        format!("Rusti — Sin título (no guardado) {} (OpenGL Glow)", RUSTI_EDITOR_VERSION)
+    } else {
+        format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION)
+    };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow, persist_window: false,
-        viewport: egui::ViewportBuilder::default()
-            .with_title(format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION))
+        viewport: egui::ViewportBuilder::default().with_title(init_title)
             .with_inner_size([1280.0, 720.0]).with_min_inner_size([860.0, 560.0]),
         ..Default::default()
     };
-    eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path, windowed)))))
+    eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, project_path, is_unsaved, windowed)))))
 }

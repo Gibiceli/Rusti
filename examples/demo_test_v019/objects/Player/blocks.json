@@ -12,7 +12,41 @@
     },
     "next": "m_goto",
     "opcode": "motion_movesteps",
+    "parent": "blk_49",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_48": {
+    "fields": {},
+    "inputs": {
+      "SOUND": [
+        1,
+        [
+          10,
+          "efecto.wav"
+        ]
+      ]
+    },
+    "next": "blk_49",
+    "opcode": "sound_play",
     "parent": "m_flag",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_49": {
+    "fields": {},
+    "inputs": {
+      "SOUND": [
+        1,
+        [
+          10,
+          "musica.ogg"
+        ]
+      ]
+    },
+    "next": "blk_47",
+    "opcode": "sound_play_loop",
+    "parent": "blk_48",
     "shadow": false,
     "topLevel": false
   },
@@ -163,7 +197,7 @@
   "m_flag": {
     "fields": {},
     "inputs": {},
-    "next": "blk_47",
+    "next": "blk_48",
     "opcode": "event_whenflagclicked",
     "parent": null,
     "shadow": false,

@@ -46,6 +46,7 @@ fn make_project(objects: Vec<SpriteDef>) -> RustiProject {
         root_path: Path::new(".").to_path_buf(),
         settings: project::ProjectSettings::default(),
         events: Vec::new(),
+        sounds: Vec::new(),
         objects,
         tilemaps: Vec::new(),
     }

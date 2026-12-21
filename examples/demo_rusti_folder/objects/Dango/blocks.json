@@ -93,10 +93,27 @@
     "shadow": false,
     "topLevel": false
   },
+  "blk_25": {
+    "fields": {},
+    "inputs": {
+      "SOUND": [
+        1,
+        [
+          10,
+          "musica.ogg"
+        ]
+      ]
+    },
+    "next": "blk_40",
+    "opcode": "sound_play_loop",
+    "parent": "blk_27",
+    "shadow": false,
+    "topLevel": false
+  },
   "blk_27": {
     "fields": {},
     "inputs": {},
-    "next": "blk_40",
+    "next": "blk_25",
     "opcode": "event_whenflagclicked",
     "parent": null,
     "shadow": false,
@@ -164,7 +181,7 @@
     },
     "next": null,
     "opcode": "control_forever",
-    "parent": "blk_27",
+    "parent": "blk_25",
     "shadow": false,
     "topLevel": false
   },

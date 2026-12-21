@@ -61,6 +61,7 @@ fn make_engine(objects: Vec<SpriteDef>, events: Vec<&str>) -> RustiEngine {
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
         events: events.into_iter().map(|s| s.to_string()).collect(),
+        sounds: Vec::new(),
         objects,
         tilemaps: Vec::new(),
     })

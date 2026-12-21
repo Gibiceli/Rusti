@@ -1,4 +1,5 @@
 use crate::nodes::NodeDef;
+use crate::sounds::SoundAsset;
 use crate::tilemap::TilemapData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -163,6 +164,7 @@ pub struct RustiProject {
     pub root_path: PathBuf,
     pub settings: ProjectSettings,
     pub events: Vec<String>,
+    pub sounds: Vec<SoundAsset>,
     pub objects: Vec<SpriteDef>,
     pub tilemaps: Vec<TilemapData>,
 }

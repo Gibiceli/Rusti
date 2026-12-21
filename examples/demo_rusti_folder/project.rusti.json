@@ -25,5 +25,25 @@
     "stageHeight": 720,
     "stageWidth": 1280,
     "targetFps": 60
-  }
+  },
+  "sounds": [
+    {
+      "file": "",
+      "folder": "sfx",
+      "key": "dng_sonido",
+      "looping": false,
+      "object": "Dango",
+      "pitch": 1.0,
+      "volume": 1.0
+    },
+    {
+      "file": "sfx/dng_sonido_2.wav",
+      "folder": "sfx",
+      "key": "dng_sonido_2",
+      "looping": false,
+      "object": "Dango",
+      "pitch": 1.0,
+      "volume": 1.0
+    }
+  ]
 }

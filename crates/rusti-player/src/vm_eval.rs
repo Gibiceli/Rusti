@@ -258,6 +258,9 @@ impl RustiEngine {
             "rustiTime_speedWithDt" => json!(self.eval_num_input(inst_id, &block.inputs, "PX_SEG", 0.0) * self.dt),
             "rustiTime_getElapsed" => json!(self.elapsed),
             other => {
+                if let Some(v) = self.try_eval_sound_reporter(inst_id, other, &block.inputs) {
+                    return v;
+                }
                 if let Some(v) = self.try_eval_math_operator(inst_id, other, &block.inputs) {
                     return v;
                 }

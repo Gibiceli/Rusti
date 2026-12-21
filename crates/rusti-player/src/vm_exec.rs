@@ -272,7 +272,11 @@ impl RustiEngine {
                 self.set_instance_hitbox_enabled(inst_id, &name, false);
             }
 
-            _ => self.exec_world_command(inst_id, opcode, inputs),
+            _ => {
+                if !self.try_exec_sound_command(inst_id, opcode, inputs) {
+                    self.exec_world_command(inst_id, opcode, inputs);
+                }
+            }
         }
     }
 }

@@ -28,6 +28,30 @@
   "layerOrder": 2,
   "lists": {},
   "name": "Dango",
+  "nodes": [
+    {
+      "file": "blocks.json",
+      "id": "script_main",
+      "kind": "script",
+      "name": "Script"
+    },
+    {
+      "id": "costume_main",
+      "kind": "costume",
+      "name": "Disfraz"
+    },
+    {
+      "id": "hitbox_main",
+      "kind": "hitbox",
+      "name": "Hitbox"
+    },
+    {
+      "file": "dng_sonido_2",
+      "id": "sound_dng_sonido_2",
+      "kind": "sound",
+      "name": "dng_sonido_2"
+    }
+  ],
   "rotationStyle": "all around",
   "size": 100.0,
   "sounds": [],

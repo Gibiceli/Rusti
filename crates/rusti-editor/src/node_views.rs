@@ -134,6 +134,12 @@ pub fn show_empty_object_view(ui: &mut Ui, obj: &SpriteDef) -> Option<ObjectActi
                         kind: NodeKind::Hitbox,
                     });
                 }
+                if ui.button("+ Sonido").clicked() {
+                    action = Some(ObjectAction::AddNode {
+                        object_name: obj.name.clone(),
+                        kind: NodeKind::Sound,
+                    });
+                }
             });
         });
     });

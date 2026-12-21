@@ -178,19 +178,25 @@ mod tests {
         let src = std::env::temp_dir().join(format!("rusti_exp_src_{}", nanos));
         let dst = std::env::temp_dir().join(format!("rusti_exp_dst_{}", nanos));
         fs::create_dir_all(src.join("objects/Player")).unwrap();
+        fs::create_dir_all(src.join("sounds/sfx")).unwrap();
+        fs::create_dir_all(src.join("sounds/musica")).unwrap();
         fs::create_dir_all(src.join("exports/old")).unwrap();
         fs::create_dir_all(src.join(".git/objects")).unwrap();
         fs::create_dir_all(src.join("target/debug")).unwrap();
         fs::write(src.join("project.rusti.json"), "{}").unwrap();
         fs::write(src.join("objects/Player/object.json"), "{}").unwrap();
+        fs::write(src.join("sounds/sfx/salto.wav"), "wav").unwrap();
+        fs::write(src.join("sounds/musica/tema.ogg"), "ogg").unwrap();
         fs::write(src.join("exports/old/game.exe"), "skip").unwrap();
         fs::write(src.join(".git/objects/aa"), "skip").unwrap();
         fs::write(src.join("target/debug/bin"), "skip").unwrap();
 
         let count = copy_project_dir_filtered(&src, &dst).unwrap();
-        assert_eq!(count, 2);
+        assert_eq!(count, 4);
         assert!(dst.join("project.rusti.json").is_file());
         assert!(dst.join("objects/Player/object.json").is_file());
+        assert!(dst.join("sounds/sfx/salto.wav").is_file());
+        assert!(dst.join("sounds/musica/tema.ogg").is_file());
         assert!(!dst.join("exports").exists());
         assert!(!dst.join(".git").exists());
         assert!(!dst.join("target").exists());

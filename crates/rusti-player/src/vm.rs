@@ -1,3 +1,4 @@
+use crate::audio::AudioEngine;
 use crate::instances::{DeferredOp, InstancePool, ObjectTemplate};
 use crate::project::{RustiProject, TilemapData};
 use serde_json::Value;
@@ -51,6 +52,7 @@ pub struct RustiEngine {
     pub tilemaps: Vec<TilemapData>,
     pub active_tilemap: usize,
     pub camera: CameraState,
+    pub audio: AudioEngine,
     pub dt: f32,
     pub elapsed: f32,
     pub smooth_fps: f32,
@@ -84,6 +86,9 @@ impl RustiEngine {
         let target_fps = project.settings.target_fps.clamp(10, 240);
         let stage_w = project.settings.stage_width.clamp(160, 4096) as f32;
         let stage_h = project.settings.stage_height.clamp(160, 4096) as f32;
+        let root_path = project.root_path.clone();
+        let mut audio = AudioEngine::new(root_path);
+        audio.set_registry(&project.sounds);
         let mut engine = Self {
             project,
             templates,
@@ -93,6 +98,7 @@ impl RustiEngine {
             tilemaps,
             active_tilemap: 0,
             camera: CameraState::default(),
+            audio,
             dt: 1.0 / (target_fps as f32),
             elapsed: 0.0,
             smooth_fps: target_fps as f32,
@@ -133,6 +139,8 @@ impl RustiEngine {
             .collect();
         self.tilemaps = self.project.tilemaps.clone();
         self.camera = CameraState::default();
+        self.audio.stop_all();
+        self.audio.set_registry(&self.project.sounds);
         self.elapsed = 0.0;
         self.tick_count = 0;
         self.last_event_return = Value::Null;
@@ -231,6 +239,7 @@ impl RustiEngine {
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
         self.dt = clamped_dt;
         self.elapsed += clamped_dt;
+        self.audio.step(clamped_dt as f64);
         self.smooth_fps = self.smooth_fps * 0.85 + (1.0 / clamped_dt) * 0.15;
         self.tick_count += 1;
 

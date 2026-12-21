@@ -99,6 +99,7 @@ pub fn finish_frame_interactions(
         &var_names,
         &canvas.available_objects,
         &canvas.current_object_name,
+        &canvas.available_sounds,
     ) {
         canvas.layout_cache.invalidate();
         modified = true;

@@ -1,3 +1,6 @@
+pub mod audio;
+mod audio_async;
+mod audio_track;
 pub mod costume;
 pub mod costume_metrics;
 pub mod input;
@@ -8,6 +11,7 @@ pub mod physics_ext;
 pub mod project;
 pub mod project_types;
 pub mod raycast;
+pub mod sounds;
 pub mod tilemap;
 pub mod vm;
 mod vm_api;
@@ -17,6 +21,7 @@ mod vm_events;
 mod vm_exec;
 mod vm_helpers;
 mod vm_math;
+mod vm_sound;
 mod vm_text;
 mod vm_world_ops;
 
@@ -25,7 +30,10 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.3";
+pub const RUSTI_VERSION: &str = "v0.2.4d";
+
+pub use audio::AudioEngine;
+pub use sounds::SoundAsset;
 
 pub use input::InputState;
 pub use instances::{Instance, ObjectTemplate};
@@ -44,6 +52,8 @@ mod v022a_tests;
 mod v022b_tests;
 #[cfg(test)]
 mod v023_tests;
+#[cfg(test)]
+mod v024_tests;
 
 #[cfg(test)]
 mod tests {
@@ -114,6 +124,7 @@ mod tests {
             root_path: Path::new(".").to_path_buf(),
             settings: project::ProjectSettings::default(),
             events: Vec::new(),
+            sounds: Vec::new(),
             objects: vec![sprite],
             tilemaps: vec![project::TilemapData {
                 name: "m1".to_string(),

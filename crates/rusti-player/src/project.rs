@@ -235,6 +235,17 @@ impl RustiProject {
                     .collect()
             })
             .unwrap_or_default();
+        let sounds: Vec<crate::sounds::SoundAsset> = manifest
+            .get("sounds")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| serde_json::from_value::<crate::sounds::SoundAsset>(v.clone()).ok())
+                    .map(|s| s.clamped())
+                    .filter(|s| !s.key.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
 
         let objects_root = root_path.join("objects");
         let mut folder_names: Vec<String> = manifest
@@ -296,6 +307,6 @@ impl RustiProject {
             }
         }
 
-        Ok(Self { name, root_path, settings, events, objects, tilemaps })
+        Ok(Self { name, root_path, settings, events, sounds, objects, tilemaps })
     }
 }

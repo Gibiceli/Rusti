@@ -11,6 +11,7 @@ pub enum NodeKind {
     Script,
     Costume,
     Hitbox,
+    Sound,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +26,10 @@ pub struct NodeDef {
 impl NodeDef {
     pub fn script_file(&self) -> &str {
         self.file.as_deref().unwrap_or("blocks.json")
+    }
+
+    pub fn sound_key(&self) -> &str {
+        self.file.as_deref().unwrap_or(&self.name)
     }
 }
 

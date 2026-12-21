@@ -9,9 +9,14 @@ pub enum LaunchOutcome {
     Failed(String),
 }
 
-fn resolve_player_exe() -> (PathBuf, bool) {
-    let bin_name = if cfg!(windows) { "rusti-player.exe" } else { "rusti-player" };
-    let sibling = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join(bin_name)));
+pub fn player_binary_name() -> &'static str {
+    if cfg!(windows) { "rusti-player.exe" } else { "rusti-player" }
+}
+
+/// Resuelve `rusti-player` en la misma carpeta que `current_exe` (respetando debug/release y `CARGO_TARGET_DIR`).
+pub fn resolve_player_exe_near(current_exe: Option<&Path>) -> (PathBuf, bool) {
+    let bin_name = player_binary_name();
+    let sibling = current_exe.and_then(|p| p.parent().map(|d| d.join(bin_name)));
     let is_release = sibling
         .as_ref()
         .and_then(|p| p.parent())
@@ -28,24 +33,14 @@ fn resolve_player_exe() -> (PathBuf, bool) {
     (primary, is_release)
 }
 
-fn is_player_stale(exe_candidate: &Path) -> Option<(PathBuf, bool)> {
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let ws_manifest = manifest_dir.join("../../Cargo.toml");
-    let player_dir = manifest_dir.join("../rusti-player");
-    if !ws_manifest.is_file() || !player_dir.is_dir() {
-        return None;
-    }
-    let player_mt = fs::metadata(exe_candidate).ok().and_then(|m| m.modified().ok());
-    let editor_mt = std::env::current_exe()
-        .ok()
-        .and_then(|p| fs::metadata(p).ok())
-        .and_then(|m| m.modified().ok());
-    let src_mt = newest_mtime_in_dir(&player_dir);
-    let stale = match player_mt {
-        None => true,
-        Some(pmt) => editor_mt.is_some_and(|emt| pmt < emt) || src_mt.is_some_and(|smt| pmt < smt),
-    };
-    stale.then_some((ws_manifest, true))
+pub fn resolve_player_exe() -> (PathBuf, bool) {
+    let exe = std::env::current_exe().ok();
+    resolve_player_exe_near(exe.as_deref())
+}
+
+/// Indica si hace falta compilar `rusti-player` (solo cuando el binario hermano no existe).
+pub fn should_build_player(exe_candidate: &Path) -> bool {
+    !exe_candidate.is_file()
 }
 
 fn spawn_resolved_player(primary: PathBuf, is_release: bool, project_root: &Path) -> Result<(Child, u32), String> {
@@ -63,7 +58,7 @@ fn spawn_resolved_player(primary: PathBuf, is_release: bool, project_root: &Path
     let exe = std::iter::once(primary)
         .chain(fallbacks)
         .find(|p| p.is_file())
-        .ok_or_else(|| "No se encontró rusti-player.exe. Compílalo con: cargo build -p rusti-player".to_string())?;
+        .ok_or_else(|| "No se encontró rusti-player. Compílalo con: cargo build -p rusti-player --bin rusti-player".to_string())?;
     let child = Command::new(&exe)
         .arg(project_root)
         .spawn()
@@ -72,36 +67,47 @@ fn spawn_resolved_player(primary: PathBuf, is_release: bool, project_root: &Path
     Ok((child, pid))
 }
 
+fn workspace_manifest() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.toml")
+}
+
 fn run_cargo_build_player(ws_manifest: &Path, is_release: bool) -> Result<(), String> {
     let mut cmd = Command::new("cargo");
-    cmd.args(["build", "--quiet", "-p", "rusti-player", "--manifest-path"]).arg(ws_manifest);
+    cmd.args(["build", "--quiet", "-p", "rusti-player", "--bin", "rusti-player", "--manifest-path"])
+        .arg(ws_manifest);
     if is_release {
         cmd.arg("--release");
     }
     let out = cmd.output().map_err(|e| format!("No se pudo compilar rusti-player: {}", e))?;
     if !out.status.success() {
         return Err(format!(
-            "Fallo al actualizar rusti-player: {}",
+            "Fallo al compilar rusti-player: {}",
             String::from_utf8_lossy(&out.stderr).trim()
         ));
     }
     Ok(())
 }
 
-/// Lanza `rusti-player` de forma inmediata si está al día, o lo recompila y lanza en un hilo
-/// en segundo plano para no congelar la interfaz de `rusti-editor`.
-pub fn start_external_player_async(project_root: &Path, prev_child: &mut Option<Child>) -> LaunchOutcome {
+/// Lanza `rusti-player` al instante si existe junto al editor; solo compila si falta.
+pub fn start_external_player_async(
+    project_root: &Path,
+    prev_child: &mut Option<Child>,
+    force_rebuild: bool,
+) -> LaunchOutcome {
     stop_external_player(prev_child);
     let (primary, is_release) = resolve_player_exe();
-    if let Some((ws_manifest, _)) = is_player_stale(&primary) {
-        let project = project_root.to_path_buf();
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let res = run_cargo_build_player(&ws_manifest, is_release)
-                .and_then(|()| spawn_resolved_player(primary, is_release, &project));
-            let _ = tx.send(res);
-        });
-        return LaunchOutcome::Building(rx);
+    if force_rebuild || should_build_player(&primary) {
+        let ws_manifest = workspace_manifest();
+        if ws_manifest.is_file() {
+            let project = project_root.to_path_buf();
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let res = run_cargo_build_player(&ws_manifest, is_release)
+                    .and_then(|()| spawn_resolved_player(primary, is_release, &project));
+                let _ = tx.send(res);
+            });
+            return LaunchOutcome::Building(rx);
+        }
     }
     match spawn_resolved_player(primary, is_release, project_root) {
         Ok((child, pid)) => {
@@ -117,15 +123,20 @@ pub fn trigger_async_launch(
     child_slot: &mut Option<Child>,
     rx_slot: &mut Option<Receiver<Result<(Child, u32), String>>>,
     version: &str,
+    force_rebuild: bool,
 ) -> String {
     if rx_slot.is_some() {
         return "Compilando rusti-player en segundo plano...".into();
     }
-    match start_external_player_async(project_root, child_slot) {
+    match start_external_player_async(project_root, child_slot, force_rebuild) {
         LaunchOutcome::Started(pid) => format!("Player externo {} (PID {})", version, pid),
         LaunchOutcome::Building(rx) => {
             *rx_slot = Some(rx);
-            format!("Compilando rusti-player {} en segundo plano...", version)
+            if force_rebuild {
+                format!("Recompilando rusti-player {} en segundo plano...", version)
+            } else {
+                format!("Compilando rusti-player {} en segundo plano...", version)
+            }
         }
         LaunchOutcome::Failed(e) => e,
     }
@@ -175,18 +186,6 @@ pub(crate) fn newest_mtime_in_dir(dir: &Path) -> Option<std::time::SystemTime> {
     newest
 }
 
-#[allow(dead_code)]
-pub fn launch_external_player(project_root: &Path, prev_child: &mut Option<Child>) -> Result<u32, String> {
-    stop_external_player(prev_child);
-    let (primary, is_release) = resolve_player_exe();
-    if let Some((ws_manifest, _)) = is_player_stale(&primary) {
-        run_cargo_build_player(&ws_manifest, is_release)?;
-    }
-    let (child, pid) = spawn_resolved_player(primary, is_release, project_root)?;
-    *prev_child = Some(child);
-    Ok(pid)
-}
-
 pub fn stop_external_player(child_slot: &mut Option<Child>) {
     if let Some(mut c) = child_slot.take() {
         let pid = c.id();
@@ -201,3 +200,28 @@ pub fn stop_external_player(child_slot: &mut Option<Child>) {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn resolves_sibling_player_and_never_rebuilds_when_present() {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let rel_dir = std::env::temp_dir().join(format!("rusti_sib_{}", nanos)).join("release");
+        fs::create_dir_all(&rel_dir).unwrap();
+        let fake_editor = rel_dir.join(if cfg!(windows) { "rusti-editor.exe" } else { "rusti-editor" });
+        let fake_player = rel_dir.join(player_binary_name());
+        fs::write(&fake_editor, "editor").unwrap();
+
+        let (resolved, is_rel) = resolve_player_exe_near(Some(&fake_editor));
+        assert_eq!(resolved, fake_player);
+        assert!(is_rel);
+        assert!(should_build_player(&resolved), "missing player should trigger build");
+
+        fs::write(&fake_player, "player").unwrap();
+        assert!(!should_build_player(&resolved), "existing sibling player must launch directly without build");
+
+        let _ = fs::remove_dir_all(rel_dir.parent().unwrap());
+    }
+}

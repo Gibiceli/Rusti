@@ -57,13 +57,14 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
 
 fn main() -> eframe::Result<()> {
     let (folder, fps, show_hitboxes, windowed, standalone) = parse_args();
-    let engine = match RustiEngine::load_from_folder(&folder) {
+    let mut engine = match RustiEngine::load_from_folder(&folder) {
         Ok(e) => e,
         Err(err) => {
             eprintln!("Error cargando proyecto Rusti '{}': {}", folder.display(), err);
             std::process::exit(1);
         }
     };
+    engine.audio.prewarm();
 
     let title = if standalone {
         engine.project.name.clone()

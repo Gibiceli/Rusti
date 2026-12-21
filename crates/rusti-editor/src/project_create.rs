@@ -306,13 +306,18 @@ mod tests {
         let eng = RustiEngine::from_project(proj);
         assert_eq!((eng.stage_w, eng.stage_h), (480.0, 360.0));
 
-        for example in ["demo_rusti_folder", "demo_test_v019"] {
-            let demo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples").join(example);
-            if demo.is_dir() {
-                let dp = RustiProject::load_from_folder(&demo).unwrap();
-                assert_eq!((dp.settings.stage_width, dp.settings.stage_height), (480, 360));
-            }
-        }
+        let no_settings = parent.join("no_settings");
+        fs::create_dir_all(&no_settings).unwrap();
+        fs::write(
+            no_settings.join("project.rusti.json"),
+            r#"{"format":"rusti-project","name":"VeryOld","objectsOrder":[]}"#,
+        )
+        .unwrap();
+        let proj2 = RustiProject::load_from_folder(&no_settings).unwrap();
+        assert_eq!((proj2.settings.stage_width, proj2.settings.stage_height), (480, 360));
+        let eng2 = RustiEngine::from_project(proj2);
+        assert_eq!((eng2.stage_w, eng2.stage_h), (480.0, 360.0));
+
         let _ = fs::remove_dir_all(&parent);
     }
 }

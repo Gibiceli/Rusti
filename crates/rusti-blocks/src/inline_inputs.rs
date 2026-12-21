@@ -63,6 +63,7 @@ impl InlineInputState {
         var_names: &[String],
         object_names: &[String],
         current_object: &str,
+        sound_names: &[String],
     ) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
@@ -74,7 +75,7 @@ impl InlineInputState {
                 (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
             }
             InlineKind::Dropdown => {
-                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names, object_names, current_object);
+                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names, object_names, current_object, sound_names);
                 let area_resp = egui::Area::new(Id::new("rusti_inline_dropdown"))
                     .order(Order::Foreground)
                     .fixed_pos(Pos2::new(edit.anchor.min.x, edit.anchor.max.y + 2.0))
@@ -256,7 +257,14 @@ pub fn dropdown_options(
     var_names: &[String],
     object_names: &[String],
     current_object: &str,
+    sound_names: &[String],
 ) -> Vec<String> {
+    if slot == "SOUND" {
+        let mut opts: Vec<String> = sound_names.to_vec();
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        if opts.is_empty() { opts.push(if current.is_empty() { "efecto.wav".to_string() } else { current.to_string() }); }
+        return opts;
+    }
     if slot == "KEY_OPTION" {
         let mut opts: Vec<String> = crate::key_picker::key_options().iter().map(|s| s.to_string()).collect();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
@@ -314,10 +322,12 @@ mod tests {
         assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
 
         let objs = vec!["Dango".into(), "Enemigo".into(), "Moneda".into()];
-        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango");
+        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[]);
         assert_eq!(opts, vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), "borde");
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), "ratón");
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo"), "Enemigo");
+        let snds = vec!["ply_salto".into(), "bgm_tema".into()];
+        assert_eq!(dropdown_options("sound_play", "SOUND", "ply_salto", &[], &[], "", &snds), vec!["ply_salto", "bgm_tema"]);
     }
 }
