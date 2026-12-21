@@ -12,6 +12,8 @@ mod vm_eval;
 mod vm_events;
 mod vm_exec;
 mod vm_helpers;
+mod vm_math;
+mod vm_text;
 mod vm_world_ops;
 
 #[cfg(feature = "gui")]
@@ -19,7 +21,7 @@ pub mod player_hud;
 #[cfg(feature = "gui")]
 pub mod renderer;
 
-pub const RUSTI_VERSION: &str = "v0.2.1b";
+pub const RUSTI_VERSION: &str = "v0.2.2a";
 
 pub use instances::{Instance, ObjectTemplate};
 pub use nodes::{NodeDef, NodeKind};
@@ -30,6 +32,8 @@ pub use vm::RustiEngine;
 mod instance_tests;
 #[cfg(test)]
 mod v021b_tests;
+#[cfg(test)]
+mod v022a_tests;
 
 #[cfg(test)]
 mod tests {

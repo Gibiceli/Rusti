@@ -1,5 +1,5 @@
 use crate::catalog::{BlockCatalog, BlockShape, BlockSpec};
-use crate::inline_inputs::{self, tokenize_label, InlineKind, InputSlotHit, LabelSegment};
+use crate::inline_inputs::{self, InlineKind, InputSlotHit, LabelSegment};
 use crate::layout::extract_input_block_id;
 use crate::shapes;
 use egui::epaint::Shape;
@@ -13,14 +13,15 @@ pub struct SlotDropTarget { pub parent_id: String, pub slot_name: String, pub re
 #[derive(Debug, Clone)]
 pub struct EmbeddedExprHit { pub block_id: String, pub parent_id: String, pub slot_name: String, pub rect: Rect, pub shape: BlockShape }
 #[derive(Debug, Clone, Default)]
-pub struct ExprRegistry { pub slot_targets: Vec<SlotDropTarget>, pub embedded_hits: Vec<EmbeddedExprHit> }
+pub struct ExprRegistry { pub slot_targets: Vec<SlotDropTarget>, pub embedded_hits: Vec<EmbeddedExprHit>, pub join_hits: Vec<crate::join_controls::JoinControlHit> }
 impl ExprRegistry {
-    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); }
+    pub fn clear(&mut self) { self.slot_targets.clear(); self.embedded_hits.clear(); self.join_hits.clear(); }
     pub fn hit_test_embedded(&self, pos: Pos2) -> Option<&EmbeddedExprHit> { self.embedded_hits.iter().rev().find(|h| h.rect.contains(pos)) }
 }
 
 pub fn is_expr_shape(shape: BlockShape) -> bool { matches!(shape, BlockShape::Reporter | BlockShape::Boolean) }
 pub fn slot_kind_for(spec: Option<&BlockSpec>, slot: &str) -> String {
+    if let Some(dk) = spec.and_then(|s| crate::join_controls::dynamic_slot_kind(&s.opcode, slot)) { return dk.to_string(); }
     spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot)).map(|i| i.kind.clone()).unwrap_or_else(|| "text".to_string())
 }
 pub fn slot_accepts_expr(slot_kind: &str, expr_shape: BlockShape) -> bool {
@@ -71,7 +72,7 @@ pub fn measure_block_header(
     let mut w = pad_x * 2.0;
     let mut max_h = min_h;
 
-    for seg in tokenize_label(spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
+    for seg in crate::join_controls::effective_label_segments(&block.opcode, block, spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
         match seg {
             LabelSegment::Text(t) => {
                 let text = t.trim();
@@ -97,6 +98,7 @@ pub fn measure_block_header(
             }
         }
     }
+    if crate::join_controls::is_extensible_join(&block.opcode) { w += crate::join_controls::buttons_total_width(zoom); }
     let min_w = if is_expr { 44.0 * zoom } else { 156.0 * zoom };
     ((w - gap * 0.3).max(min_w), max_h)
 }
@@ -143,7 +145,7 @@ pub fn paint_block_header(
     let gap = 5.0 * zoom;
     let pill_h = (19.0 * zoom).min(hdr.height() - 5.0 * zoom).max(13.0);
 
-    for seg in tokenize_label(spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
+    for seg in crate::join_controls::effective_label_segments(&block.opcode, block, spec.map(|s| s.label.as_str()).unwrap_or(&block.opcode)) {
         match seg {
             LabelSegment::Text(t) => {
                 let text = t.trim();
@@ -224,20 +226,13 @@ pub fn paint_block_header(
             }
         }
     }
+    if crate::join_controls::is_extensible_join(&block.opcode) {
+        let can_rm = crate::join_controls::join_input_count(block) > crate::join_controls::MIN_JOIN_INPUTS;
+        crate::join_controls::draw_join_buttons(painter, x, cy, can_rm, zoom, block_id, &mut exprs.join_hits);
+    }
 }
 
-fn build_hex_rect(rect: Rect) -> Vec<Pos2> {
-    let tip = (rect.height() * 0.45).min(rect.width() * 0.35);
-    let cy = rect.center().y;
-    vec![
-        Pos2::new(rect.min.x, cy),
-        Pos2::new(rect.min.x + tip, rect.min.y),
-        Pos2::new(rect.max.x - tip, rect.min.y),
-        Pos2::new(rect.max.x, cy),
-        Pos2::new(rect.max.x - tip, rect.max.y),
-        Pos2::new(rect.min.x + tip, rect.max.y),
-    ]
-}
+use crate::join_controls::build_hex_rect;
 
 /// Busca el slot compatible más pequeño bajo `pointer_pos` (excluyendo el propio subárbol).
 pub fn find_expr_drop_target(
@@ -277,7 +272,9 @@ pub fn restore_default_input(parent: &mut BlockDef, slot_name: &str, catalog: &B
     let spec = catalog.get_block(&parent.opcode);
     let inp = spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot_name));
     match inp.map(|i| i.kind.as_str()) {
-        Some("boolean") | Some("substack") | None => { parent.inputs.remove(slot_name); }
+        Some("boolean") | Some("substack") => { parent.inputs.remove(slot_name); }
+        None if crate::join_controls::dynamic_slot_kind(&parent.opcode, slot_name).is_some() => { parent.inputs.insert(slot_name.to_string(), json!([1, [10, ""]])); }
+        None => { parent.inputs.remove(slot_name); }
         Some("number") | Some("angle") => {
             parent.inputs.insert(slot_name.to_string(), json!([1, [4, inp.unwrap().default]]));
         }

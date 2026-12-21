@@ -8,6 +8,7 @@ pub mod drag;
 pub mod events_ui;
 pub mod hit_test;
 pub mod inline_inputs;
+pub mod join_controls;
 pub mod key_picker;
 pub mod layout;
 pub mod layout_cache;

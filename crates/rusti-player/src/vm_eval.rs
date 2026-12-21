@@ -157,11 +157,6 @@ impl RustiEngine {
                     || self.eval_bool_input(inst_id, &block.inputs, "OPERAND2")
             ),
             "operator_not" => json!(!self.eval_bool_input(inst_id, &block.inputs, "OPERAND")),
-            "operator_join" => {
-                let a = self.eval_str_input(inst_id, &block.inputs, "STRING1");
-                let b = self.eval_str_input(inst_id, &block.inputs, "STRING2");
-                json!(format!("{}{}", a, b))
-            }
             "operator_random" => {
                 let lo = self.eval_num_input(inst_id, &block.inputs, "FROM", 1.0);
                 let hi = self.eval_num_input(inst_id, &block.inputs, "TO", 10.0);
@@ -222,7 +217,15 @@ impl RustiEngine {
             "rustiTime_getFps" => json!(self.smooth_fps.round()),
             "rustiTime_speedWithDt" => json!(self.eval_num_input(inst_id, &block.inputs, "PX_SEG", 0.0) * self.dt),
             "rustiTime_getElapsed" => json!(self.elapsed),
-            _ => Value::Null,
+            other => {
+                if let Some(v) = self.try_eval_math_operator(inst_id, other, &block.inputs) {
+                    return v;
+                }
+                if let Some(v) = self.try_eval_text_operator(inst_id, other, &block.inputs) {
+                    return v;
+                }
+                Value::Null
+            }
         }
     }
 
