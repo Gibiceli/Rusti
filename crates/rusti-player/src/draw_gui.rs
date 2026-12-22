@@ -13,6 +13,7 @@ impl RustiEngine {
     /// Ejecuta todos los hats `event_on_draw_gui` en orden de render (`depth`, luego `id`).
     /// Mientras se ejecuta, los bloques `draw_*` encolan automáticamente en `gui_draw_queue`.
     pub(crate) fn run_draw_gui_pass(&mut self) {
+        if !self.compiled.has_any_draw_gui { return; }
         let saved = self.in_draw_gui;
         self.in_draw_gui = true;
         let order = self.pool.render_order_ids();
@@ -39,6 +40,7 @@ pub mod gl_draw {
     /// Recursos de dibujo compartidos entre `rusti-player` y `rusti-editor/src/viewport.rs`.
     pub struct SceneRenderAssets<'a> {
         pub project: &'a RustiProject,
+        pub costume_metrics: &'a [Vec<crate::costume_metrics::CostumeMetrics>],
         pub textures: &'a HashMap<(usize, usize), TextureHandle>,
         pub raw_images: &'a HashMap<(usize, usize), Arc<RawSpriteImage>>,
         pub gl_cache: &'a Arc<Mutex<SpriteGlCache>>,

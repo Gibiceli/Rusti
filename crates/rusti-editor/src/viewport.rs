@@ -6,6 +6,7 @@ use rusti_player::costume::{load_costume_image, parse_hex_color};
 use rusti_player::draw_gui::gl_draw::SceneRenderAssets;
 use rusti_player::perf_stats::PerfStats;
 use rusti_player::physics::{self, HitboxShape};
+use rusti_player::renderer_batch::SceneBatchScratch;
 use rusti_player::renderer_batch_gl::render_scene_batched;
 use rusti_player::renderer_primitives::StageCameraView;
 use rusti_player::renderer_shaders::{RawSpriteImage, SpriteGlCache};
@@ -25,6 +26,7 @@ pub struct StageViewport {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
+    batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
     perf: PerfStats,
     last_tick: Instant,
@@ -41,6 +43,7 @@ impl StageViewport {
             gl_cache: SpriteGlCache::new_shared(),
             surf_cache: SurfaceGlCache::new_shared(),
             text_cache: TextGlCache::new_shared(),
+            batch_scratch: SceneBatchScratch::new(),
             textures_loaded: false,
             perf: PerfStats::new(),
             last_tick: Instant::now(),
@@ -75,16 +78,34 @@ impl StageViewport {
 
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
         if self.textures_loaded {
+            let missing: Vec<((usize, usize), usize, usize)> = self
+                .raw_images
+                .iter()
+                .filter(|((si, ci), _)| {
+                    !self
+                        .engine
+                        .costume_metrics
+                        .get(*si)
+                        .and_then(|v| v.get(*ci))
+                        .is_some_and(|m| m.has_texture)
+                })
+                .map(|(k, img)| (*k, img.width, img.height))
+                .collect();
+            for ((si, ci), w, h) in missing {
+                self.engine.set_costume_texture_metrics(si, ci, w, h);
+            }
             return;
         }
         self.textures_loaded = true;
         let opts = if self.engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
+        let mut metric_updates = Vec::new();
         for (si, def) in self.engine.project.objects.iter().enumerate() {
             for (ci, c) in def.costumes.iter().enumerate() {
                 if def.is_stage && !c.full_path.is_file() {
                     continue;
                 }
                 let img = load_costume_image(&c.full_path, &c.data_format);
+                metric_updates.push((si, ci, img.width, img.height));
                 let color_img =
                     ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
                 let tex = ctx.load_texture(
@@ -96,6 +117,7 @@ impl StageViewport {
                 self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
             }
         }
+        for (si, ci, w, h) in metric_updates { self.engine.set_costume_texture_metrics(si, ci, w, h); }
     }
 
     pub fn first_costume_texture(&self, si: usize) -> Option<&TextureHandle> {
@@ -150,7 +172,6 @@ impl StageViewport {
 
         self.draw_tilemap(&painter, center, base_scale);
 
-        let order = self.engine.pool.render_order_ids();
         let cam = &self.engine.camera;
         let view = StageCameraView {
             cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
@@ -158,19 +179,22 @@ impl StageViewport {
         };
         let gui_view = StageCameraView::neutral_gui(center.x, center.y, base_scale);
         let assets = SceneRenderAssets {
-            project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
+            project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
+            textures: &self.textures, raw_images: &self.raw_images,
             gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
         };
         let batch_stats = render_scene_batched(
-            &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &order,
+            &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
             self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
             view, gui_view, &assets,
         );
         self.draw_tilemap_hitboxes(&painter, center, base_scale);
-        let mut s_order: Vec<usize> = (0..self.engine.sprites.len()).collect();
-        s_order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
-        for &si in &s_order {
-            self.draw_hitbox(&painter, si, center, base_scale);
+        if self.show_all_hitboxes || self.engine.sprites.iter().any(|s| s.hitbox.debug_visible) || self.engine.pool.items.values().any(|i| !i.hitboxes.is_empty()) {
+            let mut s_order: Vec<usize> = (0..self.engine.sprites.len()).collect();
+            s_order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
+            for &si in &s_order {
+                self.draw_hitbox(&painter, si, center, base_scale);
+            }
         }
         painter.rect_stroke(stage_rect, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(56, 74, 65)));
         let render_ms = if self.playing { render_t0.elapsed().as_secs_f32() * 1000.0 } else { 0.0 };

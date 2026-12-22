@@ -59,6 +59,31 @@ pub fn probe_costume_logical_size(
     Some(((pw as f32 / res).max(1.0), (ph as f32 / res).max(1.0)))
 }
 
+/// Métricas precalculadas por disfraz `[template_idx][costume_idx]` para acceso O(1) al renderizar.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct CostumeMetrics {
+    pub world_w: f32,
+    pub world_h: f32,
+    pub pivot_x: f32,
+    pub pivot_y: f32,
+    pub has_texture: bool,
+    pub has_nine_slice: bool,
+}
+
+impl CostumeMetrics {
+    pub fn from_costume(cref: &CostumeRef, tex_size: Option<(f32, f32)>, has_texture: bool) -> Self {
+        let (world_w, world_h, pivot_x, pivot_y) = costume_world_metrics(cref, tex_size);
+        Self {
+            world_w,
+            world_h,
+            pivot_x,
+            pivot_y,
+            has_texture,
+            has_nine_slice: cref.nine_slice.is_some(),
+        }
+    }
+}
+
 /// Returns `(world_w, world_h, pivot_x, pivot_y)` in unscaled (`size = 100%`) world coordinates.
 pub fn costume_world_metrics(cref: &CostumeRef, tex_size: Option<(f32, f32)>) -> (f32, f32, f32, f32) {
     let res = cref.bitmap_resolution.max(0.5);

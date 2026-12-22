@@ -133,7 +133,7 @@ fn perf_stats_handles_edge_deltas_and_reset_without_nan_or_inf() {
 
 #[test]
 fn catalog_draw_category_and_moved_opcodes_remain_executable() {
-    assert_eq!(RUSTI_VERSION, "v0.3.6");
+    assert!(RUSTI_VERSION.starts_with("v0.3."));
     let raw = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )

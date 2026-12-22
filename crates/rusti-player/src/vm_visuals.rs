@@ -54,7 +54,7 @@ pub fn compute_sprite_quad(
     let base = (size_pct / 100.0) * cam_scale * base_scale;
     let sx = base * scale_x * if flip_x_lr { -1.0 } else { 1.0 };
     let sy = base * scale_y;
-    let (cos, sin) = (angle_rad.cos(), angle_rad.sin());
+    let (sin, cos) = angle_rad.sin_cos();
     let map = |lx: f32, ly: f32, u: f32, v: f32| {
         let rx = lx * sx;
         let ry = ly * sy;
@@ -68,17 +68,41 @@ pub fn compute_sprite_quad(
     ]
 }
 
+/// Fast-path axis-aligned que evita `sin_cos()` cuando la rotación efectiva es exactamente `0.0`.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+pub fn compute_sprite_quad_fast(
+    world_w: f32, world_h: f32, pivot_x: f32, pivot_y: f32,
+    size_pct: f32, scale_x: f32, scale_y: f32, flip_x_lr: bool,
+    screen_x: f32, screen_y: f32, angle_rad: f32,
+    cam_scale: f32, base_scale: f32,
+) -> [(f32, f32, f32, f32); 4] {
+    if angle_rad == 0.0 {
+        let base = (size_pct / 100.0) * cam_scale * base_scale;
+        let sx = base * scale_x * if flip_x_lr { -1.0 } else { 1.0 };
+        let sy = base * scale_y;
+        let x0 = screen_x + (-pivot_x) * sx;
+        let x1 = screen_x + (world_w - pivot_x) * sx;
+        let y0 = screen_y + (-pivot_y) * sy;
+        let y1 = screen_y + (world_h - pivot_y) * sy;
+        return [(x0, y0, 0.0, 0.0), (x1, y0, 1.0, 0.0), (x1, y1, 1.0, 1.0), (x0, y1, 0.0, 1.0)];
+    }
+    compute_sprite_quad(
+        world_w, world_h, pivot_x, pivot_y, size_pct, scale_x, scale_y, flip_x_lr,
+        screen_x, screen_y, angle_rad, cam_scale, base_scale,
+    )
+}
+
 impl RustiEngine {
     pub(crate) fn step_visual_timers(&mut self, dt: f32) {
         for inst in self.pool.items.values_mut() {
-            if inst.flash_timer > 0.0 {
-                inst.flash_timer = (inst.flash_timer - dt).max(0.0);
-                inst.flash_amount = if inst.flash_timer > 0.0 && inst.flash_duration > 1e-5 {
-                    (inst.flash_timer / inst.flash_duration).clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
-            }
+            if inst.flash_timer <= 0.0 { continue; }
+            inst.flash_timer = (inst.flash_timer - dt).max(0.0);
+            inst.flash_amount = if inst.flash_timer > 0.0 && inst.flash_duration > 1e-5 {
+                (inst.flash_timer / inst.flash_duration).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
         }
     }
 

@@ -1,3 +1,4 @@
+use crate::bytecode::VarStore;
 use crate::project::{BlockDef, CostumeRef, HitboxConfig, NamedHitbox, SpriteDef};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -67,7 +68,7 @@ pub struct Instance {
     pub current_costume: usize,
     pub rotation_style: String,
     pub tags: Vec<String>,
-    pub variables: HashMap<String, Value>,
+    pub variables: VarStore,
     pub parent_id: Option<u64>,
     pub local_offset: (f32, f32),
     pub inherit_rotation: bool,
@@ -89,7 +90,7 @@ impl Instance {
             alpha: 1.0, scale_x: 1.0, scale_y: 1.0, blend_mode: crate::draw_2d::BlendMode::Normal, tint: [1.0, 1.0, 1.0],
             flash_color: [1.0, 1.0, 1.0], flash_amount: 0.0, flash_timer: 0.0, flash_duration: 0.0,
             nine_slice: None, current_costume: tpl.current_costume, rotation_style: tpl.rotation_style.clone(),
-            tags: tpl.tags.clone(), variables: tpl.variables.clone(),
+            tags: tpl.tags.clone(), variables: VarStore::from(tpl.variables.clone()),
             parent_id: None, local_offset: (0.0, 0.0),
             inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
             last_event_data: Value::Null, last_event_return: Value::Null,
@@ -258,6 +259,7 @@ impl InstancePool {
 
     /// Updates world transforms parent -> child by BFS levels from root instances.
     pub fn update_hierarchy(&mut self) {
+        if !self.items.values().any(|i| i.parent_id.is_some()) { return; }
         let mut children_map: HashMap<u64, Vec<u64>> = HashMap::new();
         let mut roots = Vec::new();
         for inst in self.items.values() {

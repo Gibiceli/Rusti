@@ -1,4 +1,6 @@
-use crate::draw_2d::BlendMode;
+use crate::draw_2d::{BlendMode, DrawCommand, DrawItem};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 /// Número de floats por vértice compacto: `a_pos(2) + a_uv(2) + a_tint_alpha(4) + a_flash(4)`.
 pub const BATCH_VERTEX_FLOATS: usize = 12;
@@ -118,7 +120,7 @@ impl BatchList {
         self.record_batch(key, blend_mode, vert_start, added);
     }
 
-    /// Añade un quad `(a, b, c, d)` en orden horario/antihorario convirtiéndolo en 2 triángulos.
+    /// Añade un quad `(a, b, c, d)` en orden horario/antihorario convirtiéndolo en 2 triángulos sin array intermedio.
     #[allow(clippy::too_many_arguments)]
     pub fn push_quad(
         &mut self,
@@ -130,8 +132,49 @@ impl BatchList {
         flash_color: [f32; 3],
         flash_amount: f32,
     ) {
-        let tris = [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]];
-        self.push_triangles(key, blend_mode, &tris, tint, alpha, flash_color, flash_amount);
+        let a = clamp_unit(alpha, 0.0);
+        if a <= 0.001 || !quad.iter().all(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite() && p.3.is_finite()) {
+            return;
+        }
+        let tint_alpha = [clamp_unit(tint[0], 1.0), clamp_unit(tint[1], 1.0), clamp_unit(tint[2], 1.0), a];
+        let flash = [clamp_unit(flash_color[0], 0.0), clamp_unit(flash_color[1], 0.0), clamp_unit(flash_color[2], 0.0), clamp_unit(flash_amount, 0.0)];
+        let vert_start = self.vertex_count();
+        let [p0, p1, p2, p3] = quad;
+        self.push_vertex_raw(p0.0, p0.1, p0.2, p0.3, tint_alpha, flash);
+        self.push_vertex_raw(p1.0, p1.1, p1.2, p1.3, tint_alpha, flash);
+        self.push_vertex_raw(p2.0, p2.1, p2.2, p2.3, tint_alpha, flash);
+        self.push_vertex_raw(p0.0, p0.1, p0.2, p0.3, tint_alpha, flash);
+        self.push_vertex_raw(p2.0, p2.1, p2.2, p2.3, tint_alpha, flash);
+        self.push_vertex_raw(p3.0, p3.1, p3.2, p3.3, tint_alpha, flash);
+        self.record_batch(key, blend_mode, vert_start, 6);
+    }
+
+    /// Emite un quad de sprite simple usando métricas cacheadas `CostumeMetrics` (100% headless).
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_costumed_instance_quad(
+        &mut self,
+        inst: &crate::instances::Instance,
+        metrics: &crate::costume_metrics::CostumeMetrics,
+        screen_x: f32,
+        screen_y: f32,
+        angle_rad: f32,
+        flip_x_lr: bool,
+        cam_scale: f32,
+        base_scale: f32,
+    ) -> bool {
+        if inst.is_stage || !inst.visible || inst.alpha <= 0.001 || !metrics.has_texture {
+            return false;
+        }
+        let quad = crate::vm_visuals::compute_sprite_quad_fast(
+            metrics.world_w, metrics.world_h, metrics.pivot_x, metrics.pivot_y,
+            inst.size_pct, inst.scale_x, inst.scale_y, flip_x_lr,
+            screen_x, screen_y, angle_rad, cam_scale, base_scale,
+        );
+        self.push_quad(
+            BatchTextureKey::Sprite(inst.template_idx, inst.current_costume), inst.blend_mode, quad,
+            inst.tint, inst.alpha, inst.flash_color, inst.flash_amount,
+        );
+        true
     }
 
     /// Añade vértices planos `[x, y, u, v, ...]` (p. ej. Nine-Slice o texto bitmap).
@@ -213,6 +256,28 @@ impl BatchList {
             (d.0, d.1, 0.0, 0.0),
         ];
         self.push_quad(BatchTextureKey::Surface(name), blend_mode, quad, tint, alpha, flash_color, flash_amount);
+    }
+}
+
+/// Buffers persistentes reutilizados por frame (`.clear()` conserva `Vec::capacity` sin realocar).
+#[derive(Debug, Default)]
+pub struct SceneBatchScratch {
+    pub batch_list: Arc<Mutex<BatchList>>,
+    pub order_ids: Vec<u64>,
+    pub draw_keys: Vec<(i32, u8, u64, DrawItem)>,
+    pub draw_items: Vec<DrawItem>,
+    pub font_keys: HashMap<String, Arc<crate::bitmap_font_data::BitmapFont>>,
+}
+
+impl SceneBatchScratch {
+    pub fn new() -> Self { Self::default() }
+    pub fn build_draw_order_into(&mut self, sprites: impl Iterator<Item = (usize, i32, u64)>, prims: &[DrawCommand]) {
+        self.draw_keys.clear();
+        self.draw_items.clear();
+        for (index, depth, id) in sprites { self.draw_keys.push((depth, 0, id, DrawItem::Sprite { index })); }
+        for (index, cmd) in prims.iter().enumerate() { self.draw_keys.push((cmd.depth, 1, cmd.seq, DrawItem::Primitive { index })); }
+        self.draw_keys.sort_by_key(|k| (k.0, k.1, k.2));
+        self.draw_items.extend(self.draw_keys.iter().map(|k| k.3));
     }
 }
 

@@ -104,3 +104,30 @@ impl PerfStats {
     }
 }
 
+/// Pacing preciso por deadline (`Instant`): duerme dejando 2 ms de margen y ajusta el remanente con `yield_now`.
+/// Evita en Windows la caída `60 → 32 FPS` causada por `request_repaint_after` sin saturar CPU en `30 FPS`.
+pub fn pace_frame_deadline(next_deadline: &mut std::time::Instant, target_fps: u32) {
+    use std::time::{Duration, Instant};
+    let target = Duration::from_secs_f64(1.0 / (target_fps.max(1) as f64));
+    let now = Instant::now();
+    if *next_deadline < now {
+        if now.duration_since(*next_deadline) > target {
+            *next_deadline = now + target;
+        } else {
+            *next_deadline += target;
+        }
+    }
+    while let Some(rem) = next_deadline.checked_duration_since(Instant::now()) {
+        if rem.is_zero() {
+            break;
+        }
+        if rem > Duration::from_millis(2) {
+            std::thread::sleep(rem.saturating_sub(Duration::from_millis(2)));
+        } else {
+            std::thread::yield_now();
+        }
+    }
+    let after = Instant::now();
+    *next_deadline = (*next_deadline + target).max(after);
+}
+

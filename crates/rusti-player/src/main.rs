@@ -23,13 +23,32 @@ pub fn resolve_standalone_project_dir(
     (PathBuf::from("examples/demo_rusti_folder"), false)
 }
 
-fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
+/// Resuelve `vsync` dando prioridad a los flags CLI (`--vsync` / `--no-vsync`) sobre `project.settings.vsync`.
+pub fn resolve_vsync(cli_override: Option<bool>, project_vsync: bool) -> bool {
+    cli_override.unwrap_or(project_vsync)
+}
+
+/// Extrae el override CLI de VSync (`--vsync` => `Some(true)`, `--no-vsync` => `Some(false)`).
+pub fn parse_vsync_flag(args: &[String]) -> Option<bool> {
+    let mut out = None;
+    for a in args {
+        match a.as_str() {
+            "--vsync" => out = Some(true),
+            "--no-vsync" => out = Some(false),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool, Option<bool>) {
     let mut folder: Option<PathBuf> = None;
     let mut fps: Option<u32> = None;
     let mut show_hitboxes = false;
     let mut windowed = false;
 
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let vsync_override = parse_vsync_flag(&args);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -43,6 +62,7 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
             }
             "--show-hitboxes" => show_hitboxes = true,
             "--windowed" => windowed = true,
+            "--vsync" | "--no-vsync" => {}
             other if !other.starts_with("--") => folder = Some(PathBuf::from(other)),
             _ => {}
         }
@@ -52,7 +72,7 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
     let exe_path = std::env::current_exe().ok();
     let exe_dir = exe_path.as_deref().and_then(Path::parent);
     let (folder_path, standalone) = resolve_standalone_project_dir(folder, exe_dir);
-    (folder_path, fps, show_hitboxes, windowed, standalone)
+    (folder_path, fps, show_hitboxes, windowed, standalone, vsync_override)
 }
 
 fn main() -> eframe::Result<()> {
@@ -60,7 +80,7 @@ fn main() -> eframe::Result<()> {
         println!("{}", rusti_player::RUSTI_VERSION);
         return Ok(());
     }
-    let (folder, fps, show_hitboxes, windowed, standalone) = parse_args();
+    let (folder, fps, show_hitboxes, windowed, standalone, vsync_override) = parse_args();
     let mut engine = match RustiEngine::load_from_folder(&folder) {
         Ok(e) => e,
         Err(err) => {
@@ -69,6 +89,7 @@ fn main() -> eframe::Result<()> {
         }
     };
     engine.audio.prewarm();
+    let vsync = resolve_vsync(vsync_override, engine.project.settings.vsync);
 
     let title = if standalone {
         engine.project.name.clone()
@@ -81,6 +102,7 @@ fn main() -> eframe::Result<()> {
     };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
+        vsync,
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(&title)
             .with_inner_size([1024.0, 700.0])
@@ -93,6 +115,7 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |_cc| {
             let mut app = RustiPlayerApp::new(engine, fps, show_hitboxes);
+            app.vsync = vsync;
             if standalone {
                 app.show_hud = false;
             }
@@ -147,5 +170,17 @@ mod tests {
         assert!(!s4);
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn vsync_cli_flags_override_project_setting() {
+        assert_eq!(parse_vsync_flag(&[]), None);
+        assert_eq!(parse_vsync_flag(&["--vsync".into()]), Some(true));
+        assert_eq!(parse_vsync_flag(&["--no-vsync".into()]), Some(false));
+        assert_eq!(parse_vsync_flag(&["--vsync".into(), "--no-vsync".into()]), Some(false));
+        assert_eq!(resolve_vsync(None, false), false);
+        assert_eq!(resolve_vsync(None, true), true);
+        assert_eq!(resolve_vsync(Some(true), false), true);
+        assert_eq!(resolve_vsync(Some(false), true), false);
     }
 }

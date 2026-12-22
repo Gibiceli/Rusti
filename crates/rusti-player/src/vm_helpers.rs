@@ -1,3 +1,4 @@
+use crate::bytecode::VarStore;
 use crate::instances::Instance;
 use crate::project::{HitboxConfig, SpriteDef};
 use serde_json::Value;
@@ -42,7 +43,7 @@ pub struct SpriteState {
     pub flash_duration: f32,
     pub current_costume: usize,
     pub rotation_style: String,
-    pub variables: HashMap<String, Value>,
+    pub variables: VarStore,
 }
 
 impl SpriteState {
@@ -69,7 +70,7 @@ impl SpriteState {
             flash_duration: 0.0,
             current_costume: def.current_costume,
             rotation_style: def.rotation_style.clone(),
-            variables: def.variables.clone(),
+            variables: VarStore::from(def.variables.clone()),
         }
     }
 
@@ -98,6 +99,31 @@ impl SpriteState {
             rotation_style: inst.rotation_style.clone(),
             variables: inst.variables.clone(),
         }
+    }
+
+    pub fn update_from_instance(&mut self, inst: &Instance) {
+        self.instance_id = inst.id;
+        if self.name != inst.template_name { self.name.clone_from(&inst.template_name); }
+        self.is_stage = inst.is_stage;
+        if self.hitbox != inst.hitbox { self.hitbox = inst.hitbox.clone(); }
+        self.x = inst.x;
+        self.y = inst.y;
+        self.size = inst.size_pct;
+        self.direction = inst.direction;
+        self.visible = inst.visible;
+        self.layer_order = inst.depth;
+        self.alpha = inst.alpha;
+        self.scale_x = inst.scale_x;
+        self.scale_y = inst.scale_y;
+        self.blend_mode = inst.blend_mode;
+        self.tint = inst.tint;
+        self.flash_color = inst.flash_color;
+        self.flash_amount = inst.flash_amount;
+        self.flash_timer = inst.flash_timer;
+        self.flash_duration = inst.flash_duration;
+        self.current_costume = inst.current_costume;
+        if self.rotation_style != inst.rotation_style { self.rotation_style.clone_from(&inst.rotation_style); }
+        self.variables.copy_from(&inst.variables);
     }
 }
 
@@ -211,14 +237,12 @@ impl crate::vm::RustiEngine {
                 }
             }
         }
-        if let Some(v) = self.pool.items.get(&inst_id).and_then(|i| i.variables.get(name)) {
+        if let Some(v) = self.pool.items.get(&inst_id).and_then(|i| i.variables.get_by_name(name)) {
             return v.clone();
         }
-        for inst in self.pool.items.values() {
-            if inst.is_stage {
-                if let Some(v) = inst.variables.get(name) {
-                    return v.clone();
-                }
+        if let Some(sid) = self.stage_id {
+            if let Some(v) = self.pool.items.get(&sid).and_then(|i| i.variables.get_by_name(name)) {
+                return v.clone();
             }
         }
         serde_json::json!(0)
@@ -244,20 +268,20 @@ impl crate::vm::RustiEngine {
         }
         if let Some(inst) = self.pool.items.get_mut(&inst_id) {
             if inst.variables.contains_key(name) {
-                inst.variables.insert(name.to_string(), value);
+                inst.variables.set_by_name(name, value);
                 return;
             }
         }
-        if let Some(stage_id) = self.pool.items.values().find(|i| i.is_stage).map(|i| i.id) {
+        if let Some(stage_id) = self.stage_id {
             if let Some(stage) = self.pool.items.get_mut(&stage_id) {
                 if stage.variables.contains_key(name) {
-                    stage.variables.insert(name.to_string(), value);
+                    stage.variables.set_by_name(name, value);
                     return;
                 }
             }
         }
         if let Some(inst) = self.pool.items.get_mut(&inst_id) {
-            inst.variables.insert(name.to_string(), value);
+            inst.variables.set_by_name(name, value);
         }
     }
 

@@ -1,15 +1,14 @@
 use crate::bitmap_font_data::BitmapFont;
-use crate::draw_2d::{build_draw_order, build_world_triangles, BlendMode, DrawCommand, DrawItem, DrawKind};
+use crate::draw_2d::{build_world_triangles, BlendMode, DrawCommand, DrawItem, DrawKind};
 use crate::draw_gui::gl_draw::{build_nineslice_view_verts, build_sprite_at_view_quad, SceneRenderAssets};
 use crate::instances::Instance;
 use crate::nineslice::{build_nineslice_instance_verts, resolve_instance_nineslice};
-use crate::renderer_batch::{BatchList, BatchTextureKey, BATCH_VERTEX_FLOATS};
+use crate::renderer_batch::{BatchList, BatchTextureKey, SceneBatchScratch, BATCH_VERTEX_FLOATS};
 use crate::renderer_primitives::{apply_blend_mode, StageCameraView};
 use crate::renderer_shaders::RawSpriteImage;
 use crate::renderer_surfaces::{execute_surface_pass_gl, prepare_surface_pass};
 use crate::renderer_text::build_text_view_verts;
 use crate::surfaces::SurfaceManager;
-use crate::vm_visuals::compute_sprite_quad;
 use eframe::egui::{self, Color32, Mesh, PaintCallback, Pos2, Rect, Shape};
 use eframe::egui_glow;
 use eframe::glow::{self, HasContext};
@@ -29,44 +28,38 @@ fn push_instance_to_batch(
     sp: &Instance,
     assets: &SceneRenderAssets<'_>,
 ) {
-    if sp.is_stage || !sp.visible || sp.alpha <= 0.001 {
-        return;
-    }
-    let Some(def) = assets.project.objects.get(sp.template_idx) else { return };
-    let key = (sp.template_idx, sp.current_costume);
-    let (Some(raw), Some(cref)) = (assets.raw_images.get(&key), def.costumes.get(sp.current_costume)) else {
+    if sp.is_stage || !sp.visible || sp.alpha <= 0.001 { return; }
+    let Some(m) = assets.costume_metrics.get(sp.template_idx).and_then(|v| v.get(sp.current_costume)) else {
         return;
     };
-    let (world_w, world_h, px, py) =
-        crate::costume_metrics::costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
+    if !m.has_texture { return; }
     let screen_pos = view.world_to_screen(sp.x, sp.y);
-    let sprite_rot = if sp.rotation_style == "don't rotate" || sp.rotation_style == "left-right" {
-        0.0
-    } else {
-        sp.direction - 90.0
+    let sprite_rot = match sp.rotation_style.as_str() {
+        "don't rotate" | "left-right" => 0.0,
+        _ => sp.direction - 90.0,
     };
     let flip_x_lr = sp.rotation_style == "left-right" && sp.direction < 0.0;
-    let angle_rad = (sprite_rot + view.cam_dir_deg).to_radians();
+    let angle_rad = if sprite_rot == 0.0 && view.cam_dir_deg == 0.0 {
+        0.0
+    } else {
+        (sprite_rot + view.cam_dir_deg).to_radians()
+    };
 
-    if let Some(slice) = resolve_instance_nineslice(sp, Some(cref)).filter(|s| s.is_active()) {
-        let verts = build_nineslice_instance_verts(
-            world_w, world_h, px, py, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
-            slice, screen_pos.x, screen_pos.y, angle_rad, view.cam_scale, view.base_scale,
-        );
-        batch.push_verts_4f(
-            BatchTextureKey::Sprite(key.0, key.1), sp.blend_mode, &verts,
-            sp.tint, sp.alpha, sp.flash_color, sp.flash_amount,
-        );
-        return;
+    if sp.nine_slice.is_some() || m.has_nine_slice {
+        let cref = assets.project.objects.get(sp.template_idx).and_then(|d| d.costumes.get(sp.current_costume));
+        if let Some(slice) = resolve_instance_nineslice(sp, cref).filter(|s| s.is_active()) {
+            let verts = build_nineslice_instance_verts(
+                m.world_w, m.world_h, m.pivot_x, m.pivot_y, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
+                slice, screen_pos.x, screen_pos.y, angle_rad, view.cam_scale, view.base_scale,
+            );
+            batch.push_verts_4f(
+                BatchTextureKey::Sprite(sp.template_idx, sp.current_costume), sp.blend_mode, &verts,
+                sp.tint, sp.alpha, sp.flash_color, sp.flash_amount,
+            );
+            return;
+        }
     }
-    let quad = compute_sprite_quad(
-        world_w, world_h, px, py, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
-        screen_pos.x, screen_pos.y, angle_rad, view.cam_scale, view.base_scale,
-    );
-    batch.push_quad(
-        BatchTextureKey::Sprite(key.0, key.1), sp.blend_mode, quad,
-        sp.tint, sp.alpha, sp.flash_color, sp.flash_amount,
-    );
+    batch.push_costumed_instance_quad(sp, m, screen_pos.x, screen_pos.y, angle_rad, flip_x_lr, view.cam_scale, view.base_scale);
 }
 
 fn push_draw_command_to_batch(
@@ -191,14 +184,14 @@ fn emit_egui_fallback(
     }
 }
 
-/// Construye y envía en un ÚNICO `egui_glow::CallbackFn` por frame: pases FBO pendientes + Mundo + GUI.
+/// Construye y envía en un ÚNICO `egui_glow::CallbackFn` por frame reutilizando `scratch`.
 #[allow(clippy::too_many_arguments)]
 pub fn render_scene_batched(
     painter: &egui::Painter,
     stage_rect: Rect,
     surfaces: &mut SurfaceManager,
     instances: &HashMap<u64, Instance>,
-    order: &[u64],
+    scratch: &mut SceneBatchScratch,
     world_cmds: &[DrawCommand],
     gui_cmds: &[DrawCommand],
     world_view: StageCameraView,
@@ -207,55 +200,70 @@ pub fn render_scene_batched(
 ) -> BatchFrameStats {
     let surf_pass = prepare_surface_pass(surfaces, assets);
 
-    let mut batch_list = BatchList::new();
-    let mut fonts: HashMap<String, Arc<BitmapFont>> = HashMap::new();
-    let items = build_draw_order(
-        order.iter().enumerate().filter_map(|(i, &id)| instances.get(&id).map(|inst| (i, inst.depth, id))),
-        world_cmds,
-    );
-    for item in items {
-        match item {
-            DrawItem::Sprite { index } => {
-                if let Some(inst) = instances.get(&order[index]) {
-                    push_instance_to_batch(&mut batch_list, world_view, inst, assets);
-                }
-            }
-            DrawItem::Primitive { index } => {
-                push_draw_command_to_batch(&mut batch_list, &mut fonts, &world_cmds[index], world_view, assets);
+    let batch_arc = Arc::clone(&scratch.batch_list);
+    let mut all_same_depth = world_cmds.is_empty();
+    let mut first_depth: Option<i32> = None;
+    if all_same_depth {
+        for inst in instances.values() {
+            if inst.is_stage || !inst.visible || inst.alpha <= 0.001 { continue; }
+            match first_depth {
+                None => first_depth = Some(inst.depth),
+                Some(d) if d != inst.depth => { all_same_depth = false; break; }
+                _ => {}
             }
         }
     }
-    for cmd in gui_cmds {
-        push_draw_command_to_batch(&mut batch_list, &mut fonts, cmd, gui_view, assets);
-    }
 
-    let stats = BatchFrameStats {
-        draw_calls: batch_list.draw_calls(),
-        triangles: batch_list.triangle_count(),
+    let (stats, used_raw, fonts_snapshot) = {
+        let Ok(mut batch_list) = batch_arc.lock() else { return BatchFrameStats::default(); };
+        batch_list.clear();
+        scratch.font_keys.clear();
+
+        if all_same_depth {
+            for inst in instances.values() { push_instance_to_batch(&mut batch_list, world_view, inst, assets); }
+        } else {
+            scratch.order_ids.clear();
+            scratch.order_ids.extend(instances.keys().copied());
+            scratch.order_ids.sort_by_key(|id| { let inst = &instances[id]; (inst.depth, inst.id) });
+            scratch.draw_keys.clear();
+            scratch.draw_items.clear();
+            for (i, &id) in scratch.order_ids.iter().enumerate() {
+                if let Some(inst) = instances.get(&id) { scratch.draw_keys.push((inst.depth, 0, id, DrawItem::Sprite { index: i })); }
+            }
+            for (i, cmd) in world_cmds.iter().enumerate() { scratch.draw_keys.push((cmd.depth, 1, cmd.seq, DrawItem::Primitive { index: i })); }
+            scratch.draw_keys.sort_by_key(|k| (k.0, k.1, k.2));
+            scratch.draw_items.extend(scratch.draw_keys.iter().map(|k| k.3));
+            for &item in &scratch.draw_items {
+                match item {
+                    DrawItem::Sprite { index } => if let Some(inst) = instances.get(&scratch.order_ids[index]) {
+                        push_instance_to_batch(&mut batch_list, world_view, inst, assets);
+                    },
+                    DrawItem::Primitive { index } => {
+                        push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, &world_cmds[index], world_view, assets);
+                    }
+                }
+            }
+        }
+        for cmd in gui_cmds {
+            push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
+        }
+        let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
+        if surf_pass.is_none() && batch_list.is_empty() { return stats; }
+        if assets.gl_cache.lock().is_ok_and(|c| c.failed) {
+            if !batch_list.is_empty() { emit_egui_fallback(painter, &batch_list, &scratch.font_keys, assets); }
+            return stats;
+        }
+        let mut used_raw: HashMap<(usize, usize), Arc<RawSpriteImage>> = HashMap::new();
+        for b in &batch_list.batches {
+            if let BatchTextureKey::Sprite(si, ci) = b.key {
+                if !used_raw.contains_key(&(si, ci)) {
+                    if let Some(img) = assets.raw_images.get(&(si, ci)) { used_raw.insert((si, ci), Arc::clone(img)); }
+                }
+            }
+        }
+        let fonts_snapshot = if scratch.font_keys.is_empty() { HashMap::new() } else { scratch.font_keys.clone() };
+        (stats, used_raw, fonts_snapshot)
     };
-
-    if surf_pass.is_none() && batch_list.is_empty() {
-        return stats;
-    }
-
-    let shader_failed = assets.gl_cache.lock().is_ok_and(|c| c.failed);
-    if shader_failed {
-        if !batch_list.is_empty() {
-            emit_egui_fallback(painter, &batch_list, &fonts, assets);
-        }
-        return stats;
-    }
-
-    let mut used_raw: HashMap<(usize, usize), Arc<RawSpriteImage>> = HashMap::new();
-    for b in &batch_list.batches {
-        if let BatchTextureKey::Sprite(si, ci) = b.key {
-            if !used_raw.contains_key(&(si, ci)) {
-                if let Some(img) = assets.raw_images.get(&(si, ci)) {
-                    used_raw.insert((si, ci), Arc::clone(img));
-                }
-            }
-        }
-    }
 
     let gl_cache = Arc::clone(assets.gl_cache);
     let surf_cache = Arc::clone(assets.surf_cache);
@@ -268,9 +276,8 @@ pub fn render_scene_batched(
             if let Some(ref pass) = surf_pass {
                 execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache);
             }
-            if batch_list.is_empty() {
-                return;
-            }
+            let Ok(batch_list) = batch_arc.lock() else { return };
+            if batch_list.is_empty() { return; }
             let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else {
                 return;
             };
@@ -293,7 +300,7 @@ pub fn render_scene_batched(
                             used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, smooth))
                         }
                         BatchTextureKey::Font(name) => {
-                            fonts.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth))
+                            fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth))
                         }
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),

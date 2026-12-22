@@ -116,22 +116,22 @@ impl RustiEngine {
     pub fn trigger_broadcast_v2(&mut self, msg: &str, target: Option<&str>, payload: Value) {
         let target_msg = msg.trim().to_lowercase();
         if target_msg.is_empty() { return; }
+        let prog = std::sync::Arc::clone(&self.compiled);
         for id in self.resolve_event_targets(target) {
             let Some(tpl_idx) = self.pool.items.get(&id).map(|i| i.template_idx) else { continue };
-            let starts = self.matching_broadcast_starts(tpl_idx, &target_msg);
-            if starts.is_empty() { continue; }
-            if let Some(inst) = self.pool.items.get_mut(&id) {
-                inst.last_event_data = payload.clone();
-            }
-            for (_, first_block) in starts {
-                self.threads.push(ThreadState {
-                    instance_id: id,
-                    stack: Vec::new(),
-                    current: Some(first_block),
-                    done: false,
-                    event_payload: payload.clone(),
-                    event_return: None,
-                });
+            let Some(idxs) = prog.templates.get(tpl_idx).and_then(|t| t.broadcasts.get(&target_msg)) else { continue };
+            if idxs.is_empty() { continue; }
+            if let Some(inst) = self.pool.items.get_mut(&id) { inst.last_event_data = payload.clone(); }
+            if payload.is_null() {
+                self.queue_compiled_scripts(id, tpl_idx, idxs);
+            } else {
+                // Con payload no nulo usamos threads con event_payload por si hay event_received_data.
+                for (_, first_block) in self.matching_broadcast_starts(tpl_idx, &target_msg) {
+                    self.threads.push(ThreadState {
+                        instance_id: id, stack: Vec::new(), current: Some(first_block),
+                        done: false, event_payload: payload.clone(), event_return: None,
+                    });
+                }
             }
         }
     }

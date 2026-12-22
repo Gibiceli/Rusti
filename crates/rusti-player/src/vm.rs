@@ -1,9 +1,13 @@
 use crate::audio::AudioEngine;
+use crate::bytecode::{CompiledProgram, VarStore};
+use crate::bytecode_vm::BcThreadState;
+use crate::costume_metrics::CostumeMetrics;
 use crate::instances::{DeferredOp, InstancePool, ObjectTemplate};
 use crate::project::{RustiProject, TilemapData};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
 
 pub use crate::vm_helpers::{normalize_key_name, CameraState, InputState, SpriteState};
 
@@ -74,6 +78,12 @@ pub struct RustiEngine {
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
     pub(crate) in_draw_gui: bool,
     pub(crate) threads: Vec<ThreadState>,
+    pub(crate) bc_threads: Vec<BcThreadState>,
+    pub(crate) compiled: Arc<CompiledProgram>,
+    pub(crate) stage_id: Option<u64>,
+    pub(crate) global_vars: VarStore,
+    pub costume_metrics: Vec<Vec<CostumeMetrics>>,
+    pub(crate) ids_scratch: Vec<u64>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
     pub(crate) active_event_payload: Value,
     pub(crate) active_thread_idx: Option<usize>,
@@ -115,194 +125,175 @@ impl RustiEngine {
             draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
             surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures,
             current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
-            threads: Vec::new(), broadcast_queue: Vec::new(),
-            active_event_payload: Value::Null, active_thread_idx: None,
+            threads: Vec::new(), bc_threads: Vec::new(), compiled: Arc::new(CompiledProgram::default()),
+            stage_id: None, global_vars: VarStore::new(), costume_metrics: Vec::new(), ids_scratch: Vec::new(),
+            broadcast_queue: Vec::new(), active_event_payload: Value::Null, active_thread_idx: None,
             proc_base_depth: 0, last_proc_return: Value::Null,
             procedures: Vec::new(), event_depth: 0, rng_state: 0x9E37_79B9_7F4A_7C15,
         };
+        engine.rebuild_costume_metrics();
         engine.rebuild_proc_registry();
         engine.spawn_initial_instances();
+        engine.recompile_bytecode();
         engine
+    }
+
+    pub(crate) fn rebuild_costume_metrics(&mut self) {
+        let prev = std::mem::take(&mut self.costume_metrics);
+        self.costume_metrics = self
+            .templates
+            .iter()
+            .enumerate()
+            .map(|(ti, tpl)| {
+                tpl.costumes
+                    .iter()
+                    .enumerate()
+                    .map(|(ci, c)| match prev.get(ti).and_then(|v| v.get(ci)).copied() {
+                        Some(mut m) if m.has_texture => { m.has_nine_slice = c.nine_slice.is_some(); m }
+                        _ => CostumeMetrics::from_costume(c, None, false),
+                    })
+                    .collect()
+            })
+            .collect();
+    }
+
+    pub fn set_costume_texture_metrics(&mut self, tpl_idx: usize, costume_idx: usize, tex_w: usize, tex_h: usize) {
+        if let (Some(cref), Some(slot)) = (
+            self.templates.get(tpl_idx).and_then(|t| t.costumes.get(costume_idx)),
+            self.costume_metrics.get_mut(tpl_idx).and_then(|v| v.get_mut(costume_idx)),
+        ) {
+            *slot = CostumeMetrics::from_costume(cref, Some((tex_w as f32, tex_h as f32)), true);
+        }
     }
 
     fn spawn_initial_instances(&mut self) {
         self.pool.clear();
+        self.stage_id = None;
         for tpl in &self.templates {
             if tpl.spawn_on_start {
-                self.pool.spawn_immediate(tpl, tpl.x, tpl.y);
+                let id = self.pool.spawn_immediate(tpl, tpl.x, tpl.y);
+                if tpl.is_stage { self.stage_id = Some(id); }
             }
         }
         self.sync_sprites_mirror();
     }
 
     pub fn reset(&mut self) {
-        self.templates = self
-            .project
-            .objects
-            .iter()
-            .enumerate()
-            .map(|(i, d)| ObjectTemplate::from_sprite_def(i, d))
-            .collect();
+        self.templates = self.project.objects.iter().enumerate().map(|(i, d)| ObjectTemplate::from_sprite_def(i, d)).collect();
         self.tilemaps = self.project.tilemaps.clone();
         self.camera = CameraState::default();
-        self.audio.stop_all();
-        self.audio.set_registry(&self.project.sounds);
+        self.audio.stop_all(); self.audio.set_registry(&self.project.sounds);
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
         self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
         self.in_draw_gui = false; self.smooth_textures = self.project.settings.smooth_textures;
-        self.threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
-        self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
+        self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
+        self.global_vars.clear(); self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
         self.input.prev_keys_down.clear();
-        self.rebuild_proc_registry();
-        self.spawn_initial_instances();
+        self.rebuild_costume_metrics(); self.rebuild_proc_registry(); self.spawn_initial_instances(); self.recompile_bytecode();
     }
 
     pub fn start_green_flag(&mut self) {
-        self.apply_external_sprite_edits();
+        self.apply_external_sprite_edits(); self.recompile_bytecode();
         self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.in_draw_gui = false;
-        self.threads.clear();
-        self.broadcast_queue.clear();
-        let ids = self.pool.sorted_ids();
-        for id in ids {
-            let needs_create = self.pool.items.get(&id).is_some_and(|i| !i.create_event_fired);
-            if needs_create {
-                if let Some(inst) = self.pool.items.get_mut(&id) {
-                    inst.create_event_fired = true;
-                }
+        self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear();
+        for id in self.pool.sorted_ids() {
+            if self.pool.items.get(&id).is_some_and(|i| !i.create_event_fired) {
+                if let Some(inst) = self.pool.items.get_mut(&id) { inst.create_event_fired = true; }
                 self.run_lifecycle_hat_now(id, "event_on_create", true);
             }
         }
-        for id in self.pool.sorted_ids() {
-            self.queue_hat_threads(id, "event_whenflagclicked");
-        }
-        self.flush_deferred_ops();
-        self.pool.update_hierarchy();
-        self.surfaces.reset_target();
-        self.run_draw_gui_pass();
-        self.surfaces.reset_target();
-        self.sync_sprites_mirror();
-        self.input.end_step();
+        for id in self.pool.sorted_ids() { self.queue_hat_threads(id, "event_whenflagclicked"); }
+        self.flush_deferred_ops(); self.pool.update_hierarchy();
+        self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
+        self.sync_sprites_mirror(); self.input.end_step();
     }
 
     pub(crate) fn find_template_idx(&self, name: &str) -> Option<usize> {
         let target = name.trim();
-        self.templates
-            .iter()
-            .position(|t| t.name.eq_ignore_ascii_case(target))
+        self.templates.iter().position(|t| t.name.eq_ignore_ascii_case(target))
     }
 
-    fn hat_starts(&self, tpl_idx: usize, opcode: &str) -> Vec<String> {
-        let Some(tpl) = self.templates.get(tpl_idx) else {
-            return Vec::new();
-        };
-        let mut starts: Vec<(String, Option<String>)> = tpl
-            .blocks
-            .iter()
-            .filter(|(_, b)| b.top_level && b.opcode == opcode)
-            .map(|(id, b)| (id.clone(), b.next.clone()))
-            .collect();
-        starts.sort_by(|a, b| a.0.cmp(&b.0));
-        starts.into_iter().filter_map(|(_, next)| next).collect()
+    fn compiled_hat_indices(&self, tpl_idx: usize, opcode: &str) -> &[usize] {
+        let Some(ct) = self.compiled.templates.get(tpl_idx) else { return &[] };
+        match opcode {
+            "event_whenflagclicked" => &ct.green_flag, "event_on_create" => &ct.on_create,
+            "event_on_step" => &ct.on_step, "event_on_destroy" => &ct.on_destroy,
+            "event_on_draw_gui" => &ct.on_draw_gui, _ => &[],
+        }
     }
 
     fn queue_hat_threads(&mut self, inst_id: u64, opcode: &str) {
-        let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else {
-            return;
-        };
-        for first_block in self.hat_starts(tpl_idx, opcode) {
-            self.threads.push(ThreadState {
-                instance_id: inst_id,
-                stack: Vec::new(),
-                current: Some(first_block),
-                done: false,
-                event_payload: Value::Null,
-                event_return: None,
-            });
-        }
+        let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else { return };
+        let prog = Arc::clone(&self.compiled);
+        let Some(ct) = prog.templates.get(tpl_idx) else { return };
+        let idxs: &[usize] = match opcode { "event_whenflagclicked" => &ct.green_flag, "event_on_step" => &ct.on_step, _ => return };
+        if !idxs.is_empty() { self.queue_compiled_scripts(inst_id, tpl_idx, idxs); }
     }
 
     pub(crate) fn run_lifecycle_hat_now(&mut self, inst_id: u64, opcode: &str, keep_alive: bool) {
-        let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else {
-            return;
+        let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else { return };
+        let prog = Arc::clone(&self.compiled);
+        let idxs: &[usize] = match prog.templates.get(tpl_idx) {
+            Some(ct) => match opcode { "event_on_create" => &ct.on_create, "event_on_destroy" => &ct.on_destroy, "event_on_draw_gui" => &ct.on_draw_gui, _ => &[] },
+            None => &[],
         };
-        for first_block in self.hat_starts(tpl_idx, opcode) {
-            let ti = self.threads.len();
-            self.threads.push(ThreadState {
-                instance_id: inst_id,
-                stack: Vec::new(),
-                current: Some(first_block),
-                done: false,
-                event_payload: Value::Null,
-                event_return: None,
-            });
-            self.step_thread(ti);
-            if !keep_alive && ti < self.threads.len() {
-                self.threads[ti].done = true;
-            }
-        }
-        self.threads.retain(|t| !t.done);
+        if !idxs.is_empty() { self.run_compiled_scripts_now(inst_id, tpl_idx, idxs, keep_alive); }
     }
 
     pub fn step(&mut self, raw_dt: f32) {
         self.apply_external_sprite_edits(); self.draw_queue.clear(); self.gui_draw_queue.clear();
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
-        self.dt = clamped_dt;
-        self.elapsed += clamped_dt;
-        self.audio.step(clamped_dt as f64);
-        self.step_visual_timers(clamped_dt);
+        self.dt = clamped_dt; self.elapsed += clamped_dt;
+        self.audio.step(clamped_dt as f64); self.step_visual_timers(clamped_dt);
         self.smooth_fps = self.smooth_fps * 0.85 + (1.0 / clamped_dt) * 0.15;
         self.tick_count += 1;
-
-        for id in self.pool.sorted_ids() {
-            self.queue_hat_threads(id, "event_on_step");
+        if self.compiled.has_any_on_step {
+            let mut ids = std::mem::take(&mut self.ids_scratch);
+            ids.clear(); ids.extend(self.pool.items.keys().copied()); ids.sort_unstable();
+            for &id in &ids { self.queue_hat_threads(id, "event_on_step"); }
+            self.ids_scratch = ids;
         }
-
-        let thread_count = self.threads.len();
-        for ti in 0..thread_count {
-            self.step_thread(ti);
-        }
+        self.step_bc_threads();
+        for ti in 0..self.threads.len() { self.step_thread(ti); }
         self.threads.retain(|t| !t.done);
-
-        self.drain_broadcast_queue();
-
-        self.flush_deferred_ops();
-        self.pool.update_hierarchy();
-        self.surfaces.reset_target();
-        self.run_draw_gui_pass();
-        self.surfaces.reset_target();
-        self.sync_sprites_mirror();
-        self.input.end_step();
+        if !self.broadcast_queue.is_empty() { self.drain_broadcast_queue(); }
+        self.flush_deferred_ops(); self.pool.update_hierarchy();
+        self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
+        self.sync_sprites_mirror(); self.input.end_step();
     }
 
     pub fn flush_deferred_ops(&mut self) {
         for _ in 0..MAX_DEFERRED_PASSES {
-            if self.pool.deferred.is_empty() {
-                break;
-            }
+            if self.pool.deferred.is_empty() { break; }
             let ops = std::mem::take(&mut self.pool.deferred);
             for op in ops {
                 match op {
                     DeferredOp::Create { id, template_name, x, y } => {
-                        let Some(tpl_idx) = self.find_template_idx(&template_name) else {
-                            continue;
-                        };
+                        let Some(tpl_idx) = self.find_template_idx(&template_name) else { continue };
                         let tpl = self.templates[tpl_idx].clone();
                         self.pool.insert_reserved(id, &tpl, x, y);
-                        if let Some(inst) = self.pool.items.get_mut(&id) {
-                            inst.create_event_fired = true;
+                        self.bind_instance_var_table(id);
+                        if let Some(inst) = self.pool.items.get_mut(&id) { inst.create_event_fired = true; }
+                        if !self.compiled_hat_indices(tpl_idx, "event_on_create").is_empty() {
+                            self.run_lifecycle_hat_now(id, "event_on_create", true);
                         }
-                        self.run_lifecycle_hat_now(id, "event_on_create", true);
                     }
                     DeferredOp::Destroy { id } => {
                         let victims = self.pool.collect_destroy_cascade(id);
+                        for &vid in &victims { self.run_lifecycle_hat_now(vid, "event_on_destroy", false); }
                         for &vid in &victims {
-                            self.run_lifecycle_hat_now(vid, "event_on_destroy", false);
-                        }
-                        for &vid in &victims {
+                            if self.stage_id == Some(vid) { self.stage_id = None; }
                             self.pool.items.remove(&vid);
                         }
-                        self.threads.retain(|t| !victims.contains(&t.instance_id));
+                        if victims.len() <= 8 {
+                            self.threads.retain(|t| !victims.contains(&t.instance_id));
+                            self.bc_threads.retain(|t| !victims.contains(&t.instance_id));
+                        } else {
+                            let set: HashSet<u64> = victims.into_iter().collect();
+                            self.threads.retain(|t| !set.contains(&t.instance_id));
+                            self.bc_threads.retain(|t| !set.contains(&t.instance_id));
+                        }
                     }
                 }
             }
@@ -312,7 +303,7 @@ impl RustiEngine {
     fn apply_external_sprite_edits(&mut self) {
         for (sp, base) in self.sprites.iter().zip(self.sprites_baseline.iter()) {
             if sp.instance_id == 0 || sp.instance_id != base.instance_id { continue; }
-            let Some(inst) = self.pool.items.get_mut(&sp.instance_id) else { continue; };
+            let Some(inst) = self.pool.items.get_mut(&sp.instance_id) else { continue };
             if sp.x != base.x { inst.x = sp.x; }
             if sp.y != base.y { inst.y = sp.y; }
             if sp.direction != base.direction { inst.direction = sp.direction; }
@@ -327,15 +318,24 @@ impl RustiEngine {
             if sp.flash_color != base.flash_color { inst.flash_color = sp.flash_color; }
             if sp.flash_amount != base.flash_amount { inst.flash_amount = sp.flash_amount.clamp(0.0, 1.0); }
             if sp.current_costume != base.current_costume { inst.current_costume = sp.current_costume; }
-            if sp.rotation_style != base.rotation_style { inst.rotation_style = sp.rotation_style.clone(); }
+            if sp.rotation_style != base.rotation_style { inst.rotation_style.clone_from(&sp.rotation_style); }
             if sp.hitbox != base.hitbox { inst.hitbox = sp.hitbox.clone(); }
-            if sp.variables != base.variables { inst.variables = sp.variables.clone(); }
+            if sp.variables != base.variables { inst.variables.copy_from(&sp.variables); }
         }
     }
 
     pub(crate) fn sync_sprites_mirror(&mut self) {
-        let mirrored: Vec<SpriteState> = self.pool.sorted_ids().into_iter().map(|id| SpriteState::from_instance(&self.pool.items[&id])).collect();
-        self.sprites = mirrored.clone();
-        self.sprites_baseline = mirrored;
+        let mut ids = std::mem::take(&mut self.ids_scratch);
+        ids.clear();
+        ids.extend(self.pool.items.keys().copied());
+        ids.sort_unstable();
+        self.sprites.truncate(ids.len());
+        self.sprites_baseline.truncate(ids.len());
+        for (i, &id) in ids.iter().enumerate() {
+            let inst = &self.pool.items[&id];
+            if let Some(sp) = self.sprites.get_mut(i) { sp.update_from_instance(inst); } else { self.sprites.push(SpriteState::from_instance(inst)); }
+            if let Some(b) = self.sprites_baseline.get_mut(i) { b.update_from_instance(inst); } else { self.sprites_baseline.push(SpriteState::from_instance(inst)); }
+        }
+        self.ids_scratch = ids;
     }
 }
