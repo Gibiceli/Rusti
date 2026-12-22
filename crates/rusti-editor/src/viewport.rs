@@ -3,14 +3,13 @@ use eframe::egui::{
     TextureOptions, Ui, Vec2,
 };
 use rusti_player::costume::{load_costume_image, parse_hex_color};
-use rusti_player::draw_2d::{build_draw_order, DrawItem};
-use rusti_player::draw_gui::gl_draw::{
-    render_draw_command_glow, render_gui_queue_glow, render_instance_sprite_glow, SceneRenderAssets,
-};
+use rusti_player::draw_gui::gl_draw::SceneRenderAssets;
+use rusti_player::perf_stats::PerfStats;
 use rusti_player::physics::{self, HitboxShape};
-use rusti_player::renderer_primitives::{PrimitiveGlCache, StageCameraView};
+use rusti_player::renderer_batch_gl::render_scene_batched;
+use rusti_player::renderer_primitives::StageCameraView;
 use rusti_player::renderer_shaders::{RawSpriteImage, SpriteGlCache};
-use rusti_player::renderer_surfaces::{flush_surfaces_glow, SurfaceGlCache};
+use rusti_player::renderer_surfaces::SurfaceGlCache;
 use rusti_player::renderer_text::TextGlCache;
 use rusti_player::{RustiEngine, RustiProject};
 use std::collections::HashMap;
@@ -24,10 +23,10 @@ pub struct StageViewport {
     textures: HashMap<(usize, usize), TextureHandle>,
     raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
     gl_cache: Arc<Mutex<SpriteGlCache>>,
-    prim_cache: Arc<Mutex<PrimitiveGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
     textures_loaded: bool,
+    perf: PerfStats,
     last_tick: Instant,
 }
 
@@ -40,10 +39,10 @@ impl StageViewport {
             textures: HashMap::new(),
             raw_images: HashMap::new(),
             gl_cache: SpriteGlCache::new_shared(),
-            prim_cache: PrimitiveGlCache::new_shared(),
             surf_cache: SurfaceGlCache::new_shared(),
             text_cache: TextGlCache::new_shared(),
             textures_loaded: false,
+            perf: PerfStats::new(),
             last_tick: Instant::now(),
         }
     }
@@ -57,18 +56,21 @@ impl StageViewport {
         SurfaceGlCache::request_clear(&self.surf_cache);
         TextGlCache::request_clear(&self.text_cache);
         self.textures_loaded = false;
+        self.perf.reset();
     }
 
     pub fn start(&mut self) {
         self.engine.reset();
         self.engine.start_green_flag();
         self.playing = true;
+        self.perf.reset();
         self.last_tick = Instant::now();
     }
 
     pub fn stop(&mut self) {
         self.playing = false;
         self.engine.reset();
+        self.perf.reset();
     }
 
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -125,15 +127,21 @@ impl StageViewport {
         let stage_rect = Rect::from_center_size(outer_rect.center(), Vec2::new(final_w, view_h));
         let center = stage_rect.center();
 
-        if self.playing {
+        let (raw_dt, vm_ms) = if self.playing {
             let now = Instant::now();
-            let raw_dt = now.duration_since(self.last_tick).as_secs_f32();
+            let dt = now.duration_since(self.last_tick).as_secs_f32();
             self.last_tick = now;
             self.sync_input(&ctx, stage_rect, base_scale);
-            self.engine.step(raw_dt);
+            let t0 = Instant::now();
+            self.engine.step(dt);
+            let ms = t0.elapsed().as_secs_f32() * 1000.0;
             ctx.request_repaint();
-        }
+            (dt, ms)
+        } else {
+            (0.0, 0.0)
+        };
 
+        let render_t0 = Instant::now();
         let outer_painter = ui.painter_at(outer_rect);
         outer_painter.rect_filled(outer_rect, 6.0, Color32::from_rgb(10, 14, 12));
 
@@ -148,49 +156,34 @@ impl StageViewport {
             cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
             center_x: center.x, center_y: center.y, base_scale,
         };
+        let gui_view = StageCameraView::neutral_gui(center.x, center.y, base_scale);
         let assets = SceneRenderAssets {
             project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
-            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
+            gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
         };
-        flush_surfaces_glow(&painter, stage_rect, &mut self.engine.surfaces, &assets);
-        let draw_cmds = self.engine.draw_queue.commands();
-        let items = build_draw_order(
-            order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)),
-            draw_cmds,
+        let batch_stats = render_scene_batched(
+            &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &order,
+            self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+            view, gui_view, &assets,
         );
-        for item in items {
-            match item {
-                DrawItem::Sprite { index } => render_instance_sprite_glow(&painter, stage_rect, center, base_scale, cam.x, cam.y, cam.dir, cam.scale, &self.engine.pool.items[&order[index]], &assets),
-                DrawItem::Primitive { index } => render_draw_command_glow(&painter, stage_rect, &draw_cmds[index], view, &assets),
-            }
-        }
         self.draw_tilemap_hitboxes(&painter, center, base_scale);
         let mut s_order: Vec<usize> = (0..self.engine.sprites.len()).collect();
         s_order.sort_by_key(|&i| (self.engine.sprites[i].layer_order, self.engine.sprites[i].instance_id));
         for &si in &s_order {
             self.draw_hitbox(&painter, si, center, base_scale);
         }
-        render_gui_queue_glow(&painter, stage_rect, center, base_scale, self.engine.gui_draw_queue.commands(), &assets);
-
-        painter.rect_stroke(
-            stage_rect,
-            4.0,
-            Stroke::new(1.5_f32, Color32::from_rgb(56, 74, 65)),
-        );
+        painter.rect_stroke(stage_rect, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(56, 74, 65)));
+        let render_ms = if self.playing { render_t0.elapsed().as_secs_f32() * 1000.0 } else { 0.0 };
+        self.perf.set_frame(raw_dt, vm_ms, render_ms, self.engine.pool.items.len(), batch_stats.draw_calls, batch_stats.triangles);
 
         ui.horizontal(|ui| {
-            let fps = if self.playing {
-                self.engine.smooth_fps.round() as u32
-            } else {
-                0
-            };
             ui.label(
                 RichText::new(format!(
-                    "{} · {:.0}×{:.0} · {} FPS · Cam ({:.0}, {:.0})",
+                    "{} · {:.0}×{:.0} · {} · Cam ({:.0}, {:.0})",
                     if self.playing { "En vivo" } else { "Vista previa" },
                     self.engine.stage_w,
                     self.engine.stage_h,
-                    fps,
+                    self.perf.format_viewport_summary(self.playing),
                     self.engine.camera.x,
                     self.engine.camera.y
                 ))

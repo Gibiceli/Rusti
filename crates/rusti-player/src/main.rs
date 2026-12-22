@@ -56,6 +56,10 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool) {
 }
 
 fn main() -> eframe::Result<()> {
+    if std::env::args().skip(1).any(|a| a == "--version") {
+        println!("{}", rusti_player::RUSTI_VERSION);
+        return Ok(());
+    }
     let (folder, fps, show_hitboxes, windowed, standalone) = parse_args();
     let mut engine = match RustiEngine::load_from_folder(&folder) {
         Ok(e) => e,

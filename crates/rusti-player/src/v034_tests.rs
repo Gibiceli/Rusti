@@ -263,7 +263,7 @@ fn catalog_and_version_include_v034_opcodes() {
     ] {
         let found = blocks.iter().find(|b| b["opcode"] == op);
         assert!(found.is_some(), "Missing opcode '{}' in blocks_catalog.json", op);
-        assert_eq!(found.unwrap()["category"], "looks");
+        assert_eq!(found.unwrap()["category"], "draw");
     }
 }
 

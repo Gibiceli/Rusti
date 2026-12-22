@@ -12,11 +12,13 @@ pub mod input;
 pub mod instances;
 pub mod nineslice;
 pub mod nodes;
+pub mod perf_stats;
 pub mod physics;
 pub mod physics_ext;
 pub mod project;
 pub mod project_types;
 pub mod raycast;
+pub mod renderer_batch;
 pub mod sounds;
 pub mod surfaces;
 pub mod tilemap;
@@ -37,12 +39,13 @@ mod vm_world_ops;
 
 #[cfg(feature = "gui")] pub mod player_hud;
 #[cfg(feature = "gui")] pub mod renderer;
+#[cfg(feature = "gui")] pub mod renderer_batch_gl;
 #[cfg(feature = "gui")] pub mod renderer_primitives;
 #[cfg(feature = "gui")] pub mod renderer_shaders;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.3.5";
+pub const RUSTI_VERSION: &str = "v0.3.6";
 
 pub use audio::AudioEngine;
 pub use bitmap_font_data::{default_font, BitmapFont};
@@ -50,6 +53,8 @@ pub use bitmap_text::{build_text_quads, measure_text, TextAlign, TextDraw, TextQ
 pub use draw_2d::{BlendMode, DrawCommand, DrawItem, DrawKind, DrawQueue};
 pub use draw_gui::gui_to_screen;
 pub use nineslice::{build_nineslice_quads, NineSlice, NineSliceQuad};
+pub use perf_stats::PerfStats;
+pub use renderer_batch::{BatchList, BatchTextureKey, RenderBatch, BATCH_VERTEX_FLOATS};
 pub use sounds::SoundAsset;
 pub use surfaces::{SurfaceManager, SurfacePassOp, SurfaceSpec};
 
@@ -60,29 +65,20 @@ pub use physics_ext::{MoveCollideResult, RaycastHit};
 pub use project::{HitboxConfig, NamedHitbox, RustiProject, TilemapData};
 pub use vm::RustiEngine;
 
-#[cfg(test)]
-mod instance_tests;
-#[cfg(test)]
-mod v021b_tests;
-#[cfg(test)]
-mod v022a_tests;
-#[cfg(test)]
-mod v022b_tests;
-#[cfg(test)]
-mod v023_tests;
-#[cfg(test)]
-mod v024_tests;
-#[cfg(test)]
-mod v025_tests;
-#[cfg(test)]
-mod v026_tests;
-#[cfg(test)]
-mod v031_tests;
-#[cfg(test)]
-mod v032_tests;
+#[cfg(test)] mod instance_tests;
+#[cfg(test)] mod v021b_tests;
+#[cfg(test)] mod v022a_tests;
+#[cfg(test)] mod v022b_tests;
+#[cfg(test)] mod v023_tests;
+#[cfg(test)] mod v024_tests;
+#[cfg(test)] mod v025_tests;
+#[cfg(test)] mod v026_tests;
+#[cfg(test)] mod v031_tests;
+#[cfg(test)] mod v032_tests;
 #[cfg(test)] mod v033_tests;
 #[cfg(test)] mod v034_tests;
 #[cfg(test)] mod v035_tests;
+#[cfg(test)] mod v036_tests;
 
 #[cfg(test)]
 mod tests {

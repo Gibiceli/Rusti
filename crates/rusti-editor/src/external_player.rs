@@ -1,4 +1,3 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::mpsc::{self, Receiver};
@@ -170,22 +169,6 @@ pub fn poll_async_launch(
     }
 }
 
-pub(crate) fn newest_mtime_in_dir(dir: &Path) -> Option<std::time::SystemTime> {
-    let mut newest: Option<std::time::SystemTime> = None;
-    for entry in fs::read_dir(dir).ok()?.flatten() {
-        let p = entry.path();
-        let mt = if p.is_dir() {
-            newest_mtime_in_dir(&p)
-        } else {
-            fs::metadata(&p).ok().and_then(|m| m.modified().ok())
-        };
-        if let Some(t) = mt {
-            newest = Some(newest.map_or(t, |cur| cur.max(t)));
-        }
-    }
-    newest
-}
-
 pub fn stop_external_player(child_slot: &mut Option<Child>) {
     if let Some(mut c) = child_slot.take() {
         let pid = c.id();
@@ -203,6 +186,7 @@ pub fn stop_external_player(child_slot: &mut Option<Child>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     #[test]

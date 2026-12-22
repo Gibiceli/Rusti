@@ -1,14 +1,13 @@
 use crate::costume::{load_costume_image, parse_hex_color};
-use crate::draw_2d::{build_draw_order, DrawItem};
-use crate::draw_gui::gl_draw::{
-    render_draw_command_glow, render_gui_queue_glow, render_instance_sprite_glow, SceneRenderAssets,
-};
+use crate::draw_gui::gl_draw::SceneRenderAssets;
 use crate::instances::Instance;
+use crate::perf_stats::PerfStats;
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
-use crate::renderer_primitives::{PrimitiveGlCache, StageCameraView};
+use crate::renderer_batch_gl::render_scene_batched;
+use crate::renderer_primitives::StageCameraView;
 use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
-use crate::renderer_surfaces::{flush_surfaces_glow, SurfaceGlCache};
+use crate::renderer_surfaces::SurfaceGlCache;
 use crate::renderer_text::TextGlCache;
 use crate::vm::RustiEngine;
 use eframe::egui::{
@@ -30,12 +29,13 @@ pub struct RustiPlayerApp {
     textures: HashMap<(usize, usize), TextureHandle>,
     raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
     gl_cache: Arc<Mutex<SpriteGlCache>>,
-    prim_cache: Arc<Mutex<PrimitiveGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
     pub show_hud: bool,
+    pub show_perf: bool,
+    pub perf: PerfStats,
     pub maximize_on_start: bool,
     startup_frames: u8,
     fps_cap: FpsCap,
@@ -50,7 +50,7 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -225,11 +225,11 @@ impl RustiPlayerApp {
         self.ensure_textures(ctx);
 
         let mut pending = None;
-        let mut toggle_hud = false;
+        let mut toggle_perf = false;
         ctx.input(|i| {
             if i.key_pressed(Key::Escape) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             if !i.modifiers.ctrl && !i.modifiers.command {
-                if i.key_pressed(Key::F3) { toggle_hud = true; }
+                if i.key_pressed(Key::F3) { toggle_perf = true; }
                 else if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
                 else if i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
                 else if i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
@@ -238,7 +238,7 @@ impl RustiPlayerApp {
                 else if i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
             }
         });
-        if toggle_hud { self.show_hud = !self.show_hud; }
+        if toggle_perf { self.show_perf = !self.show_perf; }
         if let Some(act) = pending { self.apply_hud_action(act); }
         let now = Instant::now();
         let raw_dt = now.duration_since(self.last_frame).as_secs_f32();
@@ -261,8 +261,11 @@ impl RustiPlayerApp {
                 let stage_center = stage_rect.center();
 
                 self.sync_input(ctx, stage_rect, base_scale);
+                let vm_t0 = Instant::now();
                 self.engine.step(raw_dt);
+                let vm_ms = vm_t0.elapsed().as_secs_f32() * 1000.0;
 
+                let render_t0 = Instant::now();
                 let painter = ui.painter_at(stage_rect);
                 let rounding = if self.show_hud { 6.0 } else { 0.0 };
                 painter.rect_filled(stage_rect, rounding, Color32::from_rgb(31, 41, 37));
@@ -288,28 +291,27 @@ impl RustiPlayerApp {
                     cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
                     center_x: stage_center.x, center_y: stage_center.y, base_scale,
                 };
+                let gui_view = StageCameraView::neutral_gui(stage_center.x, stage_center.y, base_scale);
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
-                    gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
+                    gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
                 };
-                flush_surfaces_glow(&painter, stage_rect, &mut self.engine.surfaces, &assets);
-                let draw_cmds = self.engine.draw_queue.commands();
-                let items = build_draw_order(order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)), draw_cmds);
-                for item in items {
-                    match item {
-                        DrawItem::Sprite { index } => render_instance_sprite_glow(&painter, stage_rect, stage_center, base_scale, cam.x, cam.y, cam.dir, cam.scale, &self.engine.pool.items[&order[index]], &assets),
-                        DrawItem::Primitive { index } => render_draw_command_glow(&painter, stage_rect, &draw_cmds[index], view, &assets),
-                    }
-                }
+                let batch_stats = render_scene_batched(
+                    &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &order,
+                    self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                    view, gui_view, &assets,
+                );
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 for &id in &order {
                     self.draw_hitbox_overlay(&painter, &self.engine.pool.items[&id], stage_center, base_scale);
                 }
-                render_gui_queue_glow(&painter, stage_rect, stage_center, base_scale, self.engine.gui_draw_queue.commands(), &assets);
                 if self.show_hud {
                     painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
                 }
+                let render_ms = render_t0.elapsed().as_secs_f32() * 1000.0;
+                self.perf.set_frame(raw_dt, vm_ms, render_ms, self.engine.pool.items.len(), batch_stats.draw_calls, batch_stats.triangles);
             });
+        if self.show_perf { self.perf.show_overlay(ctx); }
 
         match self.fps_cap {
             FpsCap::Unlimited => ctx.request_repaint(),

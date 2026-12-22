@@ -1,4 +1,4 @@
-use crate::external_player::newest_mtime_in_dir;
+use crate::export_template::find_or_build_player;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -58,44 +58,16 @@ pub fn copy_project_dir_filtered(src: &Path, dst: &Path) -> Result<usize, String
     Ok(copied)
 }
 
-pub fn find_or_build_player(release: bool, on_progress: impl Fn(String)) -> Result<PathBuf, String> {
-    let profile = if release { "release" } else { "debug" };
-    let bin_name = if cfg!(windows) { "rusti-player.exe" } else { "rusti-player" };
-    let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let ws_manifest = manifest_dir.join("../../Cargo.toml");
-    let player_src = manifest_dir.join("../rusti-player");
-    let target_root = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"F:\Rusti-target"));
-    let exe = target_root.join(profile).join(bin_name);
-    let stale = match fs::metadata(&exe).ok().and_then(|m| m.modified().ok()) {
-        None => true,
-        Some(mt) => newest_mtime_in_dir(&player_src).is_some_and(|smt| mt < smt),
-    };
-    if stale {
-        on_progress(format!("Compilando player ({})...", profile));
-        let mut cmd = Command::new("cargo");
-        cmd.args(["build", "--quiet", "-p", "rusti-player", "--manifest-path"]).arg(&ws_manifest);
-        if release {
-            cmd.arg("--release");
-        }
-        let out = cmd.output().map_err(|e| format!("No se pudo ejecutar cargo build: {}", e))?;
-        if !out.status.success() {
-            return Err(format!("Fallo compilando rusti-player: {}", String::from_utf8_lossy(&out.stderr).trim()));
-        }
-    }
-    if exe.is_file() { Ok(exe) } else { Err(format!("No se encontró el binario compilado en '{}'", exe.display())) }
-}
-
 pub fn run_export_job(
     project_path: &Path,
     dest_root: &Path,
     exe_name: &str,
     release: bool,
     create_zip: bool,
+    force_rebuild: bool,
     on_progress: impl Fn(String),
-) -> Result<(PathBuf, Option<PathBuf>), String> {
-    let player_bin = find_or_build_player(release, &on_progress)?;
+) -> Result<(PathBuf, Option<PathBuf>, bool), String> {
+    let (player_bin, reused_precompiled) = find_or_build_player(release, force_rebuild, &on_progress)?;
     on_progress("Copiando assets...".into());
     let out_dir = dest_root.join(exe_name);
     let game_dir = out_dir.join("game");
@@ -116,7 +88,7 @@ pub fn run_export_job(
     } else {
         None
     };
-    Ok((out_dir, zip_path))
+    Ok((out_dir, zip_path, reused_precompiled))
 }
 
 fn create_zip_archive(source_dir: &Path, zip_path: &Path) -> Result<(), String> {

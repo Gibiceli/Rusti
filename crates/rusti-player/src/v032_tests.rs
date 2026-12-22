@@ -182,18 +182,18 @@ fn blocks_catalog_contains_all_v032_opcodes() {
     ).unwrap();
     let cat: Value = serde_json::from_str(&raw).unwrap();
     let blocks = cat["blocks"].as_array().unwrap();
-    for opcode in [
-        "looks_set_blend_mode",
-        "looks_blend_mode",
-        "looks_set_smooth_textures",
-        "draw_rect",
-        "draw_line",
-        "draw_circle",
-        "draw_triangle",
+    for (opcode, expected_cat) in [
+        ("looks_set_blend_mode", "looks"),
+        ("looks_blend_mode", "looks"),
+        ("looks_set_smooth_textures", "looks"),
+        ("draw_rect", "draw"),
+        ("draw_line", "draw"),
+        ("draw_circle", "draw"),
+        ("draw_triangle", "draw"),
     ] {
         let entry = blocks.iter().find(|b| b["opcode"] == opcode)
             .unwrap_or_else(|| panic!("Missing opcode in blocks_catalog.json: {}", opcode));
-        assert_eq!(entry["category"], "looks");
+        assert_eq!(entry["category"], expected_cat);
     }
 }
 

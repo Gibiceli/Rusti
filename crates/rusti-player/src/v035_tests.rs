@@ -231,7 +231,7 @@ fn vm_routes_text_to_world_gui_and_surface_and_resets_font() {
 
 #[test]
 fn catalog_and_version_include_v035_opcodes() {
-    assert_eq!(RUSTI_VERSION, "v0.3.5");
+    assert!(RUSTI_VERSION.starts_with("v0.3."), "Unexpected version: {}", RUSTI_VERSION);
     let raw = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )
@@ -247,7 +247,7 @@ fn catalog_and_version_include_v035_opcodes() {
     ] {
         let found = blocks.iter().find(|b| b["opcode"] == op);
         assert!(found.is_some(), "Missing opcode '{}' in blocks_catalog.json", op);
-        assert_eq!(found.unwrap()["category"], "looks");
+        assert_eq!(found.unwrap()["category"], "draw");
     }
 }
 

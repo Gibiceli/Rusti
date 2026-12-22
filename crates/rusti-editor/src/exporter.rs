@@ -6,7 +6,7 @@ use std::time::Duration;
 
 enum ExportEvent {
     Progress(String),
-    Done { dir: PathBuf, zip: Option<PathBuf> },
+    Done { dir: PathBuf, zip: Option<PathBuf>, reused_precompiled: bool },
     Failed(String),
 }
 
@@ -16,6 +16,7 @@ pub struct ExportState {
     pub dest_dir: String,
     pub release_profile: bool,
     pub create_zip: bool,
+    pub force_rebuild: bool,
     pub status: String,
     pub busy: bool,
     pub last_output_dir: Option<PathBuf>,
@@ -31,6 +32,7 @@ impl Default for ExportState {
             dest_dir: String::new(),
             release_profile: true,
             create_zip: false,
+            force_rebuild: false,
             status: String::new(),
             busy: false,
             last_output_dir: None,
@@ -59,10 +61,15 @@ impl ExportState {
         loop {
             match rx.try_recv() {
                 Ok(ExportEvent::Progress(msg)) => self.status = msg,
-                Ok(ExportEvent::Done { dir, zip }) => {
+                Ok(ExportEvent::Done { dir, zip, reused_precompiled }) => {
+                    let tag = if reused_precompiled {
+                        " (plantilla precompilada instantánea)"
+                    } else {
+                        ""
+                    };
                     let msg = match zip {
-                        Some(z) => format!("Exportación completada: {} + {}", dir.display(), z.display()),
-                        None => format!("Exportación completada: {}", dir.display()),
+                        Some(z) => format!("Exportación completada{}: {} + {}", tag, dir.display(), z.display()),
+                        None => format!("Exportación completada{}: {}", tag, dir.display()),
                     };
                     self.status = msg.clone();
                     self.last_output_dir = Some(dir);
@@ -111,6 +118,7 @@ impl ExportState {
         let src = project_path.to_path_buf();
         let release = self.release_profile;
         let zip_flag = self.create_zip;
+        let force = self.force_rebuild;
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         self.busy = true;
@@ -119,11 +127,13 @@ impl ExportState {
         self.status = "Iniciando exportación...".into();
 
         std::thread::spawn(move || {
-            let res = run_export_job(&src, &dest_root, &clean_name, release, zip_flag, |msg| {
+            let res = run_export_job(&src, &dest_root, &clean_name, release, zip_flag, force, |msg| {
                 let _ = tx.send(ExportEvent::Progress(msg));
             });
             match res {
-                Ok((dir, zip)) => { let _ = tx.send(ExportEvent::Done { dir, zip }); }
+                Ok((dir, zip, reused_precompiled)) => {
+                    let _ = tx.send(ExportEvent::Done { dir, zip, reused_precompiled });
+                }
                 Err(e) => { let _ = tx.send(ExportEvent::Failed(e)); }
             }
         });
@@ -171,6 +181,7 @@ impl ExportState {
                     });
                     ui.add_space(4.0);
                     ui.checkbox(&mut self.create_zip, "Crear también archivo .zip listo para compartir");
+                    ui.checkbox(&mut self.force_rebuild, "Forzar recompilación del motor");
                 });
 
                 ui.add_space(8.0);

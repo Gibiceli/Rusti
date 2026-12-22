@@ -279,10 +279,10 @@ fn catalog_and_version_include_v033_opcodes() {
     let blocks = cat["blocks"].as_array().unwrap();
     for (op, expected_cat) in [
         ("event_on_draw_gui", "events"),
-        ("looks_set_nineslice", "looks"),
-        ("looks_clear_nineslice", "looks"),
-        ("draw_nineslice", "looks"),
-        ("draw_sprite_at", "looks"),
+        ("looks_set_nineslice", "draw"),
+        ("looks_clear_nineslice", "draw"),
+        ("draw_nineslice", "draw"),
+        ("draw_sprite_at", "draw"),
     ] {
         let found = blocks.iter().find(|b| b["opcode"] == op);
         assert!(found.is_some(), "Missing opcode '{}' in blocks_catalog.json", op);
