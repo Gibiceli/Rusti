@@ -254,6 +254,7 @@ impl RustiEngine {
             for &id in &ids { self.queue_hat_threads(id, "event_on_step"); }
             self.ids_scratch = ids;
         }
+        self.queue_key_pressed_hats();
         self.step_bc_threads();
         for ti in 0..self.threads.len() { self.step_thread(ti); }
         self.threads.retain(|t| !t.done);

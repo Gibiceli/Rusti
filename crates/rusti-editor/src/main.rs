@@ -1,9 +1,9 @@
-mod costume_manager; mod custom_blocks_io; mod edit_menu; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
+mod anim_editor; mod costume_manager; mod costume_persist; mod costume_studio_ui; mod costume_visual_draw; mod costume_visual_editor; mod custom_blocks_io; mod edit_menu; mod editor_icons; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_io; mod project_modals;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
-mod session_actions; mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport;
+mod session_actions; mod strip_importer_modal; mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport;
 #[cfg(test)] mod sound_tests;
 
 use eframe::egui;
@@ -33,7 +33,7 @@ pub(crate) struct RustiEditorApp {
     pub allow_close: bool,
     pub viewport: StageViewport,
     pub catalog: BlockCatalog,
-    pub blocks_canvas: BlocksCanvas, pub costume_mgr: costume_manager::CostumeManagerState,
+    pub blocks_canvas: BlocksCanvas, pub costume_studio: costume_studio_ui::CostumeStudioState,
     pub hitbox_editor: hitbox_editor::HitboxEditorState,
     pub sound_editor: sound_editor::SoundEditorState,
     pub sound_tree: sound_tree::SoundTreeState,
@@ -73,7 +73,7 @@ impl RustiEditorApp {
         let mut app = Self {
             project_path, is_unsaved, unsaved_initial_sig: if is_unsaved { last_sig } else { 0 },
             pending_leave: None, allow_close: false, viewport, catalog,
-            blocks_canvas: BlocksCanvas::default(), costume_mgr: costume_manager::CostumeManagerState::default(),
+            blocks_canvas: BlocksCanvas::default(), costume_studio: costume_studio_ui::CostumeStudioState::default(),
             hitbox_editor: hitbox_editor::HitboxEditorState::default(),
             sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
             selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
@@ -289,7 +289,7 @@ impl eframe::App for RustiEditorApp {
                     self.handle_script_canvas_frame(ui, name, node, drag_obj, drop_obj);
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Costume => {
-                    self.handle_costume_node_frame(ui, self.selected_idx, &node.name);
+                    self.handle_costume_studio_frame(ui, self.selected_idx, &node.name);
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Hitbox => {
                     let si = self.selected_idx;

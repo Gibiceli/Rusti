@@ -41,14 +41,27 @@ pub fn parse_vsync_flag(args: &[String]) -> Option<bool> {
     out
 }
 
+/// Returns true only when `--maximized` is passed and `--windowed` is not overriding it.
+pub fn should_maximize_on_start(args: &[String]) -> bool {
+    let mut maximized = false;
+    for a in args {
+        match a.as_str() {
+            "--maximized" => maximized = true,
+            "--windowed" => maximized = false,
+            _ => {}
+        }
+    }
+    maximized
+}
+
 fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool, Option<bool>) {
     let mut folder: Option<PathBuf> = None;
     let mut fps: Option<u32> = None;
     let mut show_hitboxes = false;
-    let mut windowed = false;
 
     let args: Vec<String> = std::env::args().skip(1).collect();
     let vsync_override = parse_vsync_flag(&args);
+    let maximize = should_maximize_on_start(&args);
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -61,8 +74,7 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool, Option<bool>) {
                 }
             }
             "--show-hitboxes" => show_hitboxes = true,
-            "--windowed" => windowed = true,
-            "--vsync" | "--no-vsync" => {}
+            "--windowed" | "--maximized" | "--vsync" | "--no-vsync" => {}
             other if !other.starts_with("--") => folder = Some(PathBuf::from(other)),
             _ => {}
         }
@@ -72,7 +84,7 @@ fn parse_args() -> (PathBuf, Option<u32>, bool, bool, bool, Option<bool>) {
     let exe_path = std::env::current_exe().ok();
     let exe_dir = exe_path.as_deref().and_then(Path::parent);
     let (folder_path, standalone) = resolve_standalone_project_dir(folder, exe_dir);
-    (folder_path, fps, show_hitboxes, windowed, standalone, vsync_override)
+    (folder_path, fps, show_hitboxes, maximize, standalone, vsync_override)
 }
 
 fn main() -> eframe::Result<()> {
@@ -80,7 +92,7 @@ fn main() -> eframe::Result<()> {
         println!("{}", rusti_player::RUSTI_VERSION);
         return Ok(());
     }
-    let (folder, fps, show_hitboxes, windowed, standalone, vsync_override) = parse_args();
+    let (folder, fps, show_hitboxes, maximize, standalone, vsync_override) = parse_args();
     let mut engine = match RustiEngine::load_from_folder(&folder) {
         Ok(e) => e,
         Err(err) => {
@@ -102,11 +114,14 @@ fn main() -> eframe::Result<()> {
     };
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
+        persist_window: false,
         vsync,
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(&title)
             .with_inner_size([1024.0, 700.0])
-            .with_min_inner_size([640.0, 480.0]),
+            .with_min_inner_size([640.0, 480.0])
+            .with_resizable(true)
+            .with_maximize_button(true),
         ..Default::default()
     };
 
@@ -119,7 +134,7 @@ fn main() -> eframe::Result<()> {
             if standalone {
                 app.show_hud = false;
             }
-            app.maximize_on_start = !windowed;
+            app.maximize_on_start = maximize;
             Ok(Box::new(app))
         }),
     )
@@ -182,5 +197,13 @@ mod tests {
         assert_eq!(resolve_vsync(None, true), true);
         assert_eq!(resolve_vsync(Some(true), false), true);
         assert_eq!(resolve_vsync(Some(false), true), false);
+    }
+
+    #[test]
+    fn maximize_flag_is_opt_in_and_overridden_by_windowed() {
+        assert!(!should_maximize_on_start(&[]));
+        assert!(should_maximize_on_start(&["--maximized".into()]));
+        assert!(!should_maximize_on_start(&["--maximized".into(), "--windowed".into()]));
+        assert!(should_maximize_on_start(&["--windowed".into(), "--maximized".into()]));
     }
 }

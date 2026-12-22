@@ -1,6 +1,7 @@
 use eframe::egui::{self, Color32, Mesh, Pos2, Rect, RichText, Shape, Stroke, TextureHandle, Ui, Vec2};
 use rusti_player::costume::parse_hex_color;
-use rusti_player::draw_gui::gl_draw::{sync_project_costume_textures, SceneRenderAssets};
+use rusti_player::draw_gui::gl_draw::SceneRenderAssets;
+use rusti_player::svg_dynamic::{gui_sync::{sync_costumes_with_dynamic_svg, tick_dynamic_svgs}, DynamicSvgCache};
 use rusti_player::perf_stats::PerfStats;
 use rusti_player::physics::{self, HitboxShape};
 use rusti_player::renderer_batch::SceneBatchScratch;
@@ -23,6 +24,7 @@ pub struct StageViewport {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
+    svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
     perf: PerfStats,
@@ -40,6 +42,7 @@ impl StageViewport {
             gl_cache: SpriteGlCache::new_shared(),
             surf_cache: SurfaceGlCache::new_shared(),
             text_cache: TextGlCache::new_shared(),
+            svg_cache: DynamicSvgCache::new(),
             batch_scratch: SceneBatchScratch::new(),
             textures_loaded: false,
             perf: PerfStats::new(),
@@ -55,6 +58,7 @@ impl StageViewport {
         SpriteGlCache::request_clear(&self.gl_cache);
         SurfaceGlCache::request_clear(&self.surf_cache);
         TextGlCache::request_clear(&self.text_cache);
+        self.svg_cache.clear();
         self.textures_loaded = false;
         self.perf.reset();
     }
@@ -77,12 +81,17 @@ impl StageViewport {
         self.textures.clear();
         self.raw_images.clear();
         SpriteGlCache::request_clear(&self.gl_cache);
+        self.svg_cache.clear();
         self.textures_loaded = false;
         self.ensure_textures(ctx);
     }
 
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
-        sync_project_costume_textures(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.textures_loaded, "ed_tex");
+        sync_costumes_with_dynamic_svg(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.svg_cache, &mut self.textures_loaded, "ed_tex");
+    }
+
+    pub fn request_dynamic_svg_upgrade(&mut self, ctx: &egui::Context, key: (usize, usize), needed_px: f32) {
+        tick_dynamic_svgs(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, 1.0, 1.0, "ed_tex", Some((key, needed_px)));
     }
 
     pub fn first_costume_texture(&self, si: usize) -> Option<&TextureHandle> {
@@ -127,6 +136,8 @@ impl StageViewport {
         } else {
             (0.0, 0.0)
         };
+        let cam_scale = self.engine.camera.scale;
+        tick_dynamic_svgs(&ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, cam_scale, base_scale, "ed_tex", None);
 
         let render_t0 = Instant::now();
         let outer_painter = ui.painter_at(outer_rect);

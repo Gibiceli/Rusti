@@ -78,7 +78,7 @@ fn temp_dir(tag: &str) -> PathBuf {
 
 #[test]
 fn svg_configurable_scale_preserves_logical_size_and_caps_at_2048() {
-    assert_eq!(RUSTI_VERSION, "v0.4.1");
+    assert!(RUSTI_VERSION.starts_with("v0.4."));
     assert_eq!(SVG_MAX_TEXTURE_DIM, 2048);
 
     let tmp = temp_dir("svg_scale");

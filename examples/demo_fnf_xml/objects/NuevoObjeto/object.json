@@ -1,0 +1,5000 @@
+{
+  "animations": [
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 416,
+            "rotated": false,
+            "w": 395,
+            "x": 2,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 416,
+            "rotated": false,
+            "w": 395,
+            "x": 2,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -8,
+            "h": 410,
+            "rotated": false,
+            "w": 413,
+            "x": 399,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -8,
+            "h": 410,
+            "rotated": false,
+            "w": 413,
+            "x": 399,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 418,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": -6,
+            "h": 412,
+            "rotated": false,
+            "w": 414,
+            "x": 814,
+            "y": 2
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF HEY!!"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 30.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": -1,
+            "frameY": -5,
+            "h": 357,
+            "rotated": false,
+            "w": 374,
+            "x": 1230,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": -1,
+            "frameY": -5,
+            "h": 357,
+            "rotated": false,
+            "w": 374,
+            "x": 1230,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 362,
+            "rotated": false,
+            "w": 373,
+            "x": 1606,
+            "y": 2
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE DOWN"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 30.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 362,
+            "frameW": 375,
+            "frameX": -1,
+            "frameY": -35,
+            "h": 357,
+            "rotated": false,
+            "w": 374,
+            "x": 1230,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 392,
+            "rotated": false,
+            "w": 376,
+            "x": 1981,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 392,
+            "rotated": false,
+            "w": 376,
+            "x": 1981,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 392,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -4,
+            "h": 388,
+            "rotated": false,
+            "w": 378,
+            "x": 2359,
+            "y": 2
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE DOWN MISS"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 406,
+            "rotated": false,
+            "w": 383,
+            "x": 2739,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 406,
+            "rotated": false,
+            "w": 383,
+            "x": 2739,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 406,
+            "frameW": 385,
+            "frameX": -11,
+            "frameY": -2,
+            "h": 404,
+            "rotated": false,
+            "w": 374,
+            "x": 3124,
+            "y": 2
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE LEFT"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": 0,
+            "frameY": -26,
+            "h": 406,
+            "rotated": false,
+            "w": 383,
+            "x": 3500,
+            "y": 2
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -15,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 369,
+            "x": 2,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -15,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 369,
+            "x": 2,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 432,
+            "frameW": 384,
+            "frameX": -13,
+            "frameY": 0,
+            "h": 430,
+            "rotated": false,
+            "w": 370,
+            "x": 373,
+            "y": 420
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE LEFT MISS"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": -1,
+            "frameY": -2,
+            "h": 405,
+            "rotated": false,
+            "w": 408,
+            "x": 745,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": -1,
+            "frameY": -2,
+            "h": 405,
+            "rotated": false,
+            "w": 408,
+            "x": 745,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 407,
+            "rotated": false,
+            "w": 408,
+            "x": 1155,
+            "y": 420
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE RIGHT"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 407,
+            "frameW": 409,
+            "frameX": -7,
+            "frameY": -30,
+            "h": 405,
+            "rotated": false,
+            "w": 408,
+            "x": 745,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 395,
+            "x": 1565,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": 0,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 395,
+            "x": 1565,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 435,
+            "frameW": 415,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 432,
+            "rotated": false,
+            "w": 400,
+            "x": 1962,
+            "y": 420
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE RIGHT MISS"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": -5,
+            "frameY": 0,
+            "h": 446,
+            "rotated": false,
+            "w": 369,
+            "x": 2364,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": -5,
+            "frameY": 0,
+            "h": 446,
+            "rotated": false,
+            "w": 369,
+            "x": 2364,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": 0,
+            "frameY": -5,
+            "h": 441,
+            "rotated": false,
+            "w": 376,
+            "x": 2735,
+            "y": 420
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE UP"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 376,
+            "frameX": -9,
+            "frameY": 0,
+            "h": 446,
+            "rotated": false,
+            "w": 369,
+            "x": 2364,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -13,
+            "h": 427,
+            "rotated": false,
+            "w": 360,
+            "x": 3113,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": 0,
+            "frameY": -13,
+            "h": 427,
+            "rotated": false,
+            "w": 360,
+            "x": 3113,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 446,
+            "frameW": 378,
+            "frameX": -1,
+            "frameY": -10,
+            "h": 430,
+            "rotated": false,
+            "w": 357,
+            "x": 3475,
+            "y": 420
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF NOTE UP MISS"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": 0,
+            "frameY": -16,
+            "h": 425,
+            "rotated": false,
+            "w": 429,
+            "x": 2,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -4,
+            "frameY": 0,
+            "h": 441,
+            "rotated": false,
+            "w": 418,
+            "x": 433,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -59,
+            "frameY": -38,
+            "h": 393,
+            "rotated": false,
+            "w": 392,
+            "x": 853,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -59,
+            "frameY": -38,
+            "h": 393,
+            "rotated": false,
+            "w": 392,
+            "x": 1247,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -58,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 378,
+            "x": 1641,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -58,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 378,
+            "x": 2021,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2795,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 441,
+            "frameW": 451,
+            "frameX": -47,
+            "frameY": -39,
+            "h": 392,
+            "rotated": false,
+            "w": 392,
+            "x": 2401,
+            "y": 868
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF hit"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 25.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -1,
+            "frameY": -20,
+            "h": 392,
+            "rotated": false,
+            "w": 406,
+            "x": 3189,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -1,
+            "frameY": -20,
+            "h": 392,
+            "rotated": false,
+            "w": 406,
+            "x": 3189,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": 0,
+            "frameY": -19,
+            "h": 393,
+            "rotated": false,
+            "w": 408,
+            "x": 3597,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": 0,
+            "frameY": -19,
+            "h": 393,
+            "rotated": false,
+            "w": 408,
+            "x": 3597,
+            "y": 868
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -3,
+            "frameY": -14,
+            "h": 398,
+            "rotated": false,
+            "w": 405,
+            "x": 2,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -3,
+            "frameY": -14,
+            "h": 398,
+            "rotated": false,
+            "w": 405,
+            "x": 2,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -1,
+            "frameY": -1,
+            "h": 411,
+            "rotated": false,
+            "w": 410,
+            "x": 409,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -1,
+            "frameY": -1,
+            "h": 411,
+            "rotated": false,
+            "w": 410,
+            "x": 409,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 412,
+            "frameW": 411,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 821,
+            "y": 1311
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "BF idle dance"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 413,
+            "frameW": 410,
+            "frameX": -1,
+            "frameY": -1,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 1231,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 413,
+            "frameW": 410,
+            "frameX": -2,
+            "frameY": -1,
+            "h": 412,
+            "rotated": false,
+            "w": 408,
+            "x": 1641,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 413,
+            "frameW": 410,
+            "frameX": -1,
+            "frameY": 0,
+            "h": 413,
+            "rotated": false,
+            "w": 408,
+            "x": 2051,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameX": 0,
+            "frameY": 0,
+            "h": 413,
+            "rotated": false,
+            "w": 410,
+            "x": 2461,
+            "y": 1311
+          }
+        }
+      ],
+      "loopMode": "Once",
+      "name": "BF idle shaking"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 373,
+            "rotated": false,
+            "w": 386,
+            "x": 2873,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 373,
+            "rotated": false,
+            "w": 386,
+            "x": 2873,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3261,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3261,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 374,
+            "frameW": 386,
+            "frameX": -2,
+            "frameY": 0,
+            "h": 374,
+            "rotated": false,
+            "w": 382,
+            "x": 3645,
+            "y": 1311
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "bf pre attack"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": 0,
+            "frameY": -87,
+            "h": 597,
+            "rotated": false,
+            "w": 697,
+            "x": 2,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": 0,
+            "frameY": -87,
+            "h": 597,
+            "rotated": false,
+            "w": 697,
+            "x": 2,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": -102,
+            "frameY": -24,
+            "h": 660,
+            "rotated": false,
+            "w": 603,
+            "x": 701,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": -102,
+            "frameY": -24,
+            "h": 660,
+            "rotated": false,
+            "w": 603,
+            "x": 701,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": -263,
+            "frameY": 0,
+            "h": 684,
+            "rotated": false,
+            "w": 444,
+            "x": 1306,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": -263,
+            "frameY": 0,
+            "h": 684,
+            "rotated": false,
+            "w": 444,
+            "x": 1306,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 685,
+            "frameW": 708,
+            "frameX": -207,
+            "frameY": -55,
+            "h": 630,
+            "rotated": false,
+            "w": 501,
+            "x": 1752,
+            "y": 1726
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "boyfriend attack"
+    },
+    {
+      "costumeIndex": 2,
+      "fps": 12.0,
+      "frames": [
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": -3,
+            "frameY": 0,
+            "h": 404,
+            "rotated": false,
+            "w": 375,
+            "x": 2255,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": -3,
+            "frameY": 0,
+            "h": 404,
+            "rotated": false,
+            "w": 375,
+            "x": 2632,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3009,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3391,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 2,
+            "y": 2412
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3009,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3391,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 2,
+            "y": 2412
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3009,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3391,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 2,
+            "y": 2412
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3009,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3391,
+            "y": 1726
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 2,
+            "y": 2412
+          }
+        },
+        {
+          "Atlas": {
+            "frameH": 404,
+            "frameW": 380,
+            "frameX": 0,
+            "frameY": -1,
+            "h": 403,
+            "rotated": false,
+            "w": 380,
+            "x": 3009,
+            "y": 1726
+          }
+        }
+      ],
+      "loopMode": "Loop",
+      "name": "boyfriend dodge"
+    }
+  ],
+  "broadcasts": {},
+  "costumes": [
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "svg",
+      "file": "costumes/costume1.svg",
+      "name": "costume1",
+      "rotationCenterX": 32,
+      "rotationCenterY": 32
+    },
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "png",
+      "file": "costumes/314_sin_titulo_20261215190334.png",
+      "name": "314_sin_titulo_20261215190334",
+      "rotationCenterX": 320.0,
+      "rotationCenterY": 320.0
+    },
+    {
+      "bitmapResolution": 1,
+      "dataFormat": "png",
+      "file": "costumes/BOYFRIEND.png",
+      "name": "BOYFRIEND",
+      "rotationCenterX": 2048.0,
+      "rotationCenterY": 1410.0
+    }
+  ],
+  "currentCostume": 0,
+  "direction": 90.0,
+  "draggable": false,
+  "folder": "",
+  "hitbox": {
+    "debugVisible": false,
+    "height": 52.0,
+    "isTrigger": false,
+    "offsetX": 0.0,
+    "offsetY": 0.0,
+    "radius": 26.0,
+    "shape": "none",
+    "width": 52.0
+  },
+  "isStage": false,
+  "layerOrder": 0,
+  "lists": {},
+  "name": "NuevoObjeto",
+  "nodes": [
+    {
+      "file": "blocks.json",
+      "id": "script_main",
+      "kind": "script",
+      "name": "Script"
+    },
+    {
+      "id": "costume_main",
+      "kind": "costume",
+      "name": "Disfraz"
+    }
+  ],
+  "rotationStyle": "all around",
+  "size": 100.0,
+  "sounds": [],
+  "spawnOnStart": true,
+  "tags": [],
+  "variables": {},
+  "visible": true,
+  "volume": 100,
+  "x": 0.0,
+  "y": 0.0
+}

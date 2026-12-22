@@ -62,6 +62,7 @@ pub struct AnimState {
     pub finished: bool,
     pub ping_pong_dir: i8,
     pub active_atlas_frame: Option<AtlasFrame>,
+    pub loop_mode_override: Option<AnimLoopMode>,
 }
 
 impl Default for AnimState {
@@ -76,7 +77,18 @@ impl Default for AnimState {
             finished: false,
             ping_pong_dir: 1,
             active_atlas_frame: None,
+            loop_mode_override: None,
         }
+    }
+}
+
+/// Parses a Spanish or English loop mode string into `AnimLoopMode`.
+pub fn parse_anim_loop_mode(raw: &str) -> Option<AnimLoopMode> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "loop" | "bucle" => Some(AnimLoopMode::Loop),
+        "once" | "una vez" | "una_vez" | "unavez" => Some(AnimLoopMode::Once),
+        "ping_pong" | "ping-pong" | "pingpong" | "ping pong" => Some(AnimLoopMode::PingPong),
+        _ => None,
     }
 }
 

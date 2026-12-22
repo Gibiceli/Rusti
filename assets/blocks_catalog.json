@@ -1022,6 +1022,37 @@
       ]
     },
     {
+      "opcode": "anim_play_mode",
+      "category": "looks",
+      "shape": "stack",
+      "label": "reproducir animación [ANIM] modo [MODE]",
+      "inputs": [
+        {
+          "name": "ANIM",
+          "kind": "string",
+          "default": "idle"
+        },
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "bucle"
+        }
+      ]
+    },
+    {
+      "opcode": "anim_set_loop_mode",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar modo de animación [MODE]",
+      "inputs": [
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "bucle"
+        }
+      ]
+    },
+    {
       "opcode": "anim_stop",
       "category": "looks",
       "shape": "stack",

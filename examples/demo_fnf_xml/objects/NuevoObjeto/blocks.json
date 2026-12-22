@@ -1,0 +1,37 @@
+{
+  "blk_1": {
+    "fields": {},
+    "inputs": {
+      "SCALE_X": [
+        1,
+        [
+          4,
+          "656"
+        ]
+      ],
+      "SCALE_Y": [
+        1,
+        [
+          4,
+          "1"
+        ]
+      ]
+    },
+    "next": null,
+    "opcode": "looks_set_scale_xy",
+    "parent": "blk_2",
+    "shadow": false,
+    "topLevel": false
+  },
+  "blk_2": {
+    "fields": {},
+    "inputs": {},
+    "next": "blk_1",
+    "opcode": "event_whenflagclicked",
+    "parent": null,
+    "shadow": false,
+    "topLevel": true,
+    "x": 97.5999984741211,
+    "y": 353.0
+  }
+}
