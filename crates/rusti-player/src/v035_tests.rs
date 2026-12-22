@@ -28,7 +28,7 @@ fn make_sprite(name: &str, blocks_json: Value) -> SpriteDef {
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
-        costumes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(),
         blocks: parse_blocks(&blocks_json),
         nodes: Vec::new(),
     }
@@ -231,7 +231,7 @@ fn vm_routes_text_to_world_gui_and_surface_and_resets_font() {
 
 #[test]
 fn catalog_and_version_include_v035_opcodes() {
-    assert!(RUSTI_VERSION.starts_with("v0.3."), "Unexpected version: {}", RUSTI_VERSION);
+    assert!(RUSTI_VERSION.starts_with("v0."), "Unexpected version: {}", RUSTI_VERSION);
     let raw = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )

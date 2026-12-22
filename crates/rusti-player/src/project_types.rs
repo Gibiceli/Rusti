@@ -1,3 +1,4 @@
+use crate::animation::AnimationDef;
 use crate::nineslice::NineSlice;
 use crate::nodes::NodeDef;
 use crate::sounds::SoundAsset;
@@ -122,10 +123,15 @@ pub struct NamedHitbox {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct CostumeNineSliceMeta {
+struct CostumeMeta {
     #[serde(default, rename = "nineSlice")]
     nine_slice: Option<NineSlice>,
+    #[serde(default, rename = "svgScale", alias = "svg_scale")]
+    svg_scale: Option<u8>,
 }
+
+/// Retrocompatible alias for costume metadata (`CostumeRef`).
+pub type CostumeDef = CostumeRef;
 
 #[derive(Debug, Clone)]
 pub struct CostumeRef {
@@ -139,14 +145,23 @@ pub struct CostumeRef {
     pub bitmap_resolution: f32,
     pub logical_size: Option<(f32, f32)>,
     pub nine_slice: Option<NineSlice>,
+    /// SVG raster scale (`1`, `2`, `4`, `8`). `None` defaults to `4x` for `.svg` and is ignored for raster images.
+    pub svg_scale: Option<u8>,
 }
 
 impl CostumeRef {
     pub fn parse_nine_slice(val: &Value) -> Option<NineSlice> {
-        serde_json::from_value::<CostumeNineSliceMeta>(val.clone())
+        serde_json::from_value::<CostumeMeta>(val.clone())
             .ok()
             .and_then(|m| m.nine_slice)
             .map(NineSlice::sanitized)
+    }
+
+    pub fn parse_svg_scale(val: &Value) -> Option<u8> {
+        serde_json::from_value::<CostumeMeta>(val.clone())
+            .ok()
+            .and_then(|m| m.svg_scale)
+            .map(|s| s.clamp(1, 8))
     }
 }
 
@@ -181,6 +196,7 @@ pub struct SpriteDef {
     pub rotation_style: String,
     pub variables: HashMap<String, Value>,
     pub costumes: Vec<CostumeRef>,
+    pub animations: Vec<AnimationDef>,
     pub blocks: HashMap<String, BlockDef>,
     pub nodes: Vec<NodeDef>,
 }

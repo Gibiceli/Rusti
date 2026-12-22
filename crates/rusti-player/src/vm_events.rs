@@ -238,8 +238,9 @@ impl RustiEngine {
             if !other.template_name.eq_ignore_ascii_case(target) && !other.has_tag(target) {
                 continue;
             }
+            let hb_other = physics::effective_hitbox_for_instance(other);
             let others = physics::active_hitboxes_world(
-                other.x, other.y, other.size_pct, &other.hitbox, other.hitbox_enabled, &other.hitboxes,
+                other.x, other.y, other.size_pct, &hb_other, other.hitbox_enabled, &other.hitboxes,
             );
             if others.iter().any(|(_, _, _, hb_b)| physics::hitboxes_intersect(hb_a, *hb_b)) {
                 return true;
@@ -250,8 +251,9 @@ impl RustiEngine {
 
     pub(crate) fn is_hitbox_touching_object(&self, inst_id: u64, hb_name: &str, target: &str) -> bool {
         let Some(sp) = self.pool.items.get(&inst_id) else { return false };
+        let hb_sp = physics::effective_hitbox_for_instance(sp);
         let Some(hb_a) = physics::named_hitbox_world(
-            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled, &sp.hitboxes, hb_name,
+            sp.x, sp.y, sp.size_pct, &hb_sp, sp.hitbox_enabled, &sp.hitboxes, hb_name,
         ) else {
             return false;
         };
@@ -265,8 +267,9 @@ impl RustiEngine {
 
     pub(crate) fn is_touching_object_multi(&self, inst_id: u64, target: &str) -> bool {
         let Some(sp) = self.pool.items.get(&inst_id) else { return false };
+        let hb_sp = physics::effective_hitbox_for_instance(sp);
         let mine = physics::active_hitboxes_world(
-            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled, &sp.hitboxes,
+            sp.x, sp.y, sp.size_pct, &hb_sp, sp.hitbox_enabled, &sp.hitboxes,
         );
         if mine.is_empty() { return false; }
         if target == "_edge_" || target == "edge" || target == "borde" {

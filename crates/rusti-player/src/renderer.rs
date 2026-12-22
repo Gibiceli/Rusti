@@ -1,5 +1,5 @@
-use crate::costume::{load_costume_image, parse_hex_color};
-use crate::draw_gui::gl_draw::SceneRenderAssets;
+use crate::costume::parse_hex_color;
+use crate::draw_gui::gl_draw::{sync_project_costume_textures, SceneRenderAssets};
 use crate::instances::Instance;
 use crate::perf_stats::{pace_frame_deadline, PerfStats};
 use crate::physics::{self, HitboxShape};
@@ -11,10 +11,7 @@ use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use crate::renderer_surfaces::SurfaceGlCache;
 use crate::renderer_text::TextGlCache;
 use crate::vm::RustiEngine;
-use eframe::egui::{
-    self, Color32, ColorImage, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions,
-    Vec2,
-};
+use eframe::egui::{self, Color32, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, Vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -64,26 +61,7 @@ impl RustiPlayerApp {
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
-        if self.textures_loaded {
-            let missing: Vec<((usize, usize), usize, usize)> = self.raw_images.iter().filter(|((si, ci), _)| !self.engine.costume_metrics.get(*si).and_then(|v| v.get(*ci)).is_some_and(|m| m.has_texture)).map(|(k, img)| (*k, img.width, img.height)).collect();
-            for ((si, ci), w, h) in missing { self.engine.set_costume_texture_metrics(si, ci, w, h); }
-            return;
-        }
-        self.textures_loaded = true;
-        let opts = if self.engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
-        let mut metric_updates = Vec::new();
-        for (si, def) in self.engine.project.objects.iter().enumerate() {
-            for (ci, c) in def.costumes.iter().enumerate() {
-                if def.is_stage && !c.full_path.is_file() { continue; }
-                let img = load_costume_image(&c.full_path, &c.data_format);
-                metric_updates.push((si, ci, img.width, img.height));
-                let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
-                let tex = ctx.load_texture(format!("rusti_{}_{}_{}", def.name, ci, c.name), color_img, opts);
-                self.textures.insert((si, ci), tex);
-                self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
-            }
-        }
-        for (si, ci, w, h) in metric_updates { self.engine.set_costume_texture_metrics(si, ci, w, h); }
+        sync_project_costume_textures(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.textures_loaded, "rusti");
     }
 
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
@@ -182,8 +160,9 @@ impl RustiPlayerApp {
     fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
         if sp.is_stage || !sp.visible || (!self.show_all_hitboxes && !sp.hitbox.debug_visible && sp.hitboxes.is_empty()) { return false; }
         let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
+        let hb_eff = physics::effective_hitbox_for_instance(sp);
         let active = physics::active_hitboxes_world(
-            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled && show_primary, &sp.hitboxes,
+            sp.x, sp.y, sp.size_pct, &hb_eff, sp.hitbox_enabled && show_primary, &sp.hitboxes,
         );
         let mut drew = false;
         for (name, is_primary, is_trigger, hw) in active {

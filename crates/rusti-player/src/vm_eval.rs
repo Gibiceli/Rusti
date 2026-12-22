@@ -236,9 +236,10 @@ impl RustiEngine {
             }
             "rustiTilemap_isTouchingSolid" => {
                 let hit = self.pool.items.get(&inst_id).is_some_and(|sp| {
+                    let hb = physics::effective_hitbox_for_instance(sp);
                     self.tilemaps.get(self.active_tilemap).is_some_and(|m| {
                         physics::is_any_hitbox_touching_solid(
-                            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled, &sp.hitboxes, m,
+                            sp.x, sp.y, sp.size_pct, &hb, sp.hitbox_enabled, &sp.hitboxes, m,
                         )
                     })
                 });
@@ -259,6 +260,9 @@ impl RustiEngine {
             "rustiTime_getElapsed" => json!(self.elapsed),
             other => {
                 if let Some(v) = self.try_eval_visual_reporter(inst_id, other) {
+                    return v;
+                }
+                if let Some(v) = self.try_eval_anim_reporter(inst_id, other) {
                     return v;
                 }
                 if let Some(v) = self.try_eval_surface_reporter(inst_id, other, &block.inputs) {

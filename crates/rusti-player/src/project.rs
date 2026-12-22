@@ -145,6 +145,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 bitmap_resolution,
             );
             let nine_slice = CostumeRef::parse_nine_slice(c);
+            let svg_scale = CostumeRef::parse_svg_scale(c);
             costumes.push(CostumeRef {
                 name: c_name,
                 data_format,
@@ -156,9 +157,15 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
                 bitmap_resolution,
                 logical_size,
                 nine_slice,
+                svg_scale,
             });
         }
     }
+
+    let animations: Vec<crate::animation::AnimationDef> = obj
+        .get("animations")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
 
     let nodes = parse_nodes_or_infer(&obj, !costumes.is_empty(), hitbox.shape != "none");
 
@@ -189,6 +196,7 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         rotation_style,
         variables,
         costumes,
+        animations,
         blocks,
         nodes,
     })

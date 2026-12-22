@@ -1,4 +1,4 @@
-mod custom_blocks_io; mod edit_menu; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
+mod costume_manager; mod custom_blocks_io; mod edit_menu; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_io; mod project_modals;
@@ -33,7 +33,7 @@ pub(crate) struct RustiEditorApp {
     pub allow_close: bool,
     pub viewport: StageViewport,
     pub catalog: BlockCatalog,
-    pub blocks_canvas: BlocksCanvas,
+    pub blocks_canvas: BlocksCanvas, pub costume_mgr: costume_manager::CostumeManagerState,
     pub hitbox_editor: hitbox_editor::HitboxEditorState,
     pub sound_editor: sound_editor::SoundEditorState,
     pub sound_tree: sound_tree::SoundTreeState,
@@ -73,7 +73,8 @@ impl RustiEditorApp {
         let mut app = Self {
             project_path, is_unsaved, unsaved_initial_sig: if is_unsaved { last_sig } else { 0 },
             pending_leave: None, allow_close: false, viewport, catalog,
-            blocks_canvas: BlocksCanvas::default(), hitbox_editor: hitbox_editor::HitboxEditorState::default(),
+            blocks_canvas: BlocksCanvas::default(), costume_mgr: costume_manager::CostumeManagerState::default(),
+            hitbox_editor: hitbox_editor::HitboxEditorState::default(),
             sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
             selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
             selected_idx, selected_node_id: None, active_script_blocks: HashMap::new(),
@@ -288,13 +289,7 @@ impl eframe::App for RustiEditorApp {
                     self.handle_script_canvas_frame(ui, name, node, drag_obj, drop_obj);
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Costume => {
-                    let si = self.selected_idx;
-                    let mut obj_clone = self.viewport.engine.project.objects[si].clone();
-                    node_views::show_costume_node_view(ui, &mut obj_clone, &node.name, |ci| self.viewport.costume_texture(si, ci));
-                    if obj_clone.current_costume != self.viewport.engine.project.objects[si].current_costume {
-                        self.viewport.engine.project.objects[si].current_costume = obj_clone.current_costume;
-                        if let Some(sp) = self.viewport.engine.sprites.get_mut(si) { sp.current_costume = obj_clone.current_costume; }
-                    }
+                    self.handle_costume_node_frame(ui, self.selected_idx, &node.name);
                 }
                 (Some(_), Some(node)) if node.kind == NodeKind::Hitbox => {
                     let si = self.selected_idx;

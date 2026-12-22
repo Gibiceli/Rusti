@@ -3,7 +3,13 @@ use std::fs;
 use std::path::Path;
 
 pub const SVG_RASTER_SCALE: f32 = 4.0;
-pub const SVG_MAX_TEXTURE_DIM: usize = 1024;
+pub const SVG_MAX_TEXTURE_DIM: usize = 2048;
+
+/// Normalizes an optional SVG raster scale to `1..=8`, defaulting `None` to `4x`.
+#[inline]
+pub fn effective_svg_scale(svg_scale: Option<u8>) -> u8 {
+    svg_scale.unwrap_or(4).clamp(1, 8)
+}
 
 #[derive(Debug, Clone)]
 pub struct RasterImage {
@@ -33,9 +39,14 @@ impl RasterImage {
 }
 
 pub fn load_costume_image(path: &Path, data_format: &str) -> RasterImage {
+    load_costume_image_scaled(path, data_format, None)
+}
+
+pub fn load_costume_image_scaled(path: &Path, data_format: &str, svg_scale: Option<u8>) -> RasterImage {
     if data_format.eq_ignore_ascii_case("svg") {
         if let Ok(svg_text) = fs::read_to_string(path) {
-            if let Some(img) = rasterize_svg_4x(&svg_text, SVG_MAX_TEXTURE_DIM) {
+            let scale = effective_svg_scale(svg_scale);
+            if let Some(img) = rasterize_svg_scaled(&svg_text, scale, SVG_MAX_TEXTURE_DIM) {
                 return img;
             }
         }
@@ -98,17 +109,22 @@ fn parse_svg_viewbox(svg: &str) -> Option<(f32, f32, f32, f32)> {
     if vb_w <= 0.1 || vb_h <= 0.1 { None } else { Some((vb_x, vb_y, vb_w, vb_h)) }
 }
 
-/// Rasteriza un SVG directamente a `4x` de su tamaño lógico (techo `max_dim`, normalmente `1024 px`),
-/// sin hacer downsample de vuelta a 256 px.
-pub fn rasterize_svg_4x(svg: &str, max_dim: usize) -> Option<RasterImage> {
+/// Rasteriza un SVG directamente a `scale` (1x..=8x) de su tamaño lógico con techo `max_dim`.
+pub fn rasterize_svg_scaled(svg: &str, scale: u8, max_dim: usize) -> Option<RasterImage> {
     let (vb_x, vb_y, vb_w, vb_h) = parse_svg_viewbox(svg)?;
     let cap = max_dim.max(16) as f32;
-    let (raw_w, raw_h) = (vb_w * SVG_RASTER_SCALE, vb_h * SVG_RASTER_SCALE);
+    let s = scale.clamp(1, 8) as f32;
+    let (raw_w, raw_h) = (vb_w * s, vb_h * s);
     let max_side = raw_w.max(raw_h);
     let k = if max_side > cap { cap / max_side } else { 1.0 };
     let out_w = (raw_w * k).round().clamp(16.0, cap) as usize;
     let out_h = (raw_h * k).round().clamp(16.0, cap) as usize;
     Some(render_svg_buffer(svg, out_w, out_h, vb_x, vb_y, vb_w, vb_h))
+}
+
+/// Rasteriza un SVG directamente a `4x` de su tamaño lógico (techo `max_dim`).
+pub fn rasterize_svg_4x(svg: &str, max_dim: usize) -> Option<RasterImage> {
+    rasterize_svg_scaled(svg, SVG_RASTER_SCALE as u8, max_dim)
 }
 
 /// Rasteriza un SVG ajustando su lado mayor a `max_dim` directamente (sin downsample).

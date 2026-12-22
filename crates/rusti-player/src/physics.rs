@@ -326,3 +326,11 @@ pub fn is_any_hitbox_touching_solid(
     }
     extras.iter().any(|nh| nh.enabled && is_hitbox_touching_solid(x, y, size_pct, &nh.config, map))
 }
+
+/// Returns the instance's primary hitbox adjusted to `logical_size` when an atlas frame is active.
+#[inline]
+pub fn effective_hitbox_for_instance<'a>(
+    inst: &'a crate::instances::Instance,
+) -> std::borrow::Cow<'a, HitboxConfig> {
+    crate::animation::effective_hitbox_for_frame(&inst.hitbox, inst.anim.active_atlas_frame)
+}

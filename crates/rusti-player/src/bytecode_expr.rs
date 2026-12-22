@@ -57,18 +57,19 @@ impl RustiEngine {
     fn is_touching_edge_fast(&self, inst_id: u64) -> bool {
         let Some(sp) = self.pool.items.get(&inst_id) else { return false };
         let (hw, hh) = (self.stage_w * 0.5, self.stage_h * 0.5);
+        let hb_sp = physics::effective_hitbox_for_instance(sp);
         if sp.hitboxes.is_empty() {
             if !sp.hitbox_enabled {
                 return false;
             }
-            let Some(h) = physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &sp.hitbox) else {
+            let Some(h) = physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &hb_sp) else {
                 return false;
             };
             let b = h.bounds;
             return b.left <= -hw || b.right >= hw || b.bottom <= -hh || b.top >= hh;
         }
         let mine = physics::active_hitboxes_world(
-            sp.x, sp.y, sp.size_pct, &sp.hitbox, sp.hitbox_enabled, &sp.hitboxes,
+            sp.x, sp.y, sp.size_pct, &hb_sp, sp.hitbox_enabled, &sp.hitboxes,
         );
         mine.iter().any(|(_, _, _, h)| {
             let b = h.bounds;

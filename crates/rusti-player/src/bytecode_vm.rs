@@ -195,7 +195,10 @@ impl RustiEngine {
                 Op::TurnRight(e) => { let d = self.eval_expr_num(inst_id, exprs, *e) as f32; if let Some(sp) = self.pool.items.get_mut(&inst_id) { sp.direction = wrap_dir(sp.direction + d); } }
                 Op::TurnLeft(e) => { let d = self.eval_expr_num(inst_id, exprs, *e) as f32; if let Some(sp) = self.pool.items.get_mut(&inst_id) { sp.direction = wrap_dir(sp.direction - d); } }
                 Op::IfOnEdgeBounce => {
-                    let res = self.pool.items.get(&inst_id).and_then(|sp| physics::bounce_off_edge(sp.x, sp.y, sp.direction, sp.size_pct, &sp.hitbox, self.stage_w, self.stage_h));
+                    let res = self.pool.items.get(&inst_id).and_then(|sp| {
+                        let hb = physics::effective_hitbox_for_instance(sp);
+                        physics::bounce_off_edge(sp.x, sp.y, sp.direction, sp.size_pct, &hb, self.stage_w, self.stage_h)
+                    });
                     if let (Some((nx, ny, ndir)), Some(sp)) = (res, self.pool.items.get_mut(&inst_id)) { sp.x = nx; sp.y = ny; sp.direction = ndir; }
                 }
                 Op::SetGlobalVar(slot, e) => { let v = self.eval_expr_value(inst_id, exprs, *e); self.write_global_var_slot(*slot, v); }

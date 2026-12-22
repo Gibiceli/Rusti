@@ -92,16 +92,15 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 
 ## Backlog de Rendimiento, Exportación y Backends (futuro)
 
-1. **Exportación standalone en < 1 s:** reutilizar un `rusti-player.exe` (`--release`) precompilado por versión en lugar de invocar `cargo build --release` en cada exportación.
-2. **Sprite Batching en GPU (`glow`):** agrupar sprites contiguos con misma textura y `blend_mode` en 1 solo VBO/draw call.
-3. **Compilador de bloques a Bytecode (`Vec<Op>` + variables indexadas):** traducir bloques en < 1 ms al pulsar Play para eliminar búsquedas en `HashMap<String, _>` por tick y mejorar FPS en pruebas con cientos/miles de instancias.
-4. **Perfilador en vivo y backends futuros:** métricas `vm_ms`/`render_ms`/instancias/draw calls, exportador HTML5 vía WebGL2 (WASM reutilizando `glow`) y backend `wgpu` opcional (Vulkan/DX12/Metal).
+1. **Exportador HTML5 vía WebGL2 (WASM):** reutilizando el renderer `glow` existente.
+2. **Backend `wgpu` opcional (Vulkan/DX12/Metal):** backend alternativo futuro sin eliminar `glow`.
+3. **Caché dinámica de re-rasterización SVG por zoom:** mejora futura junto al Editor Vectorial.
 
 ---
 
 ## Fase 4 — Bloque C: Sprites/Animaciones (XML/Atlas) y Escenas + Tilemap tipo GameMaker (`rusti-editor` + `rusti-player`)
 
-- [ ] **Tarea 4.1 — Sistema de disfraces + Importador XML (`TextureAtlas` Sparrow/Starling) y SpriteStrips:** gestión de disfraces por objeto (importar PNG/SVG, renombrar, duplicar, borrar) + parser XML ligero en `rusti-player` que lea `<SubTexture name x y width height frameX frameY/>` y guarde animaciones nombradas con `fps` propio (Delta Time) en `object.json`.
+- [x] **Tarea 4.1 (`v0.4.1`) — Sistema de disfraces (calidad SVG `1x/2x/4x/8x`, techo `2048 px`) + Importador XML (`TextureAtlas` Sparrow/Starling) y SpriteStrips + Animaciones nombradas con `fps` propio (Delta Time):** gestión de disfraces persistida en disco (`costume_manager.rs`: importar PNG/SVG, renombrar, duplicar, borrar, selector de calidad SVG y botón `Importar XML / Strip...`), parser XML en Rust puro (`atlas_xml.rs`), modelo y matemática UV con `rotated`/trim offset `+Y` arriba (`animation.rs`), batching UV en 1 draw call + hitboxes estables por `logical_size`, runtime Delta Time con `Loop`/`Once`/`PingPong` y `event_on_anim_end` dirigido por instancia (`vm_anim.rs`), 11 opcodes nuevos en `assets/blocks_catalog.json` y suites `v041_tests.rs` + tests de `costume_manager.rs`.
 - [ ] **Tarea 4.2 — Editor nativo de Animaciones, Pivote y Nine-Slice en `rusti-editor`:** vista previa animada en vivo, importador visual de XML/SpriteStrip, selector de pivote (`ox, oy`), edición de Nine-Slice y hitbox superpuesta sobre el frame real.
 - [ ] **Tarea 4.3 — Editor Vectorial Clásico (Base SVG) en `rusti-editor`:** lienzo vectorial con zoom/rejilla y herramientas de creación (rectángulo, círculo/elipse, línea, relleno y borde) que guarde archivos `.svg` limpios 100% compatibles con el rasterizador de `rusti-player/src/costume.rs`.
 - [ ] **Tarea 4.4 — Editor Vectorial Clásico (Selección, Capas y `<path>` Bézier):** seleccionar, mover, escalar, rotar, ordenar capas adelante/atrás, duplicar/borrar formas, herramienta de trazo/curvas Bézier (`<path>`) y `Ctrl+Z`.

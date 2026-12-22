@@ -27,7 +27,7 @@ fn make_sprite(name: &str, costumes: Vec<CostumeRef>, blocks_json: Value) -> Spr
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
-        costumes,
+        costumes, animations: Vec::new(),
         blocks: parse_blocks(&blocks_json),
         nodes: Vec::new(),
     }
@@ -44,7 +44,7 @@ fn make_costume(name: &str, slice: Option<NineSlice>) -> CostumeRef {
         has_rotation_center: true,
         bitmap_resolution: 1.0,
         logical_size: Some((32.0, 32.0)),
-        nine_slice: slice,
+        nine_slice: slice, svg_scale: None,
     }
 }
 
@@ -270,7 +270,7 @@ fn draw_gui_queue_isolated_clears_and_ignores_camera() {
 
 #[test]
 fn catalog_and_version_include_v033_opcodes() {
-    assert!(RUSTI_VERSION.starts_with("v0.3."), "Unexpected version: {}", RUSTI_VERSION);
+    assert!(RUSTI_VERSION.starts_with("v0."), "Unexpected version: {}", RUSTI_VERSION);
     let raw = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )

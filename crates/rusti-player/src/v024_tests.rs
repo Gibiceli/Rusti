@@ -102,7 +102,7 @@ fn make_engine(root: PathBuf, blocks_json: Value) -> RustiEngine {
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: vars,
-        costumes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(),
         blocks: parse_blocks(blocks_json),
         nodes: Vec::new(),
     };

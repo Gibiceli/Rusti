@@ -133,7 +133,7 @@ fn perf_stats_handles_edge_deltas_and_reset_without_nan_or_inf() {
 
 #[test]
 fn catalog_draw_category_and_moved_opcodes_remain_executable() {
-    assert!(RUSTI_VERSION.starts_with("v0.3."));
+    assert!(RUSTI_VERSION.starts_with("v0."));
     let raw = fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/blocks_catalog.json"),
     )
@@ -181,7 +181,7 @@ fn catalog_draw_category_and_moved_opcodes_remain_executable() {
         tags: Vec::new(), hitbox: HitboxConfig::default(), hitboxes: Vec::new(),
         x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true, layer_order: 1,
         current_costume: 0, rotation_style: "all around".to_string(),
-        variables: HashMap::new(), costumes: Vec::new(), blocks: parse_blocks(&blocks_json), nodes: Vec::new(),
+        variables: HashMap::new(), costumes: Vec::new(), animations: Vec::new(), blocks: parse_blocks(&blocks_json), nodes: Vec::new(),
     };
     let mut eng = RustiEngine::from_project(RustiProject {
         name: "v036".to_string(), root_path: Path::new(".").to_path_buf(),

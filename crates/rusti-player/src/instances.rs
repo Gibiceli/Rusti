@@ -1,3 +1,4 @@
+use crate::animation::{AnimState, AnimationDef};
 use crate::bytecode::VarStore;
 use crate::project::{BlockDef, CostumeRef, HitboxConfig, NamedHitbox, SpriteDef};
 use serde_json::Value;
@@ -5,24 +6,12 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Debug, Clone)]
 pub struct ObjectTemplate {
-    pub template_idx: usize,
-    pub name: String,
-    pub is_stage: bool,
-    pub spawn_on_start: bool,
-    pub hitbox: HitboxConfig,
-    pub hitboxes: Vec<NamedHitbox>,
-    pub x: f32,
-    pub y: f32,
-    pub size_pct: f32,
-    pub direction: f32,
-    pub visible: bool,
-    pub depth: i32,
-    pub current_costume: usize,
-    pub rotation_style: String,
-    pub tags: Vec<String>,
-    pub variables: HashMap<String, Value>,
-    pub costumes: Vec<CostumeRef>,
-    pub blocks: HashMap<String, BlockDef>,
+    pub template_idx: usize, pub name: String, pub is_stage: bool, pub spawn_on_start: bool,
+    pub hitbox: HitboxConfig, pub hitboxes: Vec<NamedHitbox>,
+    pub x: f32, pub y: f32, pub size_pct: f32, pub direction: f32,
+    pub visible: bool, pub depth: i32, pub current_costume: usize, pub rotation_style: String,
+    pub tags: Vec<String>, pub variables: HashMap<String, Value>,
+    pub costumes: Vec<CostumeRef>, pub animations: Vec<AnimationDef>, pub blocks: HashMap<String, BlockDef>,
 }
 
 impl ObjectTemplate {
@@ -35,49 +24,23 @@ impl ObjectTemplate {
             visible: def.visible, depth: def.layer_order,
             current_costume: def.current_costume, rotation_style: def.rotation_style.clone(),
             tags: def.tags.clone(), variables: def.variables.clone(),
-            costumes: def.costumes.clone(), blocks: def.blocks.clone(),
+            costumes: def.costumes.clone(), animations: def.animations.clone(), blocks: def.blocks.clone(),
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub struct Instance {
-    pub id: u64,
-    pub template_idx: usize,
-    pub template_name: String,
-    pub is_stage: bool,
-    pub hitbox: HitboxConfig,
-    pub hitbox_enabled: bool,
-    pub hitboxes: Vec<NamedHitbox>,
-    pub x: f32,
-    pub y: f32,
-    pub direction: f32,
-    pub size_pct: f32,
-    pub visible: bool,
-    pub depth: i32,
-    pub alpha: f32,
-    pub scale_x: f32,
-    pub scale_y: f32,
-    pub blend_mode: crate::draw_2d::BlendMode,
-    pub tint: [f32; 3],
-    pub flash_color: [f32; 3],
-    pub flash_amount: f32,
-    pub flash_timer: f32,
-    pub flash_duration: f32,
-    pub nine_slice: Option<crate::nineslice::NineSlice>,
-    pub current_costume: usize,
-    pub rotation_style: String,
-    pub tags: Vec<String>,
-    pub variables: VarStore,
-    pub parent_id: Option<u64>,
-    pub local_offset: (f32, f32),
-    pub inherit_rotation: bool,
-    pub destroy_with_parent: bool,
-    pub create_event_fired: bool,
-    pub last_event_data: Value,
-    pub last_event_return: Value,
-    pub last_move_collided: bool,
-    pub last_raycast: Option<crate::physics_ext::RaycastHit>,
+    pub id: u64, pub template_idx: usize, pub template_name: String, pub is_stage: bool,
+    pub hitbox: HitboxConfig, pub hitbox_enabled: bool, pub hitboxes: Vec<NamedHitbox>,
+    pub x: f32, pub y: f32, pub direction: f32, pub size_pct: f32, pub visible: bool, pub depth: i32,
+    pub alpha: f32, pub scale_x: f32, pub scale_y: f32, pub blend_mode: crate::draw_2d::BlendMode,
+    pub tint: [f32; 3], pub flash_color: [f32; 3], pub flash_amount: f32, pub flash_timer: f32, pub flash_duration: f32,
+    pub nine_slice: Option<crate::nineslice::NineSlice>, pub current_costume: usize, pub anim: AnimState,
+    pub rotation_style: String, pub tags: Vec<String>, pub variables: VarStore,
+    pub parent_id: Option<u64>, pub local_offset: (f32, f32), pub inherit_rotation: bool, pub destroy_with_parent: bool,
+    pub create_event_fired: bool, pub last_event_data: Value, pub last_event_return: Value,
+    pub last_move_collided: bool, pub last_raycast: Option<crate::physics_ext::RaycastHit>,
 }
 
 impl Instance {
@@ -89,9 +52,9 @@ impl Instance {
             size_pct: tpl.size_pct, visible: tpl.visible, depth: tpl.depth,
             alpha: 1.0, scale_x: 1.0, scale_y: 1.0, blend_mode: crate::draw_2d::BlendMode::Normal, tint: [1.0, 1.0, 1.0],
             flash_color: [1.0, 1.0, 1.0], flash_amount: 0.0, flash_timer: 0.0, flash_duration: 0.0,
-            nine_slice: None, current_costume: tpl.current_costume, rotation_style: tpl.rotation_style.clone(),
-            tags: tpl.tags.clone(), variables: VarStore::from(tpl.variables.clone()),
-            parent_id: None, local_offset: (0.0, 0.0),
+            nine_slice: None, current_costume: tpl.current_costume, anim: AnimState::default(),
+            rotation_style: tpl.rotation_style.clone(), tags: tpl.tags.clone(),
+            variables: VarStore::from(tpl.variables.clone()), parent_id: None, local_offset: (0.0, 0.0),
             inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
             last_event_data: Value::Null, last_event_return: Value::Null,
             last_move_collided: false, last_raycast: None,

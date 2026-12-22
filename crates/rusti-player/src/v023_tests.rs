@@ -53,7 +53,7 @@ fn make_sprite(name: &str, x: f32, y: f32, hb: HitboxConfig, tags: &[&str], bloc
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
-        costumes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(),
         blocks: parse_blocks(blocks),
         nodes: Vec::new(),
     }

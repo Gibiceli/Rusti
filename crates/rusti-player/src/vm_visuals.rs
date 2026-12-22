@@ -93,6 +93,55 @@ pub fn compute_sprite_quad_fast(
     )
 }
 
+/// Computes a sprite quad for an atlas/strip frame with arbitrary 4-corner UVs and `+Y up` trim offset.
+/// Scales and rotates `trim_offset_local` alongside the sprite to prevent jitter on flip/rotation.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_sprite_quad_with_uv(
+    draw_size: (f32, f32),
+    trim_offset_local: (f32, f32),
+    uv_corners: [[f32; 2]; 4],
+    size_pct: f32,
+    scale_x: f32,
+    scale_y: f32,
+    flip_x_lr: bool,
+    screen_x: f32,
+    screen_y: f32,
+    angle_rad: f32,
+    cam_scale: f32,
+    base_scale: f32,
+) -> [(f32, f32, f32, f32); 4] {
+    let base = (size_pct / 100.0) * cam_scale * base_scale;
+    let sx = base * scale_x * if flip_x_lr { -1.0 } else { 1.0 };
+    let sy = base * scale_y;
+    let (ox, oy) = (trim_offset_local.0, -trim_offset_local.1);
+    let (hw, hh) = (draw_size.0 * 0.5, draw_size.1 * 0.5);
+    let [uv0, uv1, uv2, uv3] = uv_corners;
+    if angle_rad == 0.0 {
+        let x0 = screen_x + (ox - hw) * sx;
+        let x1 = screen_x + (ox + hw) * sx;
+        let y0 = screen_y + (oy - hh) * sy;
+        let y1 = screen_y + (oy + hh) * sy;
+        return [
+            (x0, y0, uv0[0], uv0[1]),
+            (x1, y0, uv1[0], uv1[1]),
+            (x1, y1, uv2[0], uv2[1]),
+            (x0, y1, uv3[0], uv3[1]),
+        ];
+    }
+    let (sin, cos) = angle_rad.sin_cos();
+    let map = |lx: f32, ly: f32, uv: [f32; 2]| {
+        let rx = lx * sx;
+        let ry = ly * sy;
+        (screen_x + rx * cos - ry * sin, screen_y + rx * sin + ry * cos, uv[0], uv[1])
+    };
+    [
+        map(ox - hw, oy - hh, uv0),
+        map(ox + hw, oy - hh, uv1),
+        map(ox + hw, oy + hh, uv2),
+        map(ox - hw, oy + hh, uv3),
+    ]
+}
+
 impl RustiEngine {
     pub(crate) fn step_visual_timers(&mut self, dt: f32) {
         for inst in self.pool.items.values_mut() {

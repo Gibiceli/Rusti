@@ -167,7 +167,8 @@ impl RustiEngine {
             }
             "motion_ifonedgebounce" => {
                 let res = self.pool.items.get(&inst_id).and_then(|sp| {
-                    physics::bounce_off_edge(sp.x, sp.y, sp.direction, sp.size_pct, &sp.hitbox, self.stage_w, self.stage_h)
+                    let hb = physics::effective_hitbox_for_instance(sp);
+                    physics::bounce_off_edge(sp.x, sp.y, sp.direction, sp.size_pct, &hb, self.stage_w, self.stage_h)
                 });
                 if let (Some((nx, ny, ndir)), Some(sp)) = (res, self.pool.items.get_mut(&inst_id)) {
                     sp.x = nx;
@@ -284,6 +285,7 @@ impl RustiEngine {
 
             _ => {
                 if !self.try_exec_visual_command(inst_id, opcode, inputs)
+                    && !self.try_exec_anim_command(inst_id, tpl_idx, opcode, inputs)
                     && !self.try_exec_draw_command(inst_id, opcode, inputs)
                     && !self.try_exec_text_command(inst_id, opcode, inputs)
                     && !self.try_exec_surface_command(inst_id, opcode, inputs)

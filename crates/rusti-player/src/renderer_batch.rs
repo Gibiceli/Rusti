@@ -149,7 +149,7 @@ impl BatchList {
         self.record_batch(key, blend_mode, vert_start, 6);
     }
 
-    /// Emite un quad de sprite simple usando métricas cacheadas `CostumeMetrics` (100% headless).
+    /// Emite un quad de sprite usando métricas cacheadas `CostumeMetrics` y UVs opcionales de atlas/strip (100% headless).
     #[allow(clippy::too_many_arguments)]
     pub fn push_costumed_instance_quad(
         &mut self,
@@ -165,11 +165,20 @@ impl BatchList {
         if inst.is_stage || !inst.visible || inst.alpha <= 0.001 || !metrics.has_texture {
             return false;
         }
-        let quad = crate::vm_visuals::compute_sprite_quad_fast(
-            metrics.world_w, metrics.world_h, metrics.pivot_x, metrics.pivot_y,
-            inst.size_pct, inst.scale_x, inst.scale_y, flip_x_lr,
-            screen_x, screen_y, angle_rad, cam_scale, base_scale,
-        );
+        let quad = if let Some(frame) = inst.anim.active_atlas_frame {
+            let p = crate::animation::compute_atlas_frame_quad_params(metrics.tex_w, metrics.tex_h, frame);
+            crate::vm_visuals::compute_sprite_quad_with_uv(
+                p.draw_size, p.trim_offset_local, p.uv_corners,
+                inst.size_pct, inst.scale_x, inst.scale_y, flip_x_lr,
+                screen_x, screen_y, angle_rad, cam_scale, base_scale,
+            )
+        } else {
+            crate::vm_visuals::compute_sprite_quad_fast(
+                metrics.world_w, metrics.world_h, metrics.pivot_x, metrics.pivot_y,
+                inst.size_pct, inst.scale_x, inst.scale_y, flip_x_lr,
+                screen_x, screen_y, angle_rad, cam_scale, base_scale,
+            )
+        };
         self.push_quad(
             BatchTextureKey::Sprite(inst.template_idx, inst.current_costume), inst.blend_mode, quad,
             inst.tint, inst.alpha, inst.flash_color, inst.flash_amount,

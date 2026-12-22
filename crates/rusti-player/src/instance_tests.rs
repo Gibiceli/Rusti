@@ -34,7 +34,7 @@ fn make_sprite(
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables,
-        costumes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(),
         blocks: parse_blocks_json(blocks),
         nodes: Vec::new(),
     }

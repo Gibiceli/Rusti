@@ -1,45 +1,16 @@
-pub mod audio;
-mod audio_async;
-mod audio_track;
-pub mod bitmap_font_data;
-pub mod bitmap_text;
-pub mod bytecode;
-mod bytecode_compiler;
-mod bytecode_expr;
-mod bytecode_vm;
-pub mod costume;
-pub mod costume_metrics;
-mod costume_svg;
-pub mod draw_2d;
-pub mod draw_gui;
-pub mod input;
-pub mod instances;
-pub mod nineslice;
-pub mod nodes;
-pub mod perf_stats;
-pub mod physics;
-pub mod physics_ext;
-pub mod project;
-pub mod project_types;
-pub mod raycast;
-pub mod renderer_batch;
-pub mod sounds;
-pub mod surfaces;
-pub mod tilemap;
-pub mod vm;
-mod vm_api;
-mod vm_collections;
-mod vm_control;
-mod vm_eval;
-mod vm_events;
-mod vm_exec;
-mod vm_helpers;
-mod vm_math;
-mod vm_procedures;
-mod vm_sound;
-mod vm_text;
-pub mod vm_visuals;
-mod vm_world_ops;
+pub mod animation;
+pub mod atlas_xml;
+pub mod audio; mod audio_async; mod audio_track;
+pub mod bitmap_font_data; pub mod bitmap_text;
+pub mod bytecode; mod bytecode_compiler; mod bytecode_expr; mod bytecode_vm;
+pub mod costume; pub mod costume_metrics; mod costume_svg;
+pub mod draw_2d; pub mod draw_gui; pub mod input; pub mod instances;
+pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod physics_ext;
+pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
+pub mod sounds; pub mod surfaces; pub mod tilemap;
+pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
+mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_procedures;
+mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 
 #[cfg(feature = "gui")] pub mod player_hud;
 #[cfg(feature = "gui")] pub mod renderer;
@@ -49,8 +20,9 @@ mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.3.7";
+pub const RUSTI_VERSION: &str = "v0.4.1";
 
+pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
 pub use bitmap_font_data::{default_font, BitmapFont};
 pub use bitmap_text::{build_text_quads, measure_text, TextAlign, TextDraw, TextQuad};
@@ -86,6 +58,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v035_tests;
 #[cfg(test)] mod v036_tests;
 #[cfg(test)] mod v037_tests;
+#[cfg(test)] mod v041_tests;
 
 #[cfg(test)]
 mod tests {
@@ -147,6 +120,7 @@ mod tests {
             rotation_style: "all around".to_string(),
             variables: HashMap::new(),
             costumes: Vec::new(),
+            animations: Vec::new(),
             blocks,
             nodes: Vec::new(),
         };

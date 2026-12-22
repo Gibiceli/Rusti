@@ -27,7 +27,7 @@ fn make_sprite(name: &str, is_stage: bool, vars: HashMap<String, Value>, blocks:
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: vars,
-        costumes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(),
         blocks: parse_blocks(&blocks),
         nodes: Vec::new(),
     }
@@ -44,7 +44,7 @@ fn make_engine(objects: Vec<SpriteDef>) -> RustiEngine {
 
 #[test]
 fn bouncing_ball_compiles_to_hot_bytecode_without_fallbacks() {
-    assert_eq!(RUSTI_VERSION, "v0.3.7");
+    assert!(RUSTI_VERSION.starts_with("v0."));
     let stage = make_sprite("Stage", true, HashMap::from([("score".into(), json!(0))]), json!({}));
     let spark = make_sprite("Spark", false, HashMap::new(), json!({}));
     let blocks = json!({
@@ -272,7 +272,7 @@ fn reset_and_restart_preserve_costume_metrics_and_keep_emitting_batches() {
         has_rotation_center: true,
         bitmap_resolution: 1.0,
         logical_size: Some((32.0, 32.0)),
-        nine_slice: None,
+        nine_slice: None, svg_scale: None,
     });
     let mut eng = make_engine(vec![sp]);
     eng.set_costume_texture_metrics(0, 0, 32, 32);

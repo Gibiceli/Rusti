@@ -64,6 +64,8 @@ pub fn probe_costume_logical_size(
 pub struct CostumeMetrics {
     pub world_w: f32,
     pub world_h: f32,
+    pub tex_w: f32,
+    pub tex_h: f32,
     pub pivot_x: f32,
     pub pivot_y: f32,
     pub has_texture: bool,
@@ -73,9 +75,12 @@ pub struct CostumeMetrics {
 impl CostumeMetrics {
     pub fn from_costume(cref: &CostumeRef, tex_size: Option<(f32, f32)>, has_texture: bool) -> Self {
         let (world_w, world_h, pivot_x, pivot_y) = costume_world_metrics(cref, tex_size);
+        let (tex_w, tex_h) = tex_size.unwrap_or((world_w, world_h));
         Self {
             world_w,
             world_h,
+            tex_w: tex_w.max(1.0),
+            tex_h: tex_h.max(1.0),
             pivot_x,
             pivot_y,
             has_texture,

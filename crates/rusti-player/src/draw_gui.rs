@@ -81,6 +81,41 @@ pub mod gl_draw {
         Some((key, Arc::clone(raw), verts))
     }
 
+    /// Shared texture loading & metrics sync for `rusti-player` and `rusti-editor/src/viewport.rs`.
+    pub fn sync_project_costume_textures(
+        ctx: &eframe::egui::Context,
+        engine: &mut crate::vm::RustiEngine,
+        textures: &mut HashMap<(usize, usize), TextureHandle>,
+        raw_images: &mut HashMap<(usize, usize), Arc<RawSpriteImage>>,
+        textures_loaded: &mut bool,
+        tex_prefix: &str,
+    ) {
+        if *textures_loaded {
+            let missing: Vec<((usize, usize), usize, usize)> = raw_images
+                .iter()
+                .filter(|((si, ci), _)| !engine.costume_metrics.get(*si).and_then(|v| v.get(*ci)).is_some_and(|m| m.has_texture))
+                .map(|(k, img)| (*k, img.width, img.height))
+                .collect();
+            for ((si, ci), w, h) in missing { engine.set_costume_texture_metrics(si, ci, w, h); }
+            return;
+        }
+        *textures_loaded = true;
+        let opts = if engine.smooth_textures { eframe::egui::TextureOptions::LINEAR } else { eframe::egui::TextureOptions::NEAREST };
+        let mut updates = Vec::new();
+        for (si, def) in engine.project.objects.iter().enumerate() {
+            for (ci, c) in def.costumes.iter().enumerate() {
+                if def.is_stage && !c.full_path.is_file() { continue; }
+                let img = crate::costume::load_costume_image_scaled(&c.full_path, &c.data_format, c.svg_scale);
+                updates.push((si, ci, img.width, img.height));
+                let color_img = eframe::egui::ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
+                let tex = ctx.load_texture(format!("{}_{}_{}_{}", tex_prefix, def.name, ci, c.name), color_img, opts);
+                textures.insert((si, ci), tex);
+                raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
+            }
+        }
+        for (si, ci, w, h) in updates { engine.set_costume_texture_metrics(si, ci, w, h); }
+    }
+
     pub(crate) fn build_sprite_at_view_quad(
         x: f32, y: f32, w: f32, h: f32, view: StageCameraView,
     ) -> Option<[(f32, f32, f32, f32); 4]> {

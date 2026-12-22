@@ -1,9 +1,6 @@
-use eframe::egui::{
-    self, Color32, ColorImage, Mesh, Pos2, Rect, RichText, Shape, Stroke, TextureHandle,
-    TextureOptions, Ui, Vec2,
-};
-use rusti_player::costume::{load_costume_image, parse_hex_color};
-use rusti_player::draw_gui::gl_draw::SceneRenderAssets;
+use eframe::egui::{self, Color32, Mesh, Pos2, Rect, RichText, Shape, Stroke, TextureHandle, Ui, Vec2};
+use rusti_player::costume::parse_hex_color;
+use rusti_player::draw_gui::gl_draw::{sync_project_costume_textures, SceneRenderAssets};
 use rusti_player::perf_stats::PerfStats;
 use rusti_player::physics::{self, HitboxShape};
 use rusti_player::renderer_batch::SceneBatchScratch;
@@ -76,48 +73,16 @@ impl StageViewport {
         self.perf.reset();
     }
 
+    pub fn reload_textures_now(&mut self, ctx: &egui::Context) {
+        self.textures.clear();
+        self.raw_images.clear();
+        SpriteGlCache::request_clear(&self.gl_cache);
+        self.textures_loaded = false;
+        self.ensure_textures(ctx);
+    }
+
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
-        if self.textures_loaded {
-            let missing: Vec<((usize, usize), usize, usize)> = self
-                .raw_images
-                .iter()
-                .filter(|((si, ci), _)| {
-                    !self
-                        .engine
-                        .costume_metrics
-                        .get(*si)
-                        .and_then(|v| v.get(*ci))
-                        .is_some_and(|m| m.has_texture)
-                })
-                .map(|(k, img)| (*k, img.width, img.height))
-                .collect();
-            for ((si, ci), w, h) in missing {
-                self.engine.set_costume_texture_metrics(si, ci, w, h);
-            }
-            return;
-        }
-        self.textures_loaded = true;
-        let opts = if self.engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
-        let mut metric_updates = Vec::new();
-        for (si, def) in self.engine.project.objects.iter().enumerate() {
-            for (ci, c) in def.costumes.iter().enumerate() {
-                if def.is_stage && !c.full_path.is_file() {
-                    continue;
-                }
-                let img = load_costume_image(&c.full_path, &c.data_format);
-                metric_updates.push((si, ci, img.width, img.height));
-                let color_img =
-                    ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
-                let tex = ctx.load_texture(
-                    format!("ed_tex_{}_{}_{}", def.name, ci, c.name),
-                    color_img,
-                    opts,
-                );
-                self.textures.insert((si, ci), tex);
-                self.raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
-            }
-        }
-        for (si, ci, w, h) in metric_updates { self.engine.set_costume_texture_metrics(si, ci, w, h); }
+        sync_project_costume_textures(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.textures_loaded, "ed_tex");
     }
 
     pub fn first_costume_texture(&self, si: usize) -> Option<&TextureHandle> {
@@ -304,8 +269,10 @@ impl StageViewport {
             None => (true, &[]),
         };
         let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
+        let eff_hb = inst.map(physics::effective_hitbox_for_instance);
+        let primary_ref = eff_hb.as_deref().unwrap_or(&sp.hitbox);
         let active = physics::active_hitboxes_world(
-            sp.x, sp.y, sp.size, &sp.hitbox, primary_en && show_primary, extras,
+            sp.x, sp.y, sp.size, primary_ref, primary_en && show_primary, extras,
         );
         for (name, is_primary, is_trigger, hw) in active {
             if !is_primary && !self.show_all_hitboxes && !extras.iter().any(|h| h.name == name && h.config.debug_visible) {

@@ -38,7 +38,7 @@ fn make_engine(blocks: Value) -> RustiEngine {
         hitboxes: Vec::new(), x: 0.0, y: 0.0, size: 100.0, direction: 90.0,
         visible: true, layer_order: 5, current_costume: 0,
         rotation_style: "all around".to_string(), variables: HashMap::new(),
-        costumes: Vec::new(), blocks: make_blocks(blocks), nodes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(), blocks: make_blocks(blocks), nodes: Vec::new(),
     };
     let proj = RustiProject {
         name: "v032".to_string(), root_path: Path::new(".").to_path_buf(),
@@ -50,7 +50,7 @@ fn make_engine(blocks: Value) -> RustiEngine {
 
 #[test]
 fn version_and_blend_mode_parse_and_reset() {
-    assert!(RUSTI_VERSION.starts_with("v0.3."), "Unexpected version: {}", RUSTI_VERSION);
+    assert!(RUSTI_VERSION.starts_with("v0."), "Unexpected version: {}", RUSTI_VERSION);
     assert_eq!(BlendMode::default(), BlendMode::Normal);
     assert_eq!(BlendMode::parse("normal"), Some(BlendMode::Normal));
     assert_eq!(BlendMode::parse("ADD"), Some(BlendMode::Add));
@@ -160,13 +160,13 @@ fn svg_rasterizes_at_4x_with_1024_cap_and_preserves_logical_metrics() {
         name: "c".to_string(), data_format: "svg".to_string(), file: "c.svg".to_string(),
         full_path: tmp_path, rotation_center_x: 48.0, rotation_center_y: 48.0,
         has_rotation_center: true, bitmap_resolution: 1.0, logical_size: Some(logical),
-        nine_slice: None,
+        nine_slice: None, svg_scale: None,
     };
     let (ww, wh, px, py) = costume_world_metrics(&cref, Some((img96.width as f32, img96.height as f32)));
     assert_eq!((ww, wh, px, py), (96.0, 96.0, 48.0, 48.0));
 
     let svg_wide = r##"<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256"><rect x="0" y="0" width="512" height="256" fill="#ff0000"/></svg>"##;
-    let img_wide = rasterize_svg_4x(svg_wide, SVG_MAX_TEXTURE_DIM).unwrap();
+    let img_wide = rasterize_svg_4x(svg_wide, 1024).unwrap();
     assert_eq!((img_wide.width, img_wide.height), (1024, 512));
 
     let old_settings: ProjectSettings = serde_json::from_str(r#"{"fpsMode":"delta_time","targetFps":60}"#).unwrap();

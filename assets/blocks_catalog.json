@@ -33,262 +33,3626 @@
     }
   },
   "categories": [
-    { "id": "events", "name": "Eventos", "color": "#FFBF00", "colorSecondary": "#CC9900" },
-    { "id": "instances", "name": "Instancias", "color": "#D65C8A", "colorSecondary": "#A83D66" },
-    { "id": "control", "name": "Control", "color": "#FFAB19", "colorSecondary": "#CF8B17" },
-    { "id": "motion", "name": "Movimiento", "color": "#4C97FF", "colorSecondary": "#3373CC" },
-    { "id": "looks", "name": "Apariencia", "color": "#9966FF", "colorSecondary": "#774DCB" },
-    { "id": "draw", "name": "Dibujo / GUI", "color": "#00BFA5", "colorSecondary": "#008E76" },
-    { "id": "sound", "name": "Sonido", "color": "#CF63CF", "colorSecondary": "#A63FA6" },
-    { "id": "sensing", "name": "Sensores", "color": "#5CB1D6", "colorSecondary": "#2E8EB8" },
-    { "id": "operators", "name": "Operadores", "color": "#59C059", "colorSecondary": "#389438" },
-    { "id": "variables", "name": "Variables", "color": "#FF8C1A", "colorSecondary": "#DB6E00" },
-    { "id": "data", "name": "Datos", "color": "#E66C37", "colorSecondary": "#B84F22" },
-    { "id": "myblocks", "name": "Mis Bloques", "color": "#FF6680", "colorSecondary": "#CC4C63" },
-    { "id": "camera", "name": "Cámara", "color": "#3D7A74", "colorSecondary": "#264E4A" },
-    { "id": "tilemap", "name": "Tilemap", "color": "#5C8D76", "colorSecondary": "#3A5F4E" },
-    { "id": "deltatime", "name": "Tiempo (DT)", "color": "#6F7F56", "colorSecondary": "#475236" }
+    {
+      "id": "events",
+      "name": "Eventos",
+      "color": "#FFBF00",
+      "colorSecondary": "#CC9900"
+    },
+    {
+      "id": "instances",
+      "name": "Instancias",
+      "color": "#D65C8A",
+      "colorSecondary": "#A83D66"
+    },
+    {
+      "id": "control",
+      "name": "Control",
+      "color": "#FFAB19",
+      "colorSecondary": "#CF8B17"
+    },
+    {
+      "id": "motion",
+      "name": "Movimiento",
+      "color": "#4C97FF",
+      "colorSecondary": "#3373CC"
+    },
+    {
+      "id": "looks",
+      "name": "Apariencia",
+      "color": "#9966FF",
+      "colorSecondary": "#774DCB"
+    },
+    {
+      "id": "draw",
+      "name": "Dibujo / GUI",
+      "color": "#00BFA5",
+      "colorSecondary": "#008E76"
+    },
+    {
+      "id": "sound",
+      "name": "Sonido",
+      "color": "#CF63CF",
+      "colorSecondary": "#A63FA6"
+    },
+    {
+      "id": "sensing",
+      "name": "Sensores",
+      "color": "#5CB1D6",
+      "colorSecondary": "#2E8EB8"
+    },
+    {
+      "id": "operators",
+      "name": "Operadores",
+      "color": "#59C059",
+      "colorSecondary": "#389438"
+    },
+    {
+      "id": "variables",
+      "name": "Variables",
+      "color": "#FF8C1A",
+      "colorSecondary": "#DB6E00"
+    },
+    {
+      "id": "data",
+      "name": "Datos",
+      "color": "#E66C37",
+      "colorSecondary": "#B84F22"
+    },
+    {
+      "id": "myblocks",
+      "name": "Mis Bloques",
+      "color": "#FF6680",
+      "colorSecondary": "#CC4C63"
+    },
+    {
+      "id": "camera",
+      "name": "Cámara",
+      "color": "#3D7A74",
+      "colorSecondary": "#264E4A"
+    },
+    {
+      "id": "tilemap",
+      "name": "Tilemap",
+      "color": "#5C8D76",
+      "colorSecondary": "#3A5F4E"
+    },
+    {
+      "id": "deltatime",
+      "name": "Tiempo (DT)",
+      "color": "#6F7F56",
+      "colorSecondary": "#475236"
+    }
   ],
   "blocks": [
-    { "opcode": "event_whenflagclicked", "category": "events", "shape": "hat", "label": "al hacer clic en bandera verde", "inputs": [] },
-    { "opcode": "event_on_create", "category": "events", "shape": "hat", "label": "al crearse", "inputs": [] },
-    { "opcode": "event_on_step", "category": "events", "shape": "hat", "label": "en cada paso", "inputs": [] },
-    { "opcode": "event_on_draw_gui", "category": "events", "shape": "hat", "label": "al dibujar GUI", "inputs": [] },
-    { "opcode": "event_on_destroy", "category": "events", "shape": "hat", "label": "al destruirse", "inputs": [] },
-    { "opcode": "event_whenkeypressed", "category": "events", "shape": "hat", "label": "al presionar tecla [KEY_OPTION]", "inputs": [{ "name": "KEY_OPTION", "kind": "field", "default": "space" }] },
-    { "opcode": "event_whenthisspriteclicked", "category": "events", "shape": "hat", "label": "al hacer clic en este objeto", "inputs": [] },
-    { "opcode": "event_whenbroadcastreceived", "category": "events", "shape": "hat", "label": "al recibir [BROADCAST_OPTION]", "inputs": [{ "name": "BROADCAST_OPTION", "kind": "field", "default": "mensaje1" }] },
-    { "opcode": "event_broadcast", "category": "events", "shape": "stack", "label": "enviar [BROADCAST_INPUT]", "inputs": [{ "name": "BROADCAST_INPUT", "kind": "string", "default": "mensaje1" }] },
-    { "opcode": "event_broadcastandwait", "category": "events", "shape": "stack", "label": "enviar [BROADCAST_INPUT] y esperar", "inputs": [{ "name": "BROADCAST_INPUT", "kind": "string", "default": "mensaje1" }] },
-    { "opcode": "event_broadcast_data", "category": "events", "shape": "stack", "label": "emitir [EVENT] con datos [DATA]", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "DATA", "kind": "string", "default": "" }] },
-    { "opcode": "event_broadcast_to", "category": "events", "shape": "stack", "label": "emitir [EVENT] a [TARGET] con datos [DATA]", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "TARGET", "kind": "string", "default": "" }, { "name": "DATA", "kind": "string", "default": "" }] },
-    { "opcode": "event_broadcast_wait_v2", "category": "events", "shape": "stack", "label": "emitir [EVENT] y esperar", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }] },
-    { "opcode": "event_broadcast_data_wait", "category": "events", "shape": "stack", "label": "emitir [EVENT] con datos [DATA] y esperar", "inputs": [{ "name": "EVENT", "kind": "string", "default": "mensaje1" }, { "name": "DATA", "kind": "string", "default": "" }] },
-    { "opcode": "event_return", "category": "events", "shape": "cap", "label": "devolver [VALUE]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "0" }] },
-    { "opcode": "event_received_data", "category": "events", "shape": "reporter", "label": "datos recibidos", "inputs": [] },
-    { "opcode": "event_last_return", "category": "events", "shape": "reporter", "label": "valor devuelto", "inputs": [] },
-
-    { "opcode": "instance_create", "category": "instances", "shape": "stack", "label": "crear instancia de [OBJECT] en x: [X] y: [Y]", "inputs": [{ "name": "OBJECT", "kind": "menu", "default": "" }, { "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "instance_last_created", "category": "instances", "shape": "reporter", "label": "última instancia creada", "inputs": [] },
-    { "opcode": "instance_destroy", "category": "instances", "shape": "stack", "label": "destruir instancia [ID]", "inputs": [{ "name": "ID", "kind": "string", "default": "esta" }] },
-    { "opcode": "instance_set_depth", "category": "instances", "shape": "stack", "label": "fijar profundidad (depth) a [DEPTH]", "inputs": [{ "name": "DEPTH", "kind": "number", "default": "0" }] },
-    { "opcode": "instance_add_tag", "category": "instances", "shape": "stack", "label": "añadir tag [TAG]", "inputs": [{ "name": "TAG", "kind": "string", "default": "enemigo" }] },
-    { "opcode": "instance_remove_tag", "category": "instances", "shape": "stack", "label": "quitar tag [TAG]", "inputs": [{ "name": "TAG", "kind": "string", "default": "enemigo" }] },
-    { "opcode": "instance_set_parent", "category": "instances", "shape": "stack", "label": "fijar padre a [PARENT_ID] offset x: [OFFSET_X] y: [OFFSET_Y] heredar rotación: [INHERIT_ROT] destruir con padre: [DESTROY_WITH_PARENT]", "inputs": [{ "name": "PARENT_ID", "kind": "number", "default": "0" }, { "name": "OFFSET_X", "kind": "number", "default": "0" }, { "name": "OFFSET_Y", "kind": "number", "default": "0" }, { "name": "INHERIT_ROT", "kind": "string", "default": "true" }, { "name": "DESTROY_WITH_PARENT", "kind": "string", "default": "true" }] },
-    { "opcode": "instance_detach_parent", "category": "instances", "shape": "stack", "label": "desvincular padre", "inputs": [] },
-    { "opcode": "instance_my_id", "category": "instances", "shape": "reporter", "label": "mi ID", "inputs": [] },
-    { "opcode": "instance_exists", "category": "instances", "shape": "boolean", "label": "¿existe instancia [ID]?", "inputs": [{ "name": "ID", "kind": "number", "default": "1" }] },
-    { "opcode": "instance_count", "category": "instances", "shape": "reporter", "label": "cantidad de instancias de [OBJECT]", "inputs": [{ "name": "OBJECT", "kind": "menu", "default": "" }] },
-    { "opcode": "instance_has_tag", "category": "instances", "shape": "boolean", "label": "¿tiene tag [TAG]?", "inputs": [{ "name": "TAG", "kind": "string", "default": "enemigo" }] },
-
-    { "opcode": "control_forever", "category": "control", "shape": "c_block", "label": "por siempre", "inputs": [{ "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_repeat", "category": "control", "shape": "c_block", "label": "repetir [TIMES]", "inputs": [{ "name": "TIMES", "kind": "number", "default": "10" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_repeat_until", "category": "control", "shape": "c_block", "label": "repetir hasta que [CONDITION]", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_while", "category": "control", "shape": "c_block", "label": "mientras [CONDITION]", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_for", "category": "control", "shape": "c_block", "label": "para [VAR] de [FROM] a [TO]", "inputs": [{ "name": "VAR", "kind": "string", "default": "i" }, { "name": "FROM", "kind": "number", "default": "1" }, { "name": "TO", "kind": "number", "default": "10" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_all_at_once", "category": "control", "shape": "c_block", "label": "todo de una vez", "inputs": [{ "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_if", "category": "control", "shape": "c_block", "label": "si [CONDITION] entonces", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }] },
-    { "opcode": "control_if_else", "category": "control", "shape": "c_else", "label": "si [CONDITION] entonces / si no", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }, { "name": "SUBSTACK2", "kind": "substack", "default": "" }] },
-    { "opcode": "control_if_else_if", "category": "control", "shape": "c_multi", "label": "si [CONDITION] entonces", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "SUBSTACK", "kind": "substack", "default": "" }, { "name": "CONDITION_1", "kind": "boolean", "default": "" }, { "name": "SUBSTACK_1", "kind": "substack", "default": "" }, { "name": "SUBSTACK_ELSE", "kind": "substack", "default": "" }] },
-    { "opcode": "control_switch", "category": "control", "shape": "c_multi", "label": "según [VALUE]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "1" }, { "name": "CASE_1", "kind": "string", "default": "1" }, { "name": "SUBSTACK_1", "kind": "substack", "default": "" }, { "name": "SUBSTACK_DEFAULT", "kind": "substack", "default": "" }] },
-    { "opcode": "control_wait", "category": "control", "shape": "stack", "label": "esperar [DURATION] segs", "inputs": [{ "name": "DURATION", "kind": "number", "default": "1" }] },
-    { "opcode": "control_wait_until", "category": "control", "shape": "stack", "label": "esperar hasta que [CONDITION]", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }] },
-    { "opcode": "control_break", "category": "control", "shape": "cap", "label": "salir del bucle", "inputs": [] },
-    { "opcode": "control_continue", "category": "control", "shape": "cap", "label": "siguiente iteración", "inputs": [] },
-    { "opcode": "control_stop", "category": "control", "shape": "cap", "label": "detener [STOP_OPTION]", "inputs": [{ "name": "STOP_OPTION", "kind": "field", "default": "this script" }] },
-
-    { "opcode": "motion_movesteps", "category": "motion", "shape": "stack", "label": "mover [STEPS] pasos", "inputs": [{ "name": "STEPS", "kind": "number", "default": "10" }] },
-    { "opcode": "motion_turnright", "category": "motion", "shape": "stack", "label": "girar derecha [DEGREES] grados", "inputs": [{ "name": "DEGREES", "kind": "number", "default": "15" }] },
-    { "opcode": "motion_turnleft", "category": "motion", "shape": "stack", "label": "girar izquierda [DEGREES] grados", "inputs": [{ "name": "DEGREES", "kind": "number", "default": "15" }] },
-    { "opcode": "motion_gotoxy", "category": "motion", "shape": "stack", "label": "ir a x: [X] y: [Y]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "motion_changexby", "category": "motion", "shape": "stack", "label": "sumar a x [DX]", "inputs": [{ "name": "DX", "kind": "number", "default": "10" }] },
-    { "opcode": "motion_setx", "category": "motion", "shape": "stack", "label": "fijar x a [X]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }] },
-    { "opcode": "motion_changeyby", "category": "motion", "shape": "stack", "label": "sumar a y [DY]", "inputs": [{ "name": "DY", "kind": "number", "default": "10" }] },
-    { "opcode": "motion_sety", "category": "motion", "shape": "stack", "label": "fijar y a [Y]", "inputs": [{ "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "motion_pointindirection", "category": "motion", "shape": "stack", "label": "apuntar en dirección [DIRECTION]", "inputs": [{ "name": "DIRECTION", "kind": "angle", "default": "90" }] },
-    { "opcode": "motion_ifonedgebounce", "category": "motion", "shape": "stack", "label": "si toca un borde, rebotar", "inputs": [] },
-    { "opcode": "motion_move_and_collide", "category": "motion", "shape": "stack", "label": "mover y colisionar dx: [DX] dy: [DY] contra [TARGET]", "inputs": [{ "name": "DX", "kind": "number", "default": "0" }, { "name": "DY", "kind": "number", "default": "0" }, { "name": "TARGET", "kind": "string", "default": "solid" }] },
-    { "opcode": "motion_xposition", "category": "motion", "shape": "reporter", "label": "posición en x", "inputs": [] },
-    { "opcode": "motion_yposition", "category": "motion", "shape": "reporter", "label": "posición en y", "inputs": [] },
-    { "opcode": "motion_direction", "category": "motion", "shape": "reporter", "label": "dirección", "inputs": [] },
-
-    { "opcode": "looks_show", "category": "looks", "shape": "stack", "label": "mostrar", "inputs": [] },
-    { "opcode": "looks_hide", "category": "looks", "shape": "stack", "label": "esconder", "inputs": [] },
-    { "opcode": "looks_setsizeto", "category": "looks", "shape": "stack", "label": "fijar tamaño al [SIZE]%", "inputs": [{ "name": "SIZE", "kind": "number", "default": "100" }] },
-    { "opcode": "looks_changesizeby", "category": "looks", "shape": "stack", "label": "cambiar tamaño por [CHANGE]", "inputs": [{ "name": "CHANGE", "kind": "number", "default": "10" }] },
-    { "opcode": "looks_switchcostumeto", "category": "looks", "shape": "stack", "label": "cambiar disfraz a [COSTUME]", "inputs": [{ "name": "COSTUME", "kind": "menu", "default": "dango" }] },
-    { "opcode": "looks_nextcostume", "category": "looks", "shape": "stack", "label": "siguiente disfraz", "inputs": [] },
-    { "opcode": "looks_size", "category": "looks", "shape": "reporter", "label": "tamaño", "inputs": [] },
-    { "opcode": "looks_set_alpha", "category": "looks", "shape": "stack", "label": "fijar opacidad (alpha) a [ALPHA] %", "inputs": [{ "name": "ALPHA", "kind": "number", "default": "100" }] },
-    { "opcode": "looks_alpha", "category": "looks", "shape": "reporter", "label": "opacidad", "inputs": [] },
-    { "opcode": "looks_set_scale_xy", "category": "looks", "shape": "stack", "label": "fijar escala X a [SCALE_X] e Y a [SCALE_Y]", "inputs": [{ "name": "SCALE_X", "kind": "number", "default": "1" }, { "name": "SCALE_Y", "kind": "number", "default": "1" }] },
-    { "opcode": "looks_scale_x", "category": "looks", "shape": "reporter", "label": "escala X", "inputs": [] },
-    { "opcode": "looks_scale_y", "category": "looks", "shape": "reporter", "label": "escala Y", "inputs": [] },
-    { "opcode": "looks_set_tint", "category": "looks", "shape": "stack", "label": "fijar tinte a color [COLOR]", "inputs": [{ "name": "COLOR", "kind": "color", "default": "#FFFFFF" }] },
-    { "opcode": "looks_clear_tint", "category": "looks", "shape": "stack", "label": "quitar tinte", "inputs": [] },
-    { "opcode": "looks_set_flash", "category": "looks", "shape": "stack", "label": "fijar flash [AMOUNT] % color [COLOR]", "inputs": [{ "name": "AMOUNT", "kind": "number", "default": "100" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }] },
-    { "opcode": "looks_trigger_flash", "category": "looks", "shape": "stack", "label": "flash de daño [DURATION] s color [COLOR]", "inputs": [{ "name": "DURATION", "kind": "number", "default": "0.15" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }] },
-    { "opcode": "looks_set_blend_mode", "category": "looks", "shape": "stack", "label": "fijar modo de mezcla [MODE]", "inputs": [{ "name": "MODE", "kind": "menu", "default": "normal" }] },
-    { "opcode": "looks_blend_mode", "category": "looks", "shape": "reporter", "label": "modo de mezcla", "inputs": [] },
-    { "opcode": "looks_set_smooth_textures", "category": "looks", "shape": "stack", "label": "fijar suavizado de textura [SMOOTH]", "inputs": [{ "name": "SMOOTH", "kind": "string", "default": "sí" }] },
-
-    { "opcode": "looks_set_nineslice", "category": "draw", "shape": "stack", "label": "fijar nine-slice izq: [L] der: [R] arr: [T] aba: [B]", "inputs": [{ "name": "L", "kind": "number", "default": "8" }, { "name": "R", "kind": "number", "default": "8" }, { "name": "T", "kind": "number", "default": "8" }, { "name": "B", "kind": "number", "default": "8" }] },
-    { "opcode": "looks_clear_nineslice", "category": "draw", "shape": "stack", "label": "quitar nine-slice", "inputs": [] },
-    { "opcode": "draw_nineslice", "category": "draw", "shape": "stack", "label": "dibujar nine-slice x: [X] y: [Y] ancho: [W] alto: [H]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "W", "kind": "number", "default": "200" }, { "name": "H", "kind": "number", "default": "80" }] },
-    { "opcode": "draw_sprite_at", "category": "draw", "shape": "stack", "label": "dibujar sprite x: [X] y: [Y] ancho: [W] alto: [H]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "W", "kind": "number", "default": "64" }, { "name": "H", "kind": "number", "default": "64" }] },
-    { "opcode": "draw_rect", "category": "draw", "shape": "stack", "label": "dibujar rectángulo x: [X] y: [Y] ancho: [W] alto: [H] color: [COLOR] relleno: [FILLED]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "W", "kind": "number", "default": "60" }, { "name": "H", "kind": "number", "default": "40" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }, { "name": "FILLED", "kind": "string", "default": "sí" }] },
-    { "opcode": "draw_line", "category": "draw", "shape": "stack", "label": "dibujar línea x1: [X1] y1: [Y1] x2: [X2] y2: [Y2] grosor: [THICKNESS] color: [COLOR]", "inputs": [{ "name": "X1", "kind": "number", "default": "0" }, { "name": "Y1", "kind": "number", "default": "0" }, { "name": "X2", "kind": "number", "default": "80" }, { "name": "Y2", "kind": "number", "default": "0" }, { "name": "THICKNESS", "kind": "number", "default": "2" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }] },
-    { "opcode": "draw_circle", "category": "draw", "shape": "stack", "label": "dibujar círculo x: [X] y: [Y] radio: [RADIUS] color: [COLOR] relleno: [FILLED]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "RADIUS", "kind": "number", "default": "24" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }, { "name": "FILLED", "kind": "string", "default": "sí" }] },
-    { "opcode": "draw_triangle", "category": "draw", "shape": "stack", "label": "dibujar triángulo x1: [X1] y1: [Y1] x2: [X2] y2: [Y2] x3: [X3] y3: [Y3] color: [COLOR] relleno: [FILLED]", "inputs": [{ "name": "X1", "kind": "number", "default": "0" }, { "name": "Y1", "kind": "number", "default": "30" }, { "name": "X2", "kind": "number", "default": "-30" }, { "name": "Y2", "kind": "number", "default": "-20" }, { "name": "X3", "kind": "number", "default": "30" }, { "name": "Y3", "kind": "number", "default": "-20" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }, { "name": "FILLED", "kind": "string", "default": "sí" }] },
-    { "opcode": "surface_create", "category": "draw", "shape": "stack", "label": "crear surface [NAME] ancho: [WIDTH] alto: [HEIGHT]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }, { "name": "WIDTH", "kind": "number", "default": "256" }, { "name": "HEIGHT", "kind": "number", "default": "256" }] },
-    { "opcode": "surface_set_target", "category": "draw", "shape": "stack", "label": "fijar destino a surface [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }] },
-    { "opcode": "surface_reset_target", "category": "draw", "shape": "stack", "label": "restaurar destino de dibujo", "inputs": [] },
-    { "opcode": "surface_clear", "category": "draw", "shape": "stack", "label": "limpiar surface [NAME] color: [COLOR] opacidad: [ALPHA] %", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }, { "name": "COLOR", "kind": "color", "default": "#000000" }, { "name": "ALPHA", "kind": "number", "default": "0" }] },
-    { "opcode": "surface_draw", "category": "draw", "shape": "stack", "label": "dibujar surface [NAME] en x: [X] y: [Y]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }, { "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "surface_free", "category": "draw", "shape": "stack", "label": "liberar surface [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }] },
-    { "opcode": "surface_exists", "category": "draw", "shape": "boolean", "label": "¿existe surface [NAME]?", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }] },
-    { "opcode": "surface_width", "category": "draw", "shape": "reporter", "label": "ancho surface [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }] },
-    { "opcode": "surface_height", "category": "draw", "shape": "reporter", "label": "alto surface [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "fx" }] },
-    { "opcode": "draw_text", "category": "draw", "shape": "stack", "label": "dibujar texto [TEXT] x: [X] y: [Y] tamaño: [SIZE] color: [COLOR]", "inputs": [{ "name": "TEXT", "kind": "string", "default": "Hola" }, { "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "SIZE", "kind": "number", "default": "16" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }] },
-    { "opcode": "draw_text_ext", "category": "draw", "shape": "stack", "label": "dibujar texto [TEXT] x: [X] y: [Y] tamaño: [SIZE] color: [COLOR] alinear: [ALIGN] ancho máx: [MAX_WIDTH]", "inputs": [{ "name": "TEXT", "kind": "string", "default": "Hola" }, { "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "SIZE", "kind": "number", "default": "16" }, { "name": "COLOR", "kind": "color", "default": "#FFFFFF" }, { "name": "ALIGN", "kind": "menu", "default": "left" }, { "name": "MAX_WIDTH", "kind": "number", "default": "0" }] },
-    { "opcode": "looks_set_font", "category": "draw", "shape": "stack", "label": "fijar fuente [FONT]", "inputs": [{ "name": "FONT", "kind": "string", "default": "default" }] },
-    { "opcode": "text_measure_width", "category": "draw", "shape": "reporter", "label": "ancho de texto [TEXT] tamaño: [SIZE]", "inputs": [{ "name": "TEXT", "kind": "string", "default": "Hola" }, { "name": "SIZE", "kind": "number", "default": "16" }] },
-    { "opcode": "text_measure_height", "category": "draw", "shape": "reporter", "label": "alto de texto [TEXT] tamaño: [SIZE]", "inputs": [{ "name": "TEXT", "kind": "string", "default": "Hola" }, { "name": "SIZE", "kind": "number", "default": "16" }] },
-
-    { "opcode": "sound_play", "category": "sound", "shape": "stack", "label": "reproducir sonido [SOUND]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "efecto.wav" }] },
-    { "opcode": "sound_play_loop", "category": "sound", "shape": "stack", "label": "reproducir música en bucle [SOUND]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }] },
-    { "opcode": "sound_stop", "category": "sound", "shape": "stack", "label": "detener sonido [SOUND]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "efecto.wav" }] },
-    { "opcode": "sound_stop_all", "category": "sound", "shape": "stack", "label": "detener todos los sonidos", "inputs": [] },
-    { "opcode": "sound_pause", "category": "sound", "shape": "stack", "label": "pausar sonido [SOUND]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }] },
-    { "opcode": "sound_resume", "category": "sound", "shape": "stack", "label": "reanudar sonido [SOUND]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }] },
-    { "opcode": "sound_set_volume", "category": "sound", "shape": "stack", "label": "fijar volumen de [SOUND] a [VOLUME] %", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }, { "name": "VOLUME", "kind": "number", "default": "100" }] },
-    { "opcode": "sound_fade_volume", "category": "sound", "shape": "stack", "label": "fundido de volumen de [SOUND] a [VOLUME] % en [DURATION] s", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }, { "name": "VOLUME", "kind": "number", "default": "0" }, { "name": "DURATION", "kind": "number", "default": "1.0" }] },
-    { "opcode": "sound_set_pitch", "category": "sound", "shape": "stack", "label": "fijar pitch de [SOUND] a [PITCH]", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }, { "name": "PITCH", "kind": "number", "default": "1.0" }] },
-    { "opcode": "sound_track_position", "category": "sound", "shape": "reporter", "label": "posición de pista [SOUND] (s)", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }] },
-    { "opcode": "sound_is_playing", "category": "sound", "shape": "boolean", "label": "¿sonido [SOUND] reproduciéndose?", "inputs": [{ "name": "SOUND", "kind": "menu", "default": "musica.ogg" }] },
-
-    { "opcode": "sensing_keypressed", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] presionada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "space" }] },
-    { "opcode": "sensing_key_just_pressed", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] recién presionada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "space" }] },
-    { "opcode": "sensing_key_just_released", "category": "sensing", "shape": "boolean", "label": "¿tecla [KEY_OPTION] recién soltada?", "inputs": [{ "name": "KEY_OPTION", "kind": "menu", "default": "space" }] },
-    { "opcode": "sensing_collided_last_move", "category": "sensing", "shape": "boolean", "label": "¿colisionó al mover?", "inputs": [] },
-    { "opcode": "sensing_collision_group", "category": "sensing", "shape": "boolean", "label": "¿tocando grupo/tag [TAG]?", "inputs": [{ "name": "TAG", "kind": "string", "default": "enemigo" }] },
-    { "opcode": "sensing_collision_line", "category": "sensing", "shape": "boolean", "label": "raycast desde x1: [X1] y1: [Y1] hasta x2: [X2] y2: [Y2] contra [TARGET]", "inputs": [{ "name": "X1", "kind": "number", "default": "0" }, { "name": "Y1", "kind": "number", "default": "0" }, { "name": "X2", "kind": "number", "default": "100" }, { "name": "Y2", "kind": "number", "default": "0" }, { "name": "TARGET", "kind": "string", "default": "solid" }] },
-    { "opcode": "sensing_raycast_hit_x", "category": "sensing", "shape": "reporter", "label": "raycast golpeó X", "inputs": [] },
-    { "opcode": "sensing_raycast_hit_y", "category": "sensing", "shape": "reporter", "label": "raycast golpeó Y", "inputs": [] },
-    { "opcode": "sensing_raycast_distance", "category": "sensing", "shape": "reporter", "label": "raycast distancia", "inputs": [] },
-    { "opcode": "sensing_raycast_hit_id", "category": "sensing", "shape": "reporter", "label": "raycast ID golpeado", "inputs": [] },
-    { "opcode": "sensing_touchingobject", "category": "sensing", "shape": "boolean", "label": "¿tocando [TOUCHINGOBJECTMENU]?", "inputs": [{ "name": "TOUCHINGOBJECTMENU", "kind": "menu", "default": "_edge_" }] },
-    { "opcode": "hitbox_enable", "category": "sensing", "shape": "stack", "label": "activar hitbox [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }] },
-    { "opcode": "hitbox_disable", "category": "sensing", "shape": "stack", "label": "desactivar hitbox [NAME]", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }] },
-    { "opcode": "hitbox_touching", "category": "sensing", "shape": "boolean", "label": "¿hitbox [NAME] tocando [TARGET]?", "inputs": [{ "name": "NAME", "kind": "string", "default": "espada" }, { "name": "TARGET", "kind": "menu", "default": "_edge_" }] },
-    { "opcode": "sensing_mousex", "category": "sensing", "shape": "reporter", "label": "posición x del ratón", "inputs": [] },
-    { "opcode": "sensing_mousey", "category": "sensing", "shape": "reporter", "label": "posición y del ratón", "inputs": [] },
-    { "opcode": "sensing_mousedown", "category": "sensing", "shape": "boolean", "label": "¿ratón presionado?", "inputs": [] },
-    { "opcode": "sensing_timer", "category": "sensing", "shape": "reporter", "label": "cronómetro", "inputs": [], "hidden": true },
-
-    { "opcode": "operator_add", "category": "operators", "shape": "reporter", "label": "[NUM1] + [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "" }, { "name": "NUM2", "kind": "number", "default": "" }] },
-    { "opcode": "operator_subtract", "category": "operators", "shape": "reporter", "label": "[NUM1] - [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "" }, { "name": "NUM2", "kind": "number", "default": "" }] },
-    { "opcode": "operator_multiply", "category": "operators", "shape": "reporter", "label": "[NUM1] * [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "" }, { "name": "NUM2", "kind": "number", "default": "" }] },
-    { "opcode": "operator_divide", "category": "operators", "shape": "reporter", "label": "[NUM1] / [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "" }, { "name": "NUM2", "kind": "number", "default": "" }] },
-    { "opcode": "operator_mod", "category": "operators", "shape": "reporter", "label": "[NUM1] módulo [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "" }, { "name": "NUM2", "kind": "number", "default": "" }] },
-    { "opcode": "operator_round", "category": "operators", "shape": "reporter", "label": "redondear [NUM]", "inputs": [{ "name": "NUM", "kind": "number", "default": "" }] },
-    { "opcode": "operator_mathop", "category": "operators", "shape": "reporter", "label": "[OPERATOR] de [NUM]", "inputs": [{ "name": "OPERATOR", "kind": "field", "default": "abs" }, { "name": "NUM", "kind": "number", "default": "" }] },
-    { "opcode": "operator_random", "category": "operators", "shape": "reporter", "label": "número al azar entre [FROM] y [TO]", "inputs": [{ "name": "FROM", "kind": "number", "default": "1" }, { "name": "TO", "kind": "number", "default": "10" }] },
-    { "opcode": "operator_equals", "category": "operators", "shape": "boolean", "label": "[OPERAND1] = [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_neq", "category": "operators", "shape": "boolean", "label": "[OPERAND1] != [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_lt", "category": "operators", "shape": "boolean", "label": "[OPERAND1] < [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_lte", "category": "operators", "shape": "boolean", "label": "[OPERAND1] <= [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_gt", "category": "operators", "shape": "boolean", "label": "[OPERAND1] > [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_gte", "category": "operators", "shape": "boolean", "label": "[OPERAND1] >= [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "string", "default": "" }, { "name": "OPERAND2", "kind": "string", "default": "50" }] },
-    { "opcode": "operator_and", "category": "operators", "shape": "boolean", "label": "[OPERAND1] y [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "boolean", "default": "" }, { "name": "OPERAND2", "kind": "boolean", "default": "" }] },
-    { "opcode": "operator_or", "category": "operators", "shape": "boolean", "label": "[OPERAND1] o [OPERAND2]", "inputs": [{ "name": "OPERAND1", "kind": "boolean", "default": "" }, { "name": "OPERAND2", "kind": "boolean", "default": "" }] },
-    { "opcode": "operator_not", "category": "operators", "shape": "boolean", "label": "no [OPERAND]", "inputs": [{ "name": "OPERAND", "kind": "boolean", "default": "" }] },
-    { "opcode": "operator_pow", "category": "operators", "shape": "reporter", "label": "[NUM1] ^ [NUM2]", "inputs": [{ "name": "NUM1", "kind": "number", "default": "2" }, { "name": "NUM2", "kind": "number", "default": "3" }] },
-    { "opcode": "operator_atan2", "category": "operators", "shape": "reporter", "label": "atan2 y: [Y] x: [X]", "inputs": [{ "name": "Y", "kind": "number", "default": "1" }, { "name": "X", "kind": "number", "default": "1" }] },
-    { "opcode": "operator_sign", "category": "operators", "shape": "reporter", "label": "signo de [NUM]", "inputs": [{ "name": "NUM", "kind": "number", "default": "-5" }] },
-    { "opcode": "operator_lerp", "category": "operators", "shape": "reporter", "label": "lerp de [A] a [B] en [T]", "inputs": [{ "name": "A", "kind": "number", "default": "0" }, { "name": "B", "kind": "number", "default": "100" }, { "name": "T", "kind": "number", "default": "0.5" }] },
-    { "opcode": "operator_clamp", "category": "operators", "shape": "reporter", "label": "limitar [VAL] entre [MIN] y [MAX]", "inputs": [{ "name": "VAL", "kind": "number", "default": "15" }, { "name": "MIN", "kind": "number", "default": "0" }, { "name": "MAX", "kind": "number", "default": "10" }] },
-    { "opcode": "operator_lengthdir_x", "category": "operators", "shape": "reporter", "label": "lengthdir_x dist: [LEN] dir: [DIR]", "inputs": [{ "name": "LEN", "kind": "number", "default": "10" }, { "name": "DIR", "kind": "number", "default": "0" }] },
-    { "opcode": "operator_lengthdir_y", "category": "operators", "shape": "reporter", "label": "lengthdir_y dist: [LEN] dir: [DIR]", "inputs": [{ "name": "LEN", "kind": "number", "default": "10" }, { "name": "DIR", "kind": "number", "default": "90" }] },
-    { "opcode": "operator_point_direction", "category": "operators", "shape": "reporter", "label": "dirección de x1: [X1] y1: [Y1] a x2: [X2] y2: [Y2]", "inputs": [{ "name": "X1", "kind": "number", "default": "0" }, { "name": "Y1", "kind": "number", "default": "0" }, { "name": "X2", "kind": "number", "default": "10" }, { "name": "Y2", "kind": "number", "default": "10" }] },
-    { "opcode": "operator_point_distance", "category": "operators", "shape": "reporter", "label": "distancia de x1: [X1] y1: [Y1] a x2: [X2] y2: [Y2]", "inputs": [{ "name": "X1", "kind": "number", "default": "0" }, { "name": "Y1", "kind": "number", "default": "0" }, { "name": "X2", "kind": "number", "default": "3" }, { "name": "Y2", "kind": "number", "default": "4" }] },
-    { "opcode": "operator_random_range", "category": "operators", "shape": "reporter", "label": "azar decimal entre [MIN] y [MAX]", "inputs": [{ "name": "MIN", "kind": "number", "default": "0" }, { "name": "MAX", "kind": "number", "default": "1" }] },
-    { "opcode": "operator_choose", "category": "operators", "shape": "reporter", "label": "elegir entre [ITEM1] [ITEM2]", "inputs": [{ "name": "ITEM1", "kind": "string", "default": "a" }, { "name": "ITEM2", "kind": "string", "default": "b" }] },
-    { "opcode": "operator_merge_color", "category": "operators", "shape": "reporter", "label": "mezclar color [COLOR1] con [COLOR2] en [T]", "inputs": [{ "name": "COLOR1", "kind": "string", "default": "#FF0000" }, { "name": "COLOR2", "kind": "string", "default": "#0000FF" }, { "name": "T", "kind": "number", "default": "0.5" }] },
-    { "opcode": "operator_ternary", "category": "operators", "shape": "reporter", "label": "si [CONDITION] entonces [THEN] si no [ELSE]", "inputs": [{ "name": "CONDITION", "kind": "boolean", "default": "" }, { "name": "THEN", "kind": "string", "default": "sí" }, { "name": "ELSE", "kind": "string", "default": "no" }] },
-    { "opcode": "operator_join", "category": "operators", "shape": "reporter", "label": "unir [STRING1] [STRING2]", "inputs": [{ "name": "STRING1", "kind": "string", "default": "hola " }, { "name": "STRING2", "kind": "string", "default": "mundo" }] },
-    { "opcode": "operator_length", "category": "operators", "shape": "reporter", "label": "longitud de [STRING]", "inputs": [{ "name": "STRING", "kind": "string", "default": "manzana" }] },
-    { "opcode": "operator_letter_of", "category": "operators", "shape": "reporter", "label": "letra [LETTER] de [STRING]", "inputs": [{ "name": "LETTER", "kind": "number", "default": "1" }, { "name": "STRING", "kind": "string", "default": "manzana" }] },
-    { "opcode": "operator_contains", "category": "operators", "shape": "boolean", "label": "¿[STRING1] contiene [STRING2]?", "inputs": [{ "name": "STRING1", "kind": "string", "default": "manzana" }, { "name": "STRING2", "kind": "string", "default": "a" }] },
-    { "opcode": "operator_newline", "category": "operators", "shape": "reporter", "label": "nueva línea", "inputs": [] },
-    { "opcode": "operator_substring", "category": "operators", "shape": "reporter", "label": "subtexto de [STRING] desde [START] hasta [END]", "inputs": [{ "name": "STRING", "kind": "string", "default": "manzana" }, { "name": "START", "kind": "number", "default": "1" }, { "name": "END", "kind": "number", "default": "4" }] },
-    { "opcode": "operator_starts_with", "category": "operators", "shape": "boolean", "label": "¿[STRING] empieza con [PREFIX]?", "inputs": [{ "name": "STRING", "kind": "string", "default": "hola mundo" }, { "name": "PREFIX", "kind": "string", "default": "hola" }] },
-    { "opcode": "operator_ends_with", "category": "operators", "shape": "boolean", "label": "¿[STRING] termina con [SUFFIX]?", "inputs": [{ "name": "STRING", "kind": "string", "default": "hola mundo" }, { "name": "SUFFIX", "kind": "string", "default": "mundo" }] },
-    { "opcode": "operator_replace_all", "category": "operators", "shape": "reporter", "label": "reemplazar todo [SEARCH] por [REPLACE] en [STRING]", "inputs": [{ "name": "SEARCH", "kind": "string", "default": "a" }, { "name": "REPLACE", "kind": "string", "default": "o" }, { "name": "STRING", "kind": "string", "default": "manzana" }] },
-
-    { "opcode": "data_variable", "category": "variables", "shape": "reporter", "label": "[VARIABLE]", "inputs": [{ "name": "VARIABLE", "kind": "field", "default": "mi variable" }] },
-    { "opcode": "data_setvariableto", "category": "variables", "shape": "stack", "label": "fijar [VARIABLE] a [VALUE]", "inputs": [{ "name": "VARIABLE", "kind": "field", "default": "mi variable" }, { "name": "VALUE", "kind": "string", "default": "0" }] },
-    { "opcode": "data_changevariableby", "category": "variables", "shape": "stack", "label": "sumar a [VARIABLE] [VALUE]", "inputs": [{ "name": "VARIABLE", "kind": "field", "default": "mi variable" }, { "name": "VALUE", "kind": "number", "default": "1" }] },
-
-    { "opcode": "list_add", "category": "data", "shape": "stack", "label": "añadir [VALUE] a lista [LIST]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "cosa" }, { "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "list_get", "category": "data", "shape": "reporter", "label": "elemento [INDEX] de lista [LIST]", "inputs": [{ "name": "INDEX", "kind": "number", "default": "1" }, { "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "list_replace", "category": "data", "shape": "stack", "label": "reemplazar elemento [INDEX] de lista [LIST] con [VALUE]", "inputs": [{ "name": "INDEX", "kind": "number", "default": "1" }, { "name": "LIST", "kind": "string", "default": "mi_lista" }, { "name": "VALUE", "kind": "string", "default": "cosa" }] },
-    { "opcode": "list_delete", "category": "data", "shape": "stack", "label": "eliminar elemento [INDEX] de lista [LIST]", "inputs": [{ "name": "INDEX", "kind": "number", "default": "1" }, { "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "list_clear", "category": "data", "shape": "stack", "label": "vaciar lista [LIST]", "inputs": [{ "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "list_len", "category": "data", "shape": "reporter", "label": "longitud de lista [LIST]", "inputs": [{ "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "list_contains", "category": "data", "shape": "boolean", "label": "¿lista [LIST] contiene [VALUE]?", "inputs": [{ "name": "LIST", "kind": "string", "default": "mi_lista" }, { "name": "VALUE", "kind": "string", "default": "cosa" }] },
-    { "opcode": "list_shuffle", "category": "data", "shape": "stack", "label": "mezclar lista [LIST]", "inputs": [{ "name": "LIST", "kind": "string", "default": "mi_lista" }] },
-    { "opcode": "map_set", "category": "data", "shape": "stack", "label": "fijar clave [KEY] de mapa [MAP] a [VALUE]", "inputs": [{ "name": "KEY", "kind": "string", "default": "clave" }, { "name": "MAP", "kind": "string", "default": "mi_mapa" }, { "name": "VALUE", "kind": "string", "default": "valor" }] },
-    { "opcode": "map_get", "category": "data", "shape": "reporter", "label": "obtener clave [KEY] de mapa [MAP]", "inputs": [{ "name": "KEY", "kind": "string", "default": "clave" }, { "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
-    { "opcode": "map_has", "category": "data", "shape": "boolean", "label": "¿mapa [MAP] tiene clave [KEY]?", "inputs": [{ "name": "MAP", "kind": "string", "default": "mi_mapa" }, { "name": "KEY", "kind": "string", "default": "clave" }] },
-    { "opcode": "map_delete", "category": "data", "shape": "stack", "label": "eliminar clave [KEY] de mapa [MAP]", "inputs": [{ "name": "KEY", "kind": "string", "default": "clave" }, { "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
-    { "opcode": "map_clear", "category": "data", "shape": "stack", "label": "vaciar mapa [MAP]", "inputs": [{ "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
-    { "opcode": "map_len", "category": "data", "shape": "reporter", "label": "cantidad de claves en mapa [MAP]", "inputs": [{ "name": "MAP", "kind": "string", "default": "mi_mapa" }] },
-
-    { "opcode": "procedures_definition", "category": "myblocks", "shape": "hat", "label": "definir [PROCCODE]", "inputs": [{ "name": "PROCCODE", "kind": "field", "default": "mi bloque" }] },
-    { "opcode": "procedures_call", "category": "myblocks", "shape": "stack", "label": "llamar [PROCCODE]", "inputs": [{ "name": "PROCCODE", "kind": "field", "default": "mi bloque" }] },
-    { "opcode": "procedures_return", "category": "myblocks", "shape": "cap", "label": "retornar [VALUE]", "inputs": [{ "name": "VALUE", "kind": "string", "default": "" }] },
-    { "opcode": "argument_reporter_string_number", "category": "myblocks", "shape": "reporter", "label": "[VALUE]", "inputs": [{ "name": "VALUE", "kind": "field", "default": "param" }] },
-    { "opcode": "argument_reporter_boolean", "category": "myblocks", "shape": "boolean", "label": "[VALUE]", "inputs": [{ "name": "VALUE", "kind": "field", "default": "cond" }] },
-
-    { "opcode": "pmCamera_moveSteps", "category": "camera", "shape": "stack", "label": "mover cámara [STEPS] pasos", "inputs": [{ "name": "STEPS", "kind": "number", "default": "10" }], "hidden": true },
-    { "opcode": "pmCamera_turnRight", "category": "camera", "shape": "stack", "label": "girar cámara derecha [DEGREES]°", "inputs": [{ "name": "DEGREES", "kind": "number", "default": "15" }], "hidden": true },
-    { "opcode": "pmCamera_turnLeft", "category": "camera", "shape": "stack", "label": "girar cámara izquierda [DEGREES]°", "inputs": [{ "name": "DEGREES", "kind": "number", "default": "15" }], "hidden": true },
-    { "opcode": "pmCamera_gotoXY", "category": "camera", "shape": "stack", "label": "fijar cámara a x: [X] y: [Y]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "pmCamera_changeXpos", "category": "camera", "shape": "stack", "label": "sumar a x de cámara [X]", "inputs": [{ "name": "X", "kind": "number", "default": "10" }] },
-    { "opcode": "pmCamera_setXpos", "category": "camera", "shape": "stack", "label": "fijar x de cámara a [X]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }] },
-    { "opcode": "pmCamera_changeYpos", "category": "camera", "shape": "stack", "label": "sumar a y de cámara [Y]", "inputs": [{ "name": "Y", "kind": "number", "default": "10" }] },
-    { "opcode": "pmCamera_setYpos", "category": "camera", "shape": "stack", "label": "fijar y de cámara a [Y]", "inputs": [{ "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "pmCamera_followTargetSmooth", "category": "camera", "shape": "stack", "label": "seguir a [TARGET] con suavidad [SMOOTH]", "inputs": [{ "name": "TARGET", "kind": "menu", "default": "Dango" }, { "name": "SMOOTH", "kind": "number", "default": "0.15" }] },
-    { "opcode": "pmCamera_setSize", "category": "camera", "shape": "stack", "label": "fijar zoom de cámara a [ZOOM]%", "inputs": [{ "name": "ZOOM", "kind": "number", "default": "100" }] },
-    { "opcode": "pmCamera_changeSize", "category": "camera", "shape": "stack", "label": "cambiar zoom de cámara en [ZOOM]%", "inputs": [{ "name": "ZOOM", "kind": "number", "default": "10" }] },
-    { "opcode": "pmCamera_pointTowards", "category": "camera", "shape": "stack", "label": "apuntar cámara en dirección [DIRECTION]", "inputs": [{ "name": "DIRECTION", "kind": "angle", "default": "90" }] },
-    { "opcode": "pmCamera_pointTowardsPoint", "category": "camera", "shape": "stack", "label": "apuntar cámara hacia x: [X] y: [Y]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "pmCamera_resetCamera", "category": "camera", "shape": "stack", "label": "reiniciar cámara", "inputs": [] },
-    { "opcode": "pmCamera_xPosition", "category": "camera", "shape": "reporter", "label": "x de cámara", "inputs": [] },
-    { "opcode": "pmCamera_yPosition", "category": "camera", "shape": "reporter", "label": "y de cámara", "inputs": [] },
-    { "opcode": "pmCamera_direction", "category": "camera", "shape": "reporter", "label": "dirección de cámara", "inputs": [] },
-    { "opcode": "pmCamera_getSize", "category": "camera", "shape": "reporter", "label": "zoom de cámara %", "inputs": [] },
-
-    { "opcode": "rustiTilemap_setTile", "category": "tilemap", "shape": "stack", "label": "fijar tile [TILE] en col [COL] fila [ROW] capa [LAYER]", "inputs": [{ "name": "TILE", "kind": "number", "default": "1" }, { "name": "COL", "kind": "number", "default": "0" }, { "name": "ROW", "kind": "number", "default": "0" }, { "name": "LAYER", "kind": "menu", "default": "ground" }] },
-    { "opcode": "rustiTilemap_clearTile", "category": "tilemap", "shape": "stack", "label": "borrar tile en col [COL] fila [ROW] capa [LAYER]", "inputs": [{ "name": "COL", "kind": "number", "default": "0" }, { "name": "ROW", "kind": "number", "default": "0" }, { "name": "LAYER", "kind": "menu", "default": "ground" }] },
-    { "opcode": "rustiTilemap_setLayerVisible", "category": "tilemap", "shape": "stack", "label": "capa [LAYER] [VIS]", "inputs": [{ "name": "LAYER", "kind": "menu", "default": "ground" }, { "name": "VIS", "kind": "menu", "default": "mostrar" }] },
-    { "opcode": "rustiTilemap_getTileAt", "category": "tilemap", "shape": "reporter", "label": "tile en col [COL] fila [ROW] capa [LAYER]", "inputs": [{ "name": "COL", "kind": "number", "default": "0" }, { "name": "ROW", "kind": "number", "default": "0" }, { "name": "LAYER", "kind": "menu", "default": "ground" }] },
-    { "opcode": "rustiTilemap_getTileAtXY", "category": "tilemap", "shape": "reporter", "label": "tile en x [X] y [Y] capa [LAYER]", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }, { "name": "LAYER", "kind": "menu", "default": "ground" }] },
-    { "opcode": "rustiTilemap_isTouchingSolid", "category": "tilemap", "shape": "boolean", "label": "¿tocando tile sólido?", "inputs": [] },
-    { "opcode": "rustiTilemap_isPointSolid", "category": "tilemap", "shape": "boolean", "label": "¿punto x [X] y [Y] es sólido?", "inputs": [{ "name": "X", "kind": "number", "default": "0" }, { "name": "Y", "kind": "number", "default": "0" }] },
-    { "opcode": "rustiTilemap_mapCols", "category": "tilemap", "shape": "reporter", "label": "columnas del mapa", "inputs": [] },
-    { "opcode": "rustiTilemap_mapRows", "category": "tilemap", "shape": "reporter", "label": "filas del mapa", "inputs": [] },
-    { "opcode": "rustiTilemap_mapTileSize", "category": "tilemap", "shape": "reporter", "label": "tamaño de tile", "inputs": [] },
-
-    { "opcode": "rustiTime_getDeltaTime", "category": "deltatime", "shape": "reporter", "label": "delta time (seg)", "inputs": [] },
-    { "opcode": "rustiTime_getFps", "category": "deltatime", "shape": "reporter", "label": "FPS actuales", "inputs": [] },
-    { "opcode": "rustiTime_setTargetFps", "category": "deltatime", "shape": "stack", "label": "fijar FPS objetivo a [FPS]", "inputs": [{ "name": "FPS", "kind": "number", "default": "60" }] },
-    { "opcode": "rustiTime_speedWithDt", "category": "deltatime", "shape": "reporter", "label": "[PX_SEG] px/seg con dt", "inputs": [{ "name": "PX_SEG", "kind": "number", "default": "180" }] },
-    { "opcode": "rustiTime_moveWithDt", "category": "deltatime", "shape": "stack", "label": "mover [PX_SEG] px/seg (con dt)", "inputs": [{ "name": "PX_SEG", "kind": "number", "default": "180" }] },
-    { "opcode": "rustiTime_changeXYWithDt", "category": "deltatime", "shape": "stack", "label": "sumar a x [VX] y [VY] px/seg (con dt)", "inputs": [{ "name": "VX", "kind": "number", "default": "180" }, { "name": "VY", "kind": "number", "default": "0" }] },
-    { "opcode": "rustiTime_getElapsed", "category": "deltatime", "shape": "reporter", "label": "reloj dt (seg)", "inputs": [] },
-    { "opcode": "rustiTime_resetElapsed", "category": "deltatime", "shape": "stack", "label": "reiniciar reloj dt", "inputs": [] }
+    {
+      "opcode": "event_whenflagclicked",
+      "category": "events",
+      "shape": "hat",
+      "label": "al hacer clic en bandera verde",
+      "inputs": []
+    },
+    {
+      "opcode": "event_on_create",
+      "category": "events",
+      "shape": "hat",
+      "label": "al crearse",
+      "inputs": []
+    },
+    {
+      "opcode": "event_on_step",
+      "category": "events",
+      "shape": "hat",
+      "label": "en cada paso",
+      "inputs": []
+    },
+    {
+      "opcode": "event_on_draw_gui",
+      "category": "events",
+      "shape": "hat",
+      "label": "al dibujar GUI",
+      "inputs": []
+    },
+    {
+      "opcode": "event_on_destroy",
+      "category": "events",
+      "shape": "hat",
+      "label": "al destruirse",
+      "inputs": []
+    },
+    {
+      "opcode": "event_whenkeypressed",
+      "category": "events",
+      "shape": "hat",
+      "label": "al presionar tecla [KEY_OPTION]",
+      "inputs": [
+        {
+          "name": "KEY_OPTION",
+          "kind": "field",
+          "default": "space"
+        }
+      ]
+    },
+    {
+      "opcode": "event_whenthisspriteclicked",
+      "category": "events",
+      "shape": "hat",
+      "label": "al hacer clic en este objeto",
+      "inputs": []
+    },
+    {
+      "opcode": "event_whenbroadcastreceived",
+      "category": "events",
+      "shape": "hat",
+      "label": "al recibir [BROADCAST_OPTION]",
+      "inputs": [
+        {
+          "name": "BROADCAST_OPTION",
+          "kind": "field",
+          "default": "mensaje1"
+        }
+      ]
+    },
+    {
+      "opcode": "event_on_anim_end",
+      "category": "events",
+      "shape": "hat",
+      "label": "al terminar animación [ANIM]",
+      "inputs": [
+        {
+          "name": "ANIM",
+          "kind": "field",
+          "default": "cualquiera"
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcast",
+      "category": "events",
+      "shape": "stack",
+      "label": "enviar [BROADCAST_INPUT]",
+      "inputs": [
+        {
+          "name": "BROADCAST_INPUT",
+          "kind": "string",
+          "default": "mensaje1"
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcastandwait",
+      "category": "events",
+      "shape": "stack",
+      "label": "enviar [BROADCAST_INPUT] y esperar",
+      "inputs": [
+        {
+          "name": "BROADCAST_INPUT",
+          "kind": "string",
+          "default": "mensaje1"
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcast_data",
+      "category": "events",
+      "shape": "stack",
+      "label": "emitir [EVENT] con datos [DATA]",
+      "inputs": [
+        {
+          "name": "EVENT",
+          "kind": "string",
+          "default": "mensaje1"
+        },
+        {
+          "name": "DATA",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcast_to",
+      "category": "events",
+      "shape": "stack",
+      "label": "emitir [EVENT] a [TARGET] con datos [DATA]",
+      "inputs": [
+        {
+          "name": "EVENT",
+          "kind": "string",
+          "default": "mensaje1"
+        },
+        {
+          "name": "TARGET",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "DATA",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcast_wait_v2",
+      "category": "events",
+      "shape": "stack",
+      "label": "emitir [EVENT] y esperar",
+      "inputs": [
+        {
+          "name": "EVENT",
+          "kind": "string",
+          "default": "mensaje1"
+        }
+      ]
+    },
+    {
+      "opcode": "event_broadcast_data_wait",
+      "category": "events",
+      "shape": "stack",
+      "label": "emitir [EVENT] con datos [DATA] y esperar",
+      "inputs": [
+        {
+          "name": "EVENT",
+          "kind": "string",
+          "default": "mensaje1"
+        },
+        {
+          "name": "DATA",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "event_return",
+      "category": "events",
+      "shape": "cap",
+      "label": "devolver [VALUE]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "event_received_data",
+      "category": "events",
+      "shape": "reporter",
+      "label": "datos recibidos",
+      "inputs": []
+    },
+    {
+      "opcode": "event_last_return",
+      "category": "events",
+      "shape": "reporter",
+      "label": "valor devuelto",
+      "inputs": []
+    },
+    {
+      "opcode": "instance_create",
+      "category": "instances",
+      "shape": "stack",
+      "label": "crear instancia de [OBJECT] en x: [X] y: [Y]",
+      "inputs": [
+        {
+          "name": "OBJECT",
+          "kind": "menu",
+          "default": ""
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_last_created",
+      "category": "instances",
+      "shape": "reporter",
+      "label": "última instancia creada",
+      "inputs": []
+    },
+    {
+      "opcode": "instance_destroy",
+      "category": "instances",
+      "shape": "stack",
+      "label": "destruir instancia [ID]",
+      "inputs": [
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "esta"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_set_depth",
+      "category": "instances",
+      "shape": "stack",
+      "label": "fijar profundidad (depth) a [DEPTH]",
+      "inputs": [
+        {
+          "name": "DEPTH",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_add_tag",
+      "category": "instances",
+      "shape": "stack",
+      "label": "añadir tag [TAG]",
+      "inputs": [
+        {
+          "name": "TAG",
+          "kind": "string",
+          "default": "enemigo"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_remove_tag",
+      "category": "instances",
+      "shape": "stack",
+      "label": "quitar tag [TAG]",
+      "inputs": [
+        {
+          "name": "TAG",
+          "kind": "string",
+          "default": "enemigo"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_set_parent",
+      "category": "instances",
+      "shape": "stack",
+      "label": "fijar padre a [PARENT_ID] offset x: [OFFSET_X] y: [OFFSET_Y] heredar rotación: [INHERIT_ROT] destruir con padre: [DESTROY_WITH_PARENT]",
+      "inputs": [
+        {
+          "name": "PARENT_ID",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "OFFSET_X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "OFFSET_Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "INHERIT_ROT",
+          "kind": "string",
+          "default": "true"
+        },
+        {
+          "name": "DESTROY_WITH_PARENT",
+          "kind": "string",
+          "default": "true"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_detach_parent",
+      "category": "instances",
+      "shape": "stack",
+      "label": "desvincular padre",
+      "inputs": []
+    },
+    {
+      "opcode": "instance_my_id",
+      "category": "instances",
+      "shape": "reporter",
+      "label": "mi ID",
+      "inputs": []
+    },
+    {
+      "opcode": "instance_exists",
+      "category": "instances",
+      "shape": "boolean",
+      "label": "¿existe instancia [ID]?",
+      "inputs": [
+        {
+          "name": "ID",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_count",
+      "category": "instances",
+      "shape": "reporter",
+      "label": "cantidad de instancias de [OBJECT]",
+      "inputs": [
+        {
+          "name": "OBJECT",
+          "kind": "menu",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "instance_has_tag",
+      "category": "instances",
+      "shape": "boolean",
+      "label": "¿tiene tag [TAG]?",
+      "inputs": [
+        {
+          "name": "TAG",
+          "kind": "string",
+          "default": "enemigo"
+        }
+      ]
+    },
+    {
+      "opcode": "control_forever",
+      "category": "control",
+      "shape": "c_block",
+      "label": "por siempre",
+      "inputs": [
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_repeat",
+      "category": "control",
+      "shape": "c_block",
+      "label": "repetir [TIMES]",
+      "inputs": [
+        {
+          "name": "TIMES",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_repeat_until",
+      "category": "control",
+      "shape": "c_block",
+      "label": "repetir hasta que [CONDITION]",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_while",
+      "category": "control",
+      "shape": "c_block",
+      "label": "mientras [CONDITION]",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_for",
+      "category": "control",
+      "shape": "c_block",
+      "label": "para [VAR] de [FROM] a [TO]",
+      "inputs": [
+        {
+          "name": "VAR",
+          "kind": "string",
+          "default": "i"
+        },
+        {
+          "name": "FROM",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "TO",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_all_at_once",
+      "category": "control",
+      "shape": "c_block",
+      "label": "todo de una vez",
+      "inputs": [
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_if",
+      "category": "control",
+      "shape": "c_block",
+      "label": "si [CONDITION] entonces",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_if_else",
+      "category": "control",
+      "shape": "c_else",
+      "label": "si [CONDITION] entonces / si no",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK2",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_if_else_if",
+      "category": "control",
+      "shape": "c_multi",
+      "label": "si [CONDITION] entonces",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK",
+          "kind": "substack",
+          "default": ""
+        },
+        {
+          "name": "CONDITION_1",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK_1",
+          "kind": "substack",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK_ELSE",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_switch",
+      "category": "control",
+      "shape": "c_multi",
+      "label": "según [VALUE]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "1"
+        },
+        {
+          "name": "CASE_1",
+          "kind": "string",
+          "default": "1"
+        },
+        {
+          "name": "SUBSTACK_1",
+          "kind": "substack",
+          "default": ""
+        },
+        {
+          "name": "SUBSTACK_DEFAULT",
+          "kind": "substack",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_wait",
+      "category": "control",
+      "shape": "stack",
+      "label": "esperar [DURATION] segs",
+      "inputs": [
+        {
+          "name": "DURATION",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "control_wait_until",
+      "category": "control",
+      "shape": "stack",
+      "label": "esperar hasta que [CONDITION]",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "control_break",
+      "category": "control",
+      "shape": "cap",
+      "label": "salir del bucle",
+      "inputs": []
+    },
+    {
+      "opcode": "control_continue",
+      "category": "control",
+      "shape": "cap",
+      "label": "siguiente iteración",
+      "inputs": []
+    },
+    {
+      "opcode": "control_stop",
+      "category": "control",
+      "shape": "cap",
+      "label": "detener [STOP_OPTION]",
+      "inputs": [
+        {
+          "name": "STOP_OPTION",
+          "kind": "field",
+          "default": "this script"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_movesteps",
+      "category": "motion",
+      "shape": "stack",
+      "label": "mover [STEPS] pasos",
+      "inputs": [
+        {
+          "name": "STEPS",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_turnright",
+      "category": "motion",
+      "shape": "stack",
+      "label": "girar derecha [DEGREES] grados",
+      "inputs": [
+        {
+          "name": "DEGREES",
+          "kind": "number",
+          "default": "15"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_turnleft",
+      "category": "motion",
+      "shape": "stack",
+      "label": "girar izquierda [DEGREES] grados",
+      "inputs": [
+        {
+          "name": "DEGREES",
+          "kind": "number",
+          "default": "15"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_gotoxy",
+      "category": "motion",
+      "shape": "stack",
+      "label": "ir a x: [X] y: [Y]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_changexby",
+      "category": "motion",
+      "shape": "stack",
+      "label": "sumar a x [DX]",
+      "inputs": [
+        {
+          "name": "DX",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_setx",
+      "category": "motion",
+      "shape": "stack",
+      "label": "fijar x a [X]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_changeyby",
+      "category": "motion",
+      "shape": "stack",
+      "label": "sumar a y [DY]",
+      "inputs": [
+        {
+          "name": "DY",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_sety",
+      "category": "motion",
+      "shape": "stack",
+      "label": "fijar y a [Y]",
+      "inputs": [
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_pointindirection",
+      "category": "motion",
+      "shape": "stack",
+      "label": "apuntar en dirección [DIRECTION]",
+      "inputs": [
+        {
+          "name": "DIRECTION",
+          "kind": "angle",
+          "default": "90"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_ifonedgebounce",
+      "category": "motion",
+      "shape": "stack",
+      "label": "si toca un borde, rebotar",
+      "inputs": []
+    },
+    {
+      "opcode": "motion_move_and_collide",
+      "category": "motion",
+      "shape": "stack",
+      "label": "mover y colisionar dx: [DX] dy: [DY] contra [TARGET]",
+      "inputs": [
+        {
+          "name": "DX",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "DY",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "TARGET",
+          "kind": "string",
+          "default": "solid"
+        }
+      ]
+    },
+    {
+      "opcode": "motion_xposition",
+      "category": "motion",
+      "shape": "reporter",
+      "label": "posición en x",
+      "inputs": []
+    },
+    {
+      "opcode": "motion_yposition",
+      "category": "motion",
+      "shape": "reporter",
+      "label": "posición en y",
+      "inputs": []
+    },
+    {
+      "opcode": "motion_direction",
+      "category": "motion",
+      "shape": "reporter",
+      "label": "dirección",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_show",
+      "category": "looks",
+      "shape": "stack",
+      "label": "mostrar",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_hide",
+      "category": "looks",
+      "shape": "stack",
+      "label": "esconder",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_setsizeto",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar tamaño al [SIZE]%",
+      "inputs": [
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "100"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_changesizeby",
+      "category": "looks",
+      "shape": "stack",
+      "label": "cambiar tamaño por [CHANGE]",
+      "inputs": [
+        {
+          "name": "CHANGE",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_switchcostumeto",
+      "category": "looks",
+      "shape": "stack",
+      "label": "cambiar disfraz a [COSTUME]",
+      "inputs": [
+        {
+          "name": "COSTUME",
+          "kind": "menu",
+          "default": "dango"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_nextcostume",
+      "category": "looks",
+      "shape": "stack",
+      "label": "siguiente disfraz",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_play",
+      "category": "looks",
+      "shape": "stack",
+      "label": "reproducir animación [ANIM]",
+      "inputs": [
+        {
+          "name": "ANIM",
+          "kind": "string",
+          "default": "idle"
+        }
+      ]
+    },
+    {
+      "opcode": "anim_play_restart",
+      "category": "looks",
+      "shape": "stack",
+      "label": "reiniciar animación [ANIM]",
+      "inputs": [
+        {
+          "name": "ANIM",
+          "kind": "string",
+          "default": "idle"
+        }
+      ]
+    },
+    {
+      "opcode": "anim_stop",
+      "category": "looks",
+      "shape": "stack",
+      "label": "detener animación",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_pause",
+      "category": "looks",
+      "shape": "stack",
+      "label": "pausar animación",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_resume",
+      "category": "looks",
+      "shape": "stack",
+      "label": "reanudar animación",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_set_speed",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar velocidad de animación a [SPEED]",
+      "inputs": [
+        {
+          "name": "SPEED",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "anim_set_frame",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar frame de animación a [FRAME]",
+      "inputs": [
+        {
+          "name": "FRAME",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "anim_current_name",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "animación actual",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_current_frame",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "frame de animación",
+      "inputs": []
+    },
+    {
+      "opcode": "anim_is_finished",
+      "category": "looks",
+      "shape": "boolean",
+      "label": "¿animación terminada?",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_size",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "tamaño",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_set_alpha",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar opacidad (alpha) a [ALPHA] %",
+      "inputs": [
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_alpha",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "opacidad",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_set_scale_xy",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar escala X a [SCALE_X] e Y a [SCALE_Y]",
+      "inputs": [
+        {
+          "name": "SCALE_X",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "SCALE_Y",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_scale_x",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "escala X",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_scale_y",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "escala Y",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_set_tint",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar tinte a color [COLOR]",
+      "inputs": [
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_clear_tint",
+      "category": "looks",
+      "shape": "stack",
+      "label": "quitar tinte",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_set_flash",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar flash [AMOUNT] % color [COLOR]",
+      "inputs": [
+        {
+          "name": "AMOUNT",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_trigger_flash",
+      "category": "looks",
+      "shape": "stack",
+      "label": "flash de daño [DURATION] s color [COLOR]",
+      "inputs": [
+        {
+          "name": "DURATION",
+          "kind": "number",
+          "default": "0.15"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_set_blend_mode",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar modo de mezcla [MODE]",
+      "inputs": [
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "normal"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_blend_mode",
+      "category": "looks",
+      "shape": "reporter",
+      "label": "modo de mezcla",
+      "inputs": []
+    },
+    {
+      "opcode": "looks_set_smooth_textures",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar suavizado de textura [SMOOTH]",
+      "inputs": [
+        {
+          "name": "SMOOTH",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_set_nineslice",
+      "category": "draw",
+      "shape": "stack",
+      "label": "fijar nine-slice izq: [L] der: [R] arr: [T] aba: [B]",
+      "inputs": [
+        {
+          "name": "L",
+          "kind": "number",
+          "default": "8"
+        },
+        {
+          "name": "R",
+          "kind": "number",
+          "default": "8"
+        },
+        {
+          "name": "T",
+          "kind": "number",
+          "default": "8"
+        },
+        {
+          "name": "B",
+          "kind": "number",
+          "default": "8"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_clear_nineslice",
+      "category": "draw",
+      "shape": "stack",
+      "label": "quitar nine-slice",
+      "inputs": []
+    },
+    {
+      "opcode": "draw_nineslice",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar nine-slice x: [X] y: [Y] ancho: [W] alto: [H]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "200"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "80"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_sprite_at",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar sprite x: [X] y: [Y] ancho: [W] alto: [H]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "64"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_rect",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar rectángulo x: [X] y: [Y] ancho: [W] alto: [H] color: [COLOR] relleno: [FILLED]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "60"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "FILLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_line",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar línea x1: [X1] y1: [Y1] x2: [X2] y2: [Y2] grosor: [THICKNESS] color: [COLOR]",
+      "inputs": [
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "80"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "THICKNESS",
+          "kind": "number",
+          "default": "2"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_circle",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar círculo x: [X] y: [Y] radio: [RADIUS] color: [COLOR] relleno: [FILLED]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "RADIUS",
+          "kind": "number",
+          "default": "24"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "FILLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_triangle",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar triángulo x1: [X1] y1: [Y1] x2: [X2] y2: [Y2] x3: [X3] y3: [Y3] color: [COLOR] relleno: [FILLED]",
+      "inputs": [
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "30"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "-30"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "-20"
+        },
+        {
+          "name": "X3",
+          "kind": "number",
+          "default": "30"
+        },
+        {
+          "name": "Y3",
+          "kind": "number",
+          "default": "-20"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "FILLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_create",
+      "category": "draw",
+      "shape": "stack",
+      "label": "crear surface [NAME] ancho: [WIDTH] alto: [HEIGHT]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        },
+        {
+          "name": "WIDTH",
+          "kind": "number",
+          "default": "256"
+        },
+        {
+          "name": "HEIGHT",
+          "kind": "number",
+          "default": "256"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_set_target",
+      "category": "draw",
+      "shape": "stack",
+      "label": "fijar destino a surface [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_reset_target",
+      "category": "draw",
+      "shape": "stack",
+      "label": "restaurar destino de dibujo",
+      "inputs": []
+    },
+    {
+      "opcode": "surface_clear",
+      "category": "draw",
+      "shape": "stack",
+      "label": "limpiar surface [NAME] color: [COLOR] opacidad: [ALPHA] %",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#000000"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_draw",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar surface [NAME] en x: [X] y: [Y]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_free",
+      "category": "draw",
+      "shape": "stack",
+      "label": "liberar surface [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_exists",
+      "category": "draw",
+      "shape": "boolean",
+      "label": "¿existe surface [NAME]?",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_width",
+      "category": "draw",
+      "shape": "reporter",
+      "label": "ancho surface [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        }
+      ]
+    },
+    {
+      "opcode": "surface_height",
+      "category": "draw",
+      "shape": "reporter",
+      "label": "alto surface [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_text",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar texto [TEXT] x: [X] y: [Y] tamaño: [SIZE] color: [COLOR]",
+      "inputs": [
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "Hola"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "16"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_text_ext",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar texto [TEXT] x: [X] y: [Y] tamaño: [SIZE] color: [COLOR] alinear: [ALIGN] ancho máx: [MAX_WIDTH]",
+      "inputs": [
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "Hola"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "16"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "ALIGN",
+          "kind": "menu",
+          "default": "left"
+        },
+        {
+          "name": "MAX_WIDTH",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_set_font",
+      "category": "draw",
+      "shape": "stack",
+      "label": "fijar fuente [FONT]",
+      "inputs": [
+        {
+          "name": "FONT",
+          "kind": "string",
+          "default": "default"
+        }
+      ]
+    },
+    {
+      "opcode": "text_measure_width",
+      "category": "draw",
+      "shape": "reporter",
+      "label": "ancho de texto [TEXT] tamaño: [SIZE]",
+      "inputs": [
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "Hola"
+        },
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "16"
+        }
+      ]
+    },
+    {
+      "opcode": "text_measure_height",
+      "category": "draw",
+      "shape": "reporter",
+      "label": "alto de texto [TEXT] tamaño: [SIZE]",
+      "inputs": [
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "Hola"
+        },
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "16"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_play",
+      "category": "sound",
+      "shape": "stack",
+      "label": "reproducir sonido [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "efecto.wav"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_play_loop",
+      "category": "sound",
+      "shape": "stack",
+      "label": "reproducir música en bucle [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_stop",
+      "category": "sound",
+      "shape": "stack",
+      "label": "detener sonido [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "efecto.wav"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_stop_all",
+      "category": "sound",
+      "shape": "stack",
+      "label": "detener todos los sonidos",
+      "inputs": []
+    },
+    {
+      "opcode": "sound_pause",
+      "category": "sound",
+      "shape": "stack",
+      "label": "pausar sonido [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_resume",
+      "category": "sound",
+      "shape": "stack",
+      "label": "reanudar sonido [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_set_volume",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fijar volumen de [SOUND] a [VOLUME] %",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        },
+        {
+          "name": "VOLUME",
+          "kind": "number",
+          "default": "100"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_fade_volume",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fundido de volumen de [SOUND] a [VOLUME] % en [DURATION] s",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        },
+        {
+          "name": "VOLUME",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "DURATION",
+          "kind": "number",
+          "default": "1.0"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_set_pitch",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fijar pitch de [SOUND] a [PITCH]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        },
+        {
+          "name": "PITCH",
+          "kind": "number",
+          "default": "1.0"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_track_position",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "posición de pista [SOUND] (s)",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_is_playing",
+      "category": "sound",
+      "shape": "boolean",
+      "label": "¿sonido [SOUND] reproduciéndose?",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_keypressed",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿tecla [KEY_OPTION] presionada?",
+      "inputs": [
+        {
+          "name": "KEY_OPTION",
+          "kind": "menu",
+          "default": "space"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_key_just_pressed",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿tecla [KEY_OPTION] recién presionada?",
+      "inputs": [
+        {
+          "name": "KEY_OPTION",
+          "kind": "menu",
+          "default": "space"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_key_just_released",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿tecla [KEY_OPTION] recién soltada?",
+      "inputs": [
+        {
+          "name": "KEY_OPTION",
+          "kind": "menu",
+          "default": "space"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_collided_last_move",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿colisionó al mover?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_collision_group",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿tocando grupo/tag [TAG]?",
+      "inputs": [
+        {
+          "name": "TAG",
+          "kind": "string",
+          "default": "enemigo"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_collision_line",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "raycast desde x1: [X1] y1: [Y1] hasta x2: [X2] y2: [Y2] contra [TARGET]",
+      "inputs": [
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "TARGET",
+          "kind": "string",
+          "default": "solid"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_raycast_hit_x",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "raycast golpeó X",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_raycast_hit_y",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "raycast golpeó Y",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_raycast_distance",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "raycast distancia",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_raycast_hit_id",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "raycast ID golpeado",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_touchingobject",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿tocando [TOUCHINGOBJECTMENU]?",
+      "inputs": [
+        {
+          "name": "TOUCHINGOBJECTMENU",
+          "kind": "menu",
+          "default": "_edge_"
+        }
+      ]
+    },
+    {
+      "opcode": "hitbox_enable",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "activar hitbox [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "espada"
+        }
+      ]
+    },
+    {
+      "opcode": "hitbox_disable",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "desactivar hitbox [NAME]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "espada"
+        }
+      ]
+    },
+    {
+      "opcode": "hitbox_touching",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿hitbox [NAME] tocando [TARGET]?",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "espada"
+        },
+        {
+          "name": "TARGET",
+          "kind": "menu",
+          "default": "_edge_"
+        }
+      ]
+    },
+    {
+      "opcode": "sensing_mousex",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "posición x del ratón",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_mousey",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "posición y del ratón",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_mousedown",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿ratón presionado?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_timer",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "cronómetro",
+      "inputs": [],
+      "hidden": true
+    },
+    {
+      "opcode": "operator_add",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] + [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": ""
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_subtract",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] - [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": ""
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_multiply",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] * [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": ""
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_divide",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] / [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": ""
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_mod",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] módulo [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": ""
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_round",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "redondear [NUM]",
+      "inputs": [
+        {
+          "name": "NUM",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_mathop",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[OPERATOR] de [NUM]",
+      "inputs": [
+        {
+          "name": "OPERATOR",
+          "kind": "field",
+          "default": "abs"
+        },
+        {
+          "name": "NUM",
+          "kind": "number",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_random",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "número al azar entre [FROM] y [TO]",
+      "inputs": [
+        {
+          "name": "FROM",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "TO",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_equals",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] = [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_neq",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] != [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_lt",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] < [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_lte",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] <= [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_gt",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] > [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_gte",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] >= [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "string",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_and",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] y [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "boolean",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_or",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "[OPERAND1] o [OPERAND2]",
+      "inputs": [
+        {
+          "name": "OPERAND1",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "OPERAND2",
+          "kind": "boolean",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_not",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "no [OPERAND]",
+      "inputs": [
+        {
+          "name": "OPERAND",
+          "kind": "boolean",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "operator_pow",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "[NUM1] ^ [NUM2]",
+      "inputs": [
+        {
+          "name": "NUM1",
+          "kind": "number",
+          "default": "2"
+        },
+        {
+          "name": "NUM2",
+          "kind": "number",
+          "default": "3"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_atan2",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "atan2 y: [Y] x: [X]",
+      "inputs": [
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_sign",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "signo de [NUM]",
+      "inputs": [
+        {
+          "name": "NUM",
+          "kind": "number",
+          "default": "-5"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_lerp",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "lerp de [A] a [B] en [T]",
+      "inputs": [
+        {
+          "name": "A",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "B",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "T",
+          "kind": "number",
+          "default": "0.5"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_clamp",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "limitar [VAL] entre [MIN] y [MAX]",
+      "inputs": [
+        {
+          "name": "VAL",
+          "kind": "number",
+          "default": "15"
+        },
+        {
+          "name": "MIN",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "MAX",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_lengthdir_x",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "lengthdir_x dist: [LEN] dir: [DIR]",
+      "inputs": [
+        {
+          "name": "LEN",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "DIR",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_lengthdir_y",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "lengthdir_y dist: [LEN] dir: [DIR]",
+      "inputs": [
+        {
+          "name": "LEN",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "DIR",
+          "kind": "number",
+          "default": "90"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_point_direction",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "dirección de x1: [X1] y1: [Y1] a x2: [X2] y2: [Y2]",
+      "inputs": [
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_point_distance",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "distancia de x1: [X1] y1: [Y1] a x2: [X2] y2: [Y2]",
+      "inputs": [
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "3"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "4"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_random_range",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "azar decimal entre [MIN] y [MAX]",
+      "inputs": [
+        {
+          "name": "MIN",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "MAX",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_choose",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "elegir entre [ITEM1] [ITEM2]",
+      "inputs": [
+        {
+          "name": "ITEM1",
+          "kind": "string",
+          "default": "a"
+        },
+        {
+          "name": "ITEM2",
+          "kind": "string",
+          "default": "b"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_merge_color",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "mezclar color [COLOR1] con [COLOR2] en [T]",
+      "inputs": [
+        {
+          "name": "COLOR1",
+          "kind": "string",
+          "default": "#FF0000"
+        },
+        {
+          "name": "COLOR2",
+          "kind": "string",
+          "default": "#0000FF"
+        },
+        {
+          "name": "T",
+          "kind": "number",
+          "default": "0.5"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_ternary",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "si [CONDITION] entonces [THEN] si no [ELSE]",
+      "inputs": [
+        {
+          "name": "CONDITION",
+          "kind": "boolean",
+          "default": ""
+        },
+        {
+          "name": "THEN",
+          "kind": "string",
+          "default": "sí"
+        },
+        {
+          "name": "ELSE",
+          "kind": "string",
+          "default": "no"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_join",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "unir [STRING1] [STRING2]",
+      "inputs": [
+        {
+          "name": "STRING1",
+          "kind": "string",
+          "default": "hola "
+        },
+        {
+          "name": "STRING2",
+          "kind": "string",
+          "default": "mundo"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_length",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "longitud de [STRING]",
+      "inputs": [
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "manzana"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_letter_of",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "letra [LETTER] de [STRING]",
+      "inputs": [
+        {
+          "name": "LETTER",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "manzana"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_contains",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "¿[STRING1] contiene [STRING2]?",
+      "inputs": [
+        {
+          "name": "STRING1",
+          "kind": "string",
+          "default": "manzana"
+        },
+        {
+          "name": "STRING2",
+          "kind": "string",
+          "default": "a"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_newline",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "nueva línea",
+      "inputs": []
+    },
+    {
+      "opcode": "operator_substring",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "subtexto de [STRING] desde [START] hasta [END]",
+      "inputs": [
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "manzana"
+        },
+        {
+          "name": "START",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "END",
+          "kind": "number",
+          "default": "4"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_starts_with",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "¿[STRING] empieza con [PREFIX]?",
+      "inputs": [
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "hola mundo"
+        },
+        {
+          "name": "PREFIX",
+          "kind": "string",
+          "default": "hola"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_ends_with",
+      "category": "operators",
+      "shape": "boolean",
+      "label": "¿[STRING] termina con [SUFFIX]?",
+      "inputs": [
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "hola mundo"
+        },
+        {
+          "name": "SUFFIX",
+          "kind": "string",
+          "default": "mundo"
+        }
+      ]
+    },
+    {
+      "opcode": "operator_replace_all",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "reemplazar todo [SEARCH] por [REPLACE] en [STRING]",
+      "inputs": [
+        {
+          "name": "SEARCH",
+          "kind": "string",
+          "default": "a"
+        },
+        {
+          "name": "REPLACE",
+          "kind": "string",
+          "default": "o"
+        },
+        {
+          "name": "STRING",
+          "kind": "string",
+          "default": "manzana"
+        }
+      ]
+    },
+    {
+      "opcode": "data_variable",
+      "category": "variables",
+      "shape": "reporter",
+      "label": "[VARIABLE]",
+      "inputs": [
+        {
+          "name": "VARIABLE",
+          "kind": "field",
+          "default": "mi variable"
+        }
+      ]
+    },
+    {
+      "opcode": "data_setvariableto",
+      "category": "variables",
+      "shape": "stack",
+      "label": "fijar [VARIABLE] a [VALUE]",
+      "inputs": [
+        {
+          "name": "VARIABLE",
+          "kind": "field",
+          "default": "mi variable"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "data_changevariableby",
+      "category": "variables",
+      "shape": "stack",
+      "label": "sumar a [VARIABLE] [VALUE]",
+      "inputs": [
+        {
+          "name": "VARIABLE",
+          "kind": "field",
+          "default": "mi variable"
+        },
+        {
+          "name": "VALUE",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "list_add",
+      "category": "data",
+      "shape": "stack",
+      "label": "añadir [VALUE] a lista [LIST]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "cosa"
+        },
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "list_get",
+      "category": "data",
+      "shape": "reporter",
+      "label": "elemento [INDEX] de lista [LIST]",
+      "inputs": [
+        {
+          "name": "INDEX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "list_replace",
+      "category": "data",
+      "shape": "stack",
+      "label": "reemplazar elemento [INDEX] de lista [LIST] con [VALUE]",
+      "inputs": [
+        {
+          "name": "INDEX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "cosa"
+        }
+      ]
+    },
+    {
+      "opcode": "list_delete",
+      "category": "data",
+      "shape": "stack",
+      "label": "eliminar elemento [INDEX] de lista [LIST]",
+      "inputs": [
+        {
+          "name": "INDEX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "list_clear",
+      "category": "data",
+      "shape": "stack",
+      "label": "vaciar lista [LIST]",
+      "inputs": [
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "list_len",
+      "category": "data",
+      "shape": "reporter",
+      "label": "longitud de lista [LIST]",
+      "inputs": [
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "list_contains",
+      "category": "data",
+      "shape": "boolean",
+      "label": "¿lista [LIST] contiene [VALUE]?",
+      "inputs": [
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "cosa"
+        }
+      ]
+    },
+    {
+      "opcode": "list_shuffle",
+      "category": "data",
+      "shape": "stack",
+      "label": "mezclar lista [LIST]",
+      "inputs": [
+        {
+          "name": "LIST",
+          "kind": "string",
+          "default": "mi_lista"
+        }
+      ]
+    },
+    {
+      "opcode": "map_set",
+      "category": "data",
+      "shape": "stack",
+      "label": "fijar clave [KEY] de mapa [MAP] a [VALUE]",
+      "inputs": [
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "clave"
+        },
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "valor"
+        }
+      ]
+    },
+    {
+      "opcode": "map_get",
+      "category": "data",
+      "shape": "reporter",
+      "label": "obtener clave [KEY] de mapa [MAP]",
+      "inputs": [
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "clave"
+        },
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        }
+      ]
+    },
+    {
+      "opcode": "map_has",
+      "category": "data",
+      "shape": "boolean",
+      "label": "¿mapa [MAP] tiene clave [KEY]?",
+      "inputs": [
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        },
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "clave"
+        }
+      ]
+    },
+    {
+      "opcode": "map_delete",
+      "category": "data",
+      "shape": "stack",
+      "label": "eliminar clave [KEY] de mapa [MAP]",
+      "inputs": [
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "clave"
+        },
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        }
+      ]
+    },
+    {
+      "opcode": "map_clear",
+      "category": "data",
+      "shape": "stack",
+      "label": "vaciar mapa [MAP]",
+      "inputs": [
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        }
+      ]
+    },
+    {
+      "opcode": "map_len",
+      "category": "data",
+      "shape": "reporter",
+      "label": "cantidad de claves en mapa [MAP]",
+      "inputs": [
+        {
+          "name": "MAP",
+          "kind": "string",
+          "default": "mi_mapa"
+        }
+      ]
+    },
+    {
+      "opcode": "procedures_definition",
+      "category": "myblocks",
+      "shape": "hat",
+      "label": "definir [PROCCODE]",
+      "inputs": [
+        {
+          "name": "PROCCODE",
+          "kind": "field",
+          "default": "mi bloque"
+        }
+      ]
+    },
+    {
+      "opcode": "procedures_call",
+      "category": "myblocks",
+      "shape": "stack",
+      "label": "llamar [PROCCODE]",
+      "inputs": [
+        {
+          "name": "PROCCODE",
+          "kind": "field",
+          "default": "mi bloque"
+        }
+      ]
+    },
+    {
+      "opcode": "procedures_return",
+      "category": "myblocks",
+      "shape": "cap",
+      "label": "retornar [VALUE]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": ""
+        }
+      ]
+    },
+    {
+      "opcode": "argument_reporter_string_number",
+      "category": "myblocks",
+      "shape": "reporter",
+      "label": "[VALUE]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "field",
+          "default": "param"
+        }
+      ]
+    },
+    {
+      "opcode": "argument_reporter_boolean",
+      "category": "myblocks",
+      "shape": "boolean",
+      "label": "[VALUE]",
+      "inputs": [
+        {
+          "name": "VALUE",
+          "kind": "field",
+          "default": "cond"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_moveSteps",
+      "category": "camera",
+      "shape": "stack",
+      "label": "mover cámara [STEPS] pasos",
+      "inputs": [
+        {
+          "name": "STEPS",
+          "kind": "number",
+          "default": "10"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "opcode": "pmCamera_turnRight",
+      "category": "camera",
+      "shape": "stack",
+      "label": "girar cámara derecha [DEGREES]°",
+      "inputs": [
+        {
+          "name": "DEGREES",
+          "kind": "number",
+          "default": "15"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "opcode": "pmCamera_turnLeft",
+      "category": "camera",
+      "shape": "stack",
+      "label": "girar cámara izquierda [DEGREES]°",
+      "inputs": [
+        {
+          "name": "DEGREES",
+          "kind": "number",
+          "default": "15"
+        }
+      ],
+      "hidden": true
+    },
+    {
+      "opcode": "pmCamera_gotoXY",
+      "category": "camera",
+      "shape": "stack",
+      "label": "fijar cámara a x: [X] y: [Y]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_changeXpos",
+      "category": "camera",
+      "shape": "stack",
+      "label": "sumar a x de cámara [X]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_setXpos",
+      "category": "camera",
+      "shape": "stack",
+      "label": "fijar x de cámara a [X]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_changeYpos",
+      "category": "camera",
+      "shape": "stack",
+      "label": "sumar a y de cámara [Y]",
+      "inputs": [
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_setYpos",
+      "category": "camera",
+      "shape": "stack",
+      "label": "fijar y de cámara a [Y]",
+      "inputs": [
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_followTargetSmooth",
+      "category": "camera",
+      "shape": "stack",
+      "label": "seguir a [TARGET] con suavidad [SMOOTH]",
+      "inputs": [
+        {
+          "name": "TARGET",
+          "kind": "menu",
+          "default": "Dango"
+        },
+        {
+          "name": "SMOOTH",
+          "kind": "number",
+          "default": "0.15"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_setSize",
+      "category": "camera",
+      "shape": "stack",
+      "label": "fijar zoom de cámara a [ZOOM]%",
+      "inputs": [
+        {
+          "name": "ZOOM",
+          "kind": "number",
+          "default": "100"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_changeSize",
+      "category": "camera",
+      "shape": "stack",
+      "label": "cambiar zoom de cámara en [ZOOM]%",
+      "inputs": [
+        {
+          "name": "ZOOM",
+          "kind": "number",
+          "default": "10"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_pointTowards",
+      "category": "camera",
+      "shape": "stack",
+      "label": "apuntar cámara en dirección [DIRECTION]",
+      "inputs": [
+        {
+          "name": "DIRECTION",
+          "kind": "angle",
+          "default": "90"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_pointTowardsPoint",
+      "category": "camera",
+      "shape": "stack",
+      "label": "apuntar cámara hacia x: [X] y: [Y]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "pmCamera_resetCamera",
+      "category": "camera",
+      "shape": "stack",
+      "label": "reiniciar cámara",
+      "inputs": []
+    },
+    {
+      "opcode": "pmCamera_xPosition",
+      "category": "camera",
+      "shape": "reporter",
+      "label": "x de cámara",
+      "inputs": []
+    },
+    {
+      "opcode": "pmCamera_yPosition",
+      "category": "camera",
+      "shape": "reporter",
+      "label": "y de cámara",
+      "inputs": []
+    },
+    {
+      "opcode": "pmCamera_direction",
+      "category": "camera",
+      "shape": "reporter",
+      "label": "dirección de cámara",
+      "inputs": []
+    },
+    {
+      "opcode": "pmCamera_getSize",
+      "category": "camera",
+      "shape": "reporter",
+      "label": "zoom de cámara %",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTilemap_setTile",
+      "category": "tilemap",
+      "shape": "stack",
+      "label": "fijar tile [TILE] en col [COL] fila [ROW] capa [LAYER]",
+      "inputs": [
+        {
+          "name": "TILE",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "COL",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "ROW",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "LAYER",
+          "kind": "menu",
+          "default": "ground"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_clearTile",
+      "category": "tilemap",
+      "shape": "stack",
+      "label": "borrar tile en col [COL] fila [ROW] capa [LAYER]",
+      "inputs": [
+        {
+          "name": "COL",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "ROW",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "LAYER",
+          "kind": "menu",
+          "default": "ground"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_setLayerVisible",
+      "category": "tilemap",
+      "shape": "stack",
+      "label": "capa [LAYER] [VIS]",
+      "inputs": [
+        {
+          "name": "LAYER",
+          "kind": "menu",
+          "default": "ground"
+        },
+        {
+          "name": "VIS",
+          "kind": "menu",
+          "default": "mostrar"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_getTileAt",
+      "category": "tilemap",
+      "shape": "reporter",
+      "label": "tile en col [COL] fila [ROW] capa [LAYER]",
+      "inputs": [
+        {
+          "name": "COL",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "ROW",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "LAYER",
+          "kind": "menu",
+          "default": "ground"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_getTileAtXY",
+      "category": "tilemap",
+      "shape": "reporter",
+      "label": "tile en x [X] y [Y] capa [LAYER]",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "LAYER",
+          "kind": "menu",
+          "default": "ground"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_isTouchingSolid",
+      "category": "tilemap",
+      "shape": "boolean",
+      "label": "¿tocando tile sólido?",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTilemap_isPointSolid",
+      "category": "tilemap",
+      "shape": "boolean",
+      "label": "¿punto x [X] y [Y] es sólido?",
+      "inputs": [
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTilemap_mapCols",
+      "category": "tilemap",
+      "shape": "reporter",
+      "label": "columnas del mapa",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTilemap_mapRows",
+      "category": "tilemap",
+      "shape": "reporter",
+      "label": "filas del mapa",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTilemap_mapTileSize",
+      "category": "tilemap",
+      "shape": "reporter",
+      "label": "tamaño de tile",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTime_getDeltaTime",
+      "category": "deltatime",
+      "shape": "reporter",
+      "label": "delta time (seg)",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTime_getFps",
+      "category": "deltatime",
+      "shape": "reporter",
+      "label": "FPS actuales",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTime_setTargetFps",
+      "category": "deltatime",
+      "shape": "stack",
+      "label": "fijar FPS objetivo a [FPS]",
+      "inputs": [
+        {
+          "name": "FPS",
+          "kind": "number",
+          "default": "60"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTime_speedWithDt",
+      "category": "deltatime",
+      "shape": "reporter",
+      "label": "[PX_SEG] px/seg con dt",
+      "inputs": [
+        {
+          "name": "PX_SEG",
+          "kind": "number",
+          "default": "180"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTime_moveWithDt",
+      "category": "deltatime",
+      "shape": "stack",
+      "label": "mover [PX_SEG] px/seg (con dt)",
+      "inputs": [
+        {
+          "name": "PX_SEG",
+          "kind": "number",
+          "default": "180"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTime_changeXYWithDt",
+      "category": "deltatime",
+      "shape": "stack",
+      "label": "sumar a x [VX] y [VY] px/seg (con dt)",
+      "inputs": [
+        {
+          "name": "VX",
+          "kind": "number",
+          "default": "180"
+        },
+        {
+          "name": "VY",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "rustiTime_getElapsed",
+      "category": "deltatime",
+      "shape": "reporter",
+      "label": "reloj dt (seg)",
+      "inputs": []
+    },
+    {
+      "opcode": "rustiTime_resetElapsed",
+      "category": "deltatime",
+      "shape": "stack",
+      "label": "reiniciar reloj dt",
+      "inputs": []
+    }
   ]
 }
-

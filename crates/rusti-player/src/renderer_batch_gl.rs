@@ -45,7 +45,7 @@ fn push_instance_to_batch(
         (sprite_rot + view.cam_dir_deg).to_radians()
     };
 
-    if sp.nine_slice.is_some() || m.has_nine_slice {
+    if sp.anim.active_atlas_frame.is_none() && (sp.nine_slice.is_some() || m.has_nine_slice) {
         let cref = assets.project.objects.get(sp.template_idx).and_then(|d| d.costumes.get(sp.current_costume));
         if let Some(slice) = resolve_instance_nineslice(sp, cref).filter(|s| s.is_active()) {
             let verts = build_nineslice_instance_verts(

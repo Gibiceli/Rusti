@@ -245,7 +245,7 @@ impl RustiEngine {
         self.apply_external_sprite_edits(); self.draw_queue.clear(); self.gui_draw_queue.clear();
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
         self.dt = clamped_dt; self.elapsed += clamped_dt;
-        self.audio.step(clamped_dt as f64); self.step_visual_timers(clamped_dt);
+        self.audio.step(clamped_dt as f64); self.step_visual_timers(clamped_dt); self.step_animations(clamped_dt);
         self.smooth_fps = self.smooth_fps * 0.85 + (1.0 / clamped_dt) * 0.15;
         self.tick_count += 1;
         if self.compiled.has_any_on_step {
