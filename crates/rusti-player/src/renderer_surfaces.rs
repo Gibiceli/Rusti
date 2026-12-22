@@ -1,7 +1,9 @@
+use crate::bitmap_font_data::BitmapFont;
 use crate::draw_2d::{build_world_triangles, BlendMode, DrawKind};
 use crate::draw_gui::gl_draw::{build_nineslice_view_verts, build_sprite_at_view_quad, SceneRenderAssets};
 use crate::renderer_primitives::{restore_blend_state, StageCameraView};
 use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
+use crate::renderer_text::build_text_view_verts;
 use crate::surfaces::{SurfaceManager, SurfacePassOp};
 use eframe::egui::{self, PaintCallback, Rect};
 use eframe::egui_glow;
@@ -101,6 +103,7 @@ enum PreparedOp {
         name: String, tex_key: (usize, usize), raw_img: Arc<RawSpriteImage>, verts: Vec<f32>,
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32, alpha: f32, blend_mode: BlendMode,
     },
+    DrawText { name: String, font: Arc<BitmapFont>, verts: Vec<f32>, tint: [f32; 3], alpha: f32, blend_mode: BlendMode },
     Free { name: String },
 }
 
@@ -155,6 +158,11 @@ fn prepare_ops(
                             flash_amount: flash_amount.clamp(0.0, 1.0), alpha: cmd.alpha, blend_mode: cmd.blend_mode,
                         });
                     }
+                    DrawKind::Text(td) => {
+                        let Some(font) = assets.text_cache.lock().ok().map(|mut tc| tc.resolve_font(&assets.project.root_path, &td.font)) else { continue };
+                        let verts = build_text_view_verts(&font, &td, view);
+                        if verts.len() >= 12 { out.push(PreparedOp::DrawText { name, font, verts, tint: cmd.color, alpha: cmd.alpha, blend_mode: cmd.blend_mode }); }
+                    }
                     DrawKind::Surface { .. } => {}
                     _ => {
                         let tris = build_world_triangles(&cmd.kind);
@@ -195,9 +203,8 @@ pub fn flush_surfaces_glow(
         .map(|c| c.entries.iter().map(|(k, v)| (k.clone(), (v.width, v.height))).collect())
         .unwrap_or_default();
     let prepared = prepare_ops(raw_ops, &mut size_map, assets);
-    let surf_cache = Arc::clone(assets.surf_cache);
-    let sprite_cache = Arc::clone(assets.gl_cache);
-    let prim_cache = Arc::clone(assets.prim_cache);
+    let surf_cache = Arc::clone(assets.surf_cache); let sprite_cache = Arc::clone(assets.gl_cache);
+    let prim_cache = Arc::clone(assets.prim_cache); let text_cache = Arc::clone(assets.text_cache);
     let smooth = assets.smooth_textures;
 
     let cb = egui_glow::CallbackFn::new(move |_info, gl_painter| {
@@ -244,6 +251,16 @@ pub fn flush_surfaces_glow(
                             }
                         }
                     }
+                    PreparedOp::DrawText { name, font, verts, tint, alpha, blend_mode } => {
+                        if let Some(entry) = surfs.entries.get(name) {
+                            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(entry.fbo)); gl.viewport(0, 0, entry.width as i32, entry.height as i32);
+                            let cb_rect = [0.0, 0.0, entry.width as f32, entry.height as f32];
+                            if let (Ok(mut tc), Ok(mut sc)) = (text_cache.lock(), sprite_cache.lock()) {
+                                tc.flush_pending_clear(gl); sc.flush_pending_clear(gl);
+                                if let Some(tex) = tc.ensure_gl_texture(gl, font, smooth) { sc.draw_raw_tex_verts(gl, tex, cb_rect, verts, *tint, [0.0, 0.0, 0.0], 0.0, *alpha, *blend_mode); }
+                            }
+                        }
+                    }
                     PreparedOp::DrawTextured {
                         name, tex_key, raw_img, verts, tint, flash_color, flash_amount, alpha, blend_mode,
                     } => {
@@ -267,10 +284,8 @@ pub fn flush_surfaces_glow(
             gl.use_program(None);
             gl.bind_vertex_array(None);
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
-            gl.bind_framebuffer(glow::FRAMEBUFFER, prev_fbo);
-            gl.viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
-            if prev_scissor { gl.enable(glow::SCISSOR_TEST); } else { gl.disable(glow::SCISSOR_TEST); }
-            restore_blend_state(gl);
+            gl.bind_framebuffer(glow::FRAMEBUFFER, prev_fbo); gl.viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+            if prev_scissor { gl.enable(glow::SCISSOR_TEST); } else { gl.disable(glow::SCISSOR_TEST); } restore_blend_state(gl);
         }
     });
     painter.add(PaintCallback { rect: stage_rect, callback: Arc::new(cb) });

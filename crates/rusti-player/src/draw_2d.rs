@@ -62,6 +62,7 @@ pub enum DrawKind {
         name: String, x: f32, y: f32, width: f32, height: f32, scale_x: f32, scale_y: f32,
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
+    Text(crate::bitmap_text::TextDraw),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -229,7 +230,7 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
                 push_line_quad(&mut out, p3[0], p3[1], p1[0], p1[1], DEFAULT_OUTLINE_THICKNESS);
             }
         }
-        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::Surface { .. } => {}
+        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::Surface { .. } | DrawKind::Text(_) => {}
     }
     out
 }

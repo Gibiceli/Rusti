@@ -100,7 +100,7 @@ pub struct SpriteGlCache {
     u_alpha: Option<glow::UniformLocation>,
     textures: HashMap<(usize, usize), glow::Texture>,
     tex_smooth: HashMap<(usize, usize), bool>,
-    failed: bool,
+    pub(crate) failed: bool,
     pending_clear: bool,
 }
 

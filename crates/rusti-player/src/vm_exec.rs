@@ -285,6 +285,7 @@ impl RustiEngine {
             _ => {
                 if !self.try_exec_visual_command(inst_id, opcode, inputs)
                     && !self.try_exec_draw_command(inst_id, opcode, inputs)
+                    && !self.try_exec_text_command(inst_id, opcode, inputs)
                     && !self.try_exec_surface_command(inst_id, opcode, inputs)
                     && !self.try_exec_collection_command(inst_id, opcode, inputs)
                     && !self.try_exec_sound_command(inst_id, opcode, inputs)

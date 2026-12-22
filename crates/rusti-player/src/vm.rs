@@ -70,6 +70,8 @@ pub struct RustiEngine {
     pub gui_draw_queue: crate::draw_2d::DrawQueue,
     pub surfaces: crate::surfaces::SurfaceManager,
     pub smooth_textures: bool,
+    pub current_font: String,
+    pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
     pub(crate) in_draw_gui: bool,
     pub(crate) threads: Vec<ThreadState>,
     pub(crate) broadcast_queue: Vec<BroadcastMsg>,
@@ -110,9 +112,9 @@ impl RustiEngine {
             target_fps, stage_w, stage_h, input: InputState::default(),
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(),
-            draw_queue: crate::draw_2d::DrawQueue::new(),
-            gui_draw_queue: crate::draw_2d::DrawQueue::new(),
-            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures, in_draw_gui: false,
+            draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
+            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures,
+            current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
             threads: Vec::new(), broadcast_queue: Vec::new(),
             active_event_payload: Value::Null, active_thread_idx: None,
             proc_base_depth: 0, last_proc_return: Value::Null,
@@ -145,16 +147,12 @@ impl RustiEngine {
         self.camera = CameraState::default();
         self.audio.stop_all();
         self.audio.set_registry(&self.project.sounds);
-        self.elapsed = 0.0;
-        self.tick_count = 0;
-        self.last_event_return = Value::Null;
+        self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
         self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset();
+        self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
         self.in_draw_gui = false; self.smooth_textures = self.project.settings.smooth_textures;
-        self.threads.clear(); self.broadcast_queue.clear();
-        self.active_event_payload = Value::Null;
-        self.proc_base_depth = 0;
-        self.last_proc_return = Value::Null;
-        self.event_depth = 0;
+        self.threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
+        self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
         self.input.prev_keys_down.clear();
         self.rebuild_proc_registry();
         self.spawn_initial_instances();
@@ -247,8 +245,7 @@ impl RustiEngine {
     }
 
     pub fn step(&mut self, raw_dt: f32) {
-        self.apply_external_sprite_edits();
-        self.draw_queue.clear(); self.gui_draw_queue.clear();
+        self.apply_external_sprite_edits(); self.draw_queue.clear(); self.gui_draw_queue.clear();
         let clamped_dt = raw_dt.clamp(0.0001, 0.1);
         self.dt = clamped_dt;
         self.elapsed += clamped_dt;

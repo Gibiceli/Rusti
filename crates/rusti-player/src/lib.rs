@@ -1,6 +1,8 @@
 pub mod audio;
 mod audio_async;
 mod audio_track;
+pub mod bitmap_font_data;
+pub mod bitmap_text;
 pub mod costume;
 pub mod costume_metrics;
 mod costume_svg;
@@ -33,20 +35,18 @@ mod vm_text;
 pub mod vm_visuals;
 mod vm_world_ops;
 
-#[cfg(feature = "gui")]
-pub mod player_hud;
-#[cfg(feature = "gui")]
-pub mod renderer;
-#[cfg(feature = "gui")]
-pub mod renderer_primitives;
-#[cfg(feature = "gui")]
-pub mod renderer_shaders;
-#[cfg(feature = "gui")]
-pub mod renderer_surfaces;
+#[cfg(feature = "gui")] pub mod player_hud;
+#[cfg(feature = "gui")] pub mod renderer;
+#[cfg(feature = "gui")] pub mod renderer_primitives;
+#[cfg(feature = "gui")] pub mod renderer_shaders;
+#[cfg(feature = "gui")] pub mod renderer_surfaces;
+#[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.3.4";
+pub const RUSTI_VERSION: &str = "v0.3.5";
 
 pub use audio::AudioEngine;
+pub use bitmap_font_data::{default_font, BitmapFont};
+pub use bitmap_text::{build_text_quads, measure_text, TextAlign, TextDraw, TextQuad};
 pub use draw_2d::{BlendMode, DrawCommand, DrawItem, DrawKind, DrawQueue};
 pub use draw_gui::gui_to_screen;
 pub use nineslice::{build_nineslice_quads, NineSlice, NineSliceQuad};
@@ -80,10 +80,9 @@ mod v026_tests;
 mod v031_tests;
 #[cfg(test)]
 mod v032_tests;
-#[cfg(test)]
-mod v033_tests;
-#[cfg(test)]
-mod v034_tests;
+#[cfg(test)] mod v033_tests;
+#[cfg(test)] mod v034_tests;
+#[cfg(test)] mod v035_tests;
 
 #[cfg(test)]
 mod tests {

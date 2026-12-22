@@ -9,6 +9,7 @@ use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, 
 use crate::renderer_primitives::{PrimitiveGlCache, StageCameraView};
 use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use crate::renderer_surfaces::{flush_surfaces_glow, SurfaceGlCache};
+use crate::renderer_text::TextGlCache;
 use crate::vm::RustiEngine;
 use eframe::egui::{
     self, Color32, ColorImage, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions,
@@ -31,6 +32,7 @@ pub struct RustiPlayerApp {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     prim_cache: Arc<Mutex<PrimitiveGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
+    text_cache: Arc<Mutex<TextGlCache>>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
     pub show_hud: bool,
@@ -48,7 +50,7 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -288,7 +290,7 @@ impl RustiPlayerApp {
                 };
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
-                    gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, smooth_textures: self.engine.smooth_textures,
+                    gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
                 };
                 flush_surfaces_glow(&painter, stage_rect, &mut self.engine.surfaces, &assets);
                 let draw_cmds = self.engine.draw_queue.commands();

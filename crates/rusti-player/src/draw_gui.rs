@@ -35,6 +35,7 @@ pub mod gl_draw {
     use crate::renderer_primitives::{push_draw_command_glow, PrimitiveGlCache, StageCameraView};
     use crate::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
     use crate::renderer_surfaces::{self, SurfaceGlCache};
+    use crate::renderer_text::{self, TextGlCache};
     use crate::vm_visuals::compute_sprite_quad;
     use eframe::egui::{self, Pos2, Rect, TextureHandle};
     use std::collections::HashMap;
@@ -48,6 +49,7 @@ pub mod gl_draw {
         pub gl_cache: &'a Arc<Mutex<SpriteGlCache>>,
         pub prim_cache: &'a Arc<Mutex<PrimitiveGlCache>>,
         pub surf_cache: &'a Arc<Mutex<SurfaceGlCache>>,
+        pub text_cache: &'a Arc<Mutex<TextGlCache>>,
         pub smooth_textures: bool,
     }
 
@@ -203,6 +205,11 @@ pub mod gl_draw {
                     assets.smooth_textures,
                 );
             }
+            DrawKind::Text(td) => renderer_text::push_text_draw_glow(
+                painter, stage_rect, Arc::clone(assets.text_cache), Arc::clone(assets.gl_cache),
+                &assets.project.root_path, td, view, cmd.color, cmd.alpha, cmd.blend_mode,
+                assets.smooth_textures,
+            ),
             _ => push_draw_command_glow(
                 painter, stage_rect, Arc::clone(assets.prim_cache), cmd, view,
             ),

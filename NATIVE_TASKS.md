@@ -84,7 +84,16 @@ Cada tarea está diseñada para completarse en **1 solo chat corto** (sin modo O
 - [x] **Tarea 3.2 (`v0.3.2`) — Blend modes (`normal`, `add`, `subtract`), primitivas 2D y nitidez SVG `4x`:** `BlendMode` retrocompatible por instancia (`instances.rs`/`vm_helpers.rs`/`vm_visuals.rs`), cola y geometría `DrawCommand` (`draw_2d.rs`) con render OpenGL `glow` compartido (`renderer_primitives.rs` + `renderer_shaders.rs`) e intercalado por `depth` en `rusti-player` y `rusti-editor/src/viewport.rs`, rasterización SVG directa `4x` (techo `1024 px`, métricas lógicas intactas), mipmaps/`Nearest` vs `Linear` (`settings.smoothTextures`), panel `Disfraz` con resolución real (`node_views.rs`), opcodes en `assets/blocks_catalog.json` y suite `v032_tests.rs`.
 - [x] **Tarea 3.3 (`v0.3.3`) — Nine-Slice y capa `Draw GUI` fija:** metadato `nineSlice: { l, r, t, b }` retrocompatible en disfraces + override por instancia (`nineslice.rs`), render GPU `glow` reutilizando `renderer_shaders.rs` (con fallback `egui::Mesh`) en `rusti-player` y `viewport.rs`, evento `event_on_draw_gui` con cola `gui_draw_queue` independiente de la cámara (`draw_gui.rs`), bloques `looks_set_nineslice`, `looks_clear_nineslice`, `draw_nineslice` y `draw_sprite_at`, y suite `v033_tests.rs`.
 - [x] **Tarea 3.4 (`v0.3.4`) — Surfaces / Framebuffers (FBO) off-screen en OpenGL `glow`:** gestor headless `SurfaceManager` (`surfaces.rs`, tope `32` surfaces, dimensiones `1..=2048`, auto-reset de `active_target` al final de cada tick), ejecución FBO off-screen con `SurfaceGlCache` (`renderer_surfaces.rs`, preservando/restaurando framebuffer, viewport, scissor y blend mode, corrección UV vertical `v=1` arriba y filtro `NEAREST`/`LINEAR`), 9 opcodes en `Apariencia` de `assets/blocks_catalog.json` y suite `v034_tests.rs`.
-- [ ] **Tarea 3.5 — Renderizado de Texto con fuentes bitmap/pixel:** crear `crates/rusti-player/src/text.rs` con fuentes bitmap, alineación (`halign`/`valign`), `string_width`, word-wrap y soporte para efecto máquina de escribir.
+- [x] **Tarea 3.5 (`v0.3.5`) — Texto bitmap en GPU (mundo, `Draw GUI` y `Surfaces`) y cierre de la Fase 3:** fuente bitmap integrada `"default"` (`8×8` RGBA en memoria con ASCII `32..=126` + español `áéíóúüñÁÉÍÓÚÜÑ¡¿` y fallback `?`, `bitmap_font_data.rs`) + soporte opcional para `fonts/<nombre>.json` + PNG, motor puro de layout headless (`bitmap_text.rs`: `\n`, word-wrap, `left`/`center`/`right`), render GPU en 1 draw call por texto reutilizando el shader de sprites con caché `TextGlCache` y fallback `egui::Mesh` (`renderer_text.rs`) en `rusti-player`, `viewport.rs` y FBOs (`renderer_surfaces.rs`), 5 opcodes en `Apariencia` de `assets/blocks_catalog.json` y suite `v035_tests.rs`.
+
+---
+
+## Backlog de Rendimiento, Exportación y Backends (futuro)
+
+1. **Exportación standalone en < 1 s:** reutilizar un `rusti-player.exe` (`--release`) precompilado por versión en lugar de invocar `cargo build --release` en cada exportación.
+2. **Sprite Batching en GPU (`glow`):** agrupar sprites contiguos con misma textura y `blend_mode` en 1 solo VBO/draw call.
+3. **Compilador de bloques a Bytecode (`Vec<Op>` + variables indexadas):** traducir bloques en < 1 ms al pulsar Play para eliminar búsquedas en `HashMap<String, _>` por tick y mejorar FPS en pruebas con cientos/miles de instancias.
+4. **Perfilador en vivo y backends futuros:** métricas `vm_ms`/`render_ms`/instancias/draw calls, exportador HTML5 vía WebGL2 (WASM reutilizando `glow`) y backend `wgpu` opcional (Vulkan/DX12/Metal).
 
 ---
 

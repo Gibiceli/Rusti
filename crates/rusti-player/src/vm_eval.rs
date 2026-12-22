@@ -264,6 +264,9 @@ impl RustiEngine {
                 if let Some(v) = self.try_eval_surface_reporter(inst_id, other, &block.inputs) {
                     return v;
                 }
+                if let Some(v) = self.try_eval_text_reporter(inst_id, other, &block.inputs) {
+                    return v;
+                }
                 if let Some(v) = self.try_eval_proc_reporter(inst_id, tpl_idx, &block) {
                     return v;
                 }
