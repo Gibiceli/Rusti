@@ -10,6 +10,7 @@ use rusti_player::draw_gui::gl_draw::{
 use rusti_player::physics::{self, HitboxShape};
 use rusti_player::renderer_primitives::{PrimitiveGlCache, StageCameraView};
 use rusti_player::renderer_shaders::{RawSpriteImage, SpriteGlCache};
+use rusti_player::renderer_surfaces::{flush_surfaces_glow, SurfaceGlCache};
 use rusti_player::{RustiEngine, RustiProject};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -23,6 +24,7 @@ pub struct StageViewport {
     raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     prim_cache: Arc<Mutex<PrimitiveGlCache>>,
+    surf_cache: Arc<Mutex<SurfaceGlCache>>,
     textures_loaded: bool,
     last_tick: Instant,
 }
@@ -37,6 +39,7 @@ impl StageViewport {
             raw_images: HashMap::new(),
             gl_cache: SpriteGlCache::new_shared(),
             prim_cache: PrimitiveGlCache::new_shared(),
+            surf_cache: SurfaceGlCache::new_shared(),
             textures_loaded: false,
             last_tick: Instant::now(),
         }
@@ -48,6 +51,7 @@ impl StageViewport {
         self.textures.clear();
         self.raw_images.clear();
         SpriteGlCache::request_clear(&self.gl_cache);
+        SurfaceGlCache::request_clear(&self.surf_cache);
         self.textures_loaded = false;
     }
 
@@ -142,8 +146,9 @@ impl StageViewport {
         };
         let assets = SceneRenderAssets {
             project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
-            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, smooth_textures: self.engine.smooth_textures,
+            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, smooth_textures: self.engine.smooth_textures,
         };
+        flush_surfaces_glow(&painter, stage_rect, &mut self.engine.surfaces, &assets);
         let draw_cmds = self.engine.draw_queue.commands();
         let items = build_draw_order(
             order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)),

@@ -34,6 +34,7 @@ pub mod gl_draw {
     use crate::project_types::RustiProject;
     use crate::renderer_primitives::{push_draw_command_glow, PrimitiveGlCache, StageCameraView};
     use crate::renderer_shaders::{self, RawSpriteImage, SpriteGlCache};
+    use crate::renderer_surfaces::{self, SurfaceGlCache};
     use crate::vm_visuals::compute_sprite_quad;
     use eframe::egui::{self, Pos2, Rect, TextureHandle};
     use std::collections::HashMap;
@@ -46,7 +47,50 @@ pub mod gl_draw {
         pub raw_images: &'a HashMap<(usize, usize), Arc<RawSpriteImage>>,
         pub gl_cache: &'a Arc<Mutex<SpriteGlCache>>,
         pub prim_cache: &'a Arc<Mutex<PrimitiveGlCache>>,
+        pub surf_cache: &'a Arc<Mutex<SurfaceGlCache>>,
         pub smooth_textures: bool,
+    }
+
+    pub(crate) fn build_nineslice_view_verts(
+        x: f32, y: f32, w: f32, h: f32,
+        template_idx: usize, costume_idx: usize,
+        slice: crate::nineslice::NineSlice,
+        view: StageCameraView,
+        assets: &SceneRenderAssets<'_>,
+    ) -> Option<((usize, usize), Arc<RawSpriteImage>, Vec<f32>)> {
+        let key = (template_idx, costume_idx);
+        let (raw, def) = (assets.raw_images.get(&key)?, assets.project.objects.get(template_idx)?);
+        let (lw, lh) = match def.costumes.get(costume_idx) {
+            Some(cref) => {
+                let (lw, lh, _, _) = costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
+                (lw, lh)
+            }
+            None => (raw.width as f32, raw.height as f32),
+        };
+        let quads = build_nineslice_quads((x, y), w, h, lw, lh, slice);
+        if quads.is_empty() { return None; }
+        let mut verts = Vec::with_capacity(quads.len() * 24);
+        for q in quads {
+            let [x0, y0, x1, y1] = q.pos_rect;
+            let [u0, v0, u1, v1] = q.uv_rect;
+            let (a, b) = (view.world_to_screen(x0, y1), view.world_to_screen(x1, y1));
+            let (c, d) = (view.world_to_screen(x1, y0), view.world_to_screen(x0, y0));
+            verts.extend_from_slice(&[
+                a.x, a.y, u0, v0, b.x, b.y, u1, v0, c.x, c.y, u1, v1,
+                a.x, a.y, u0, v0, c.x, c.y, u1, v1, d.x, d.y, u0, v1,
+            ]);
+        }
+        Some((key, Arc::clone(raw), verts))
+    }
+
+    pub(crate) fn build_sprite_at_view_quad(
+        x: f32, y: f32, w: f32, h: f32, view: StageCameraView,
+    ) -> Option<[(f32, f32, f32, f32); 4]> {
+        let (hw, hh) = (w.abs() * 0.5, h.abs() * 0.5);
+        if hw <= 1e-4 || hh <= 1e-4 { return None; }
+        let (a, b) = (view.world_to_screen(x - hw, y + hh), view.world_to_screen(x + hw, y + hh));
+        let (c, d) = (view.world_to_screen(x + hw, y - hh), view.world_to_screen(x - hw, y - hh));
+        Some([(a.x, a.y, 0.0, 0.0), (b.x, b.y, 1.0, 0.0), (c.x, c.y, 1.0, 1.0), (d.x, d.y, 0.0, 1.0)])
     }
 
     /// Renderiza un sprite de instancia usando Nine-Slice automático si el disfraz o la instancia lo activan.
@@ -117,71 +161,45 @@ pub mod gl_draw {
         view: StageCameraView,
         assets: &SceneRenderAssets<'_>,
     ) {
-        match cmd.kind {
+        match &cmd.kind {
             DrawKind::NineSlice {
                 x, y, w, h, template_idx, costume_idx, slice, tint, flash_color, flash_amount,
             } => {
-                let key = (template_idx, costume_idx);
-                let (Some(raw), Some(def)) =
-                    (assets.raw_images.get(&key), assets.project.objects.get(template_idx))
-                else {
-                    return;
-                };
-                let (logical_w, logical_h) = match def.costumes.get(costume_idx) {
-                    Some(cref) => {
-                        let (lw, lh, _, _) =
-                            costume_world_metrics(cref, Some((raw.width as f32, raw.height as f32)));
-                        (lw, lh)
-                    }
-                    None => (raw.width as f32, raw.height as f32),
-                };
-                let quads = build_nineslice_quads((x, y), w, h, logical_w, logical_h, slice);
-                if quads.is_empty() {
-                    return;
-                }
-                let mut verts = Vec::with_capacity(quads.len() * 24);
-                for q in quads {
-                    let [x0, y0, x1, y1] = q.pos_rect;
-                    let [u0, v0, u1, v1] = q.uv_rect;
-                    let a = view.world_to_screen(x0, y1);
-                    let b = view.world_to_screen(x1, y1);
-                    let c = view.world_to_screen(x1, y0);
-                    let d = view.world_to_screen(x0, y0);
-                    verts.extend_from_slice(&[
-                        a.x, a.y, u0, v0, b.x, b.y, u1, v0, c.x, c.y, u1, v1,
-                        a.x, a.y, u0, v0, c.x, c.y, u1, v1, d.x, d.y, u0, v1,
-                    ]);
-                }
+                let Some((key, raw, verts)) =
+                    build_nineslice_view_verts(*x, *y, *w, *h, *template_idx, *costume_idx, *slice, view, assets)
+                else { return };
                 renderer_shaders::push_textured_tris_glow(
-                    painter, stage_rect, Arc::clone(assets.gl_cache), key, Arc::clone(raw),
+                    painter, stage_rect, Arc::clone(assets.gl_cache), key, raw,
                     assets.textures.get(&key).map(TextureHandle::id), verts,
-                    tint, flash_color, flash_amount, cmd.alpha, cmd.blend_mode,
+                    *tint, *flash_color, *flash_amount, cmd.alpha, cmd.blend_mode,
                     assets.smooth_textures,
                 );
             }
             DrawKind::SpriteAt {
                 x, y, w, h, template_idx, costume_idx, tint, flash_color, flash_amount,
             } => {
-                let key = (template_idx, costume_idx);
-                let Some(raw) = assets.raw_images.get(&key) else { return };
-                let (hw, hh) = (w.abs() * 0.5, h.abs() * 0.5);
-                if hw <= 1e-4 || hh <= 1e-4 {
-                    return;
-                }
-                let a = view.world_to_screen(x - hw, y + hh);
-                let b = view.world_to_screen(x + hw, y + hh);
-                let c = view.world_to_screen(x + hw, y - hh);
-                let d = view.world_to_screen(x - hw, y - hh);
-                let quad = [
-                    (a.x, a.y, 0.0, 0.0),
-                    (b.x, b.y, 1.0, 0.0),
-                    (c.x, c.y, 1.0, 1.0),
-                    (d.x, d.y, 0.0, 1.0),
-                ];
+                let key = (*template_idx, *costume_idx);
+                let (Some(raw), Some(quad)) =
+                    (assets.raw_images.get(&key), build_sprite_at_view_quad(*x, *y, *w, *h, view))
+                else { return };
                 renderer_shaders::push_sprite_draw_glow(
                     painter, stage_rect, Arc::clone(assets.gl_cache), key, Arc::clone(raw),
                     assets.textures.get(&key).map(TextureHandle::id), quad,
-                    tint, flash_color, flash_amount, cmd.alpha, cmd.blend_mode,
+                    *tint, *flash_color, *flash_amount, cmd.alpha, cmd.blend_mode,
+                    assets.smooth_textures,
+                );
+            }
+            DrawKind::Surface {
+                name, x, y, width, height, scale_x, scale_y, tint, flash_color, flash_amount,
+            } => {
+                let (hw, hh) = (width.abs() * 0.5 * scale_x, height.abs() * 0.5 * scale_y);
+                if hw.abs() <= 1e-4 || hh.abs() <= 1e-4 { return; }
+                let (a, b) = (view.world_to_screen(x - hw, y + hh), view.world_to_screen(x + hw, y + hh));
+                let (c, d) = (view.world_to_screen(x + hw, y - hh), view.world_to_screen(x - hw, y - hh));
+                renderer_surfaces::push_surface_draw_glow(
+                    painter, stage_rect, Arc::clone(assets.surf_cache), Arc::clone(assets.gl_cache),
+                    name.clone(), [(a.x, a.y), (b.x, b.y), (c.x, c.y), (d.x, d.y)],
+                    *tint, *flash_color, *flash_amount, cmd.alpha, cmd.blend_mode,
                     assets.smooth_textures,
                 );
             }

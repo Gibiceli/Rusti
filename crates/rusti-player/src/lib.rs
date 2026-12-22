@@ -16,6 +16,7 @@ pub mod project;
 pub mod project_types;
 pub mod raycast;
 pub mod sounds;
+pub mod surfaces;
 pub mod tilemap;
 pub mod vm;
 mod vm_api;
@@ -40,14 +41,17 @@ pub mod renderer;
 pub mod renderer_primitives;
 #[cfg(feature = "gui")]
 pub mod renderer_shaders;
+#[cfg(feature = "gui")]
+pub mod renderer_surfaces;
 
-pub const RUSTI_VERSION: &str = "v0.3.3";
+pub const RUSTI_VERSION: &str = "v0.3.4";
 
 pub use audio::AudioEngine;
 pub use draw_2d::{BlendMode, DrawCommand, DrawItem, DrawKind, DrawQueue};
 pub use draw_gui::gui_to_screen;
 pub use nineslice::{build_nineslice_quads, NineSlice, NineSliceQuad};
 pub use sounds::SoundAsset;
+pub use surfaces::{SurfaceManager, SurfacePassOp, SurfaceSpec};
 
 pub use input::InputState;
 pub use instances::{Instance, ObjectTemplate};
@@ -78,6 +82,8 @@ mod v031_tests;
 mod v032_tests;
 #[cfg(test)]
 mod v033_tests;
+#[cfg(test)]
+mod v034_tests;
 
 #[cfg(test)]
 mod tests {

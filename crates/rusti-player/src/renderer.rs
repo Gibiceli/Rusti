@@ -8,6 +8,7 @@ use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
 use crate::renderer_primitives::{PrimitiveGlCache, StageCameraView};
 use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
+use crate::renderer_surfaces::{flush_surfaces_glow, SurfaceGlCache};
 use crate::vm::RustiEngine;
 use eframe::egui::{
     self, Color32, ColorImage, Key, Mesh, Pos2, Rect, Shape, Stroke, TextureHandle, TextureOptions,
@@ -29,6 +30,7 @@ pub struct RustiPlayerApp {
     raw_images: HashMap<(usize, usize), Arc<RawSpriteImage>>,
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     prim_cache: Arc<Mutex<PrimitiveGlCache>>,
+    surf_cache: Arc<Mutex<SurfaceGlCache>>,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
     pub show_hud: bool,
@@ -46,7 +48,7 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         engine.start_green_flag();
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), prim_cache: PrimitiveGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), textures_loaded: false, show_all_hitboxes, show_hud: true, maximize_on_start: false, startup_frames: 0, fps_cap, last_frame: Instant::now() }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -158,14 +160,7 @@ impl RustiPlayerApp {
         }
     }
 
-    fn render_assets(&self) -> SceneRenderAssets<'_> {
-        SceneRenderAssets {
-            project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
-            gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, smooth_textures: self.engine.smooth_textures,
-        }
-    }
-
-    pub fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
+    fn draw_hitbox_overlay(&self, painter: &egui::Painter, sp: &Instance, stage_center: Pos2, base_scale: f32) -> bool {
         if sp.is_stage || !sp.visible { return false; }
         let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
         let active = physics::active_hitboxes_world(
@@ -291,7 +286,11 @@ impl RustiPlayerApp {
                     cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
                     center_x: stage_center.x, center_y: stage_center.y, base_scale,
                 };
-                let assets = self.render_assets();
+                let assets = SceneRenderAssets {
+                    project: &self.engine.project, textures: &self.textures, raw_images: &self.raw_images,
+                    gl_cache: &self.gl_cache, prim_cache: &self.prim_cache, surf_cache: &self.surf_cache, smooth_textures: self.engine.smooth_textures,
+                };
+                flush_surfaces_glow(&painter, stage_rect, &mut self.engine.surfaces, &assets);
                 let draw_cmds = self.engine.draw_queue.commands();
                 let items = build_draw_order(order.iter().enumerate().map(|(i, &id)| (i, self.engine.pool.items[&id].depth, id)), draw_cmds);
                 for item in items {

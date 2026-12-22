@@ -115,7 +115,7 @@ impl SpriteGlCache {
         }
     }
 
-    unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
+    pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
         if !self.pending_clear {
             return;
         }
@@ -172,7 +172,7 @@ impl SpriteGlCache {
         true
     }
 
-    unsafe fn ensure_texture(
+    pub(crate) unsafe fn ensure_texture(
         &mut self,
         gl: &glow::Context,
         key: (usize, usize),
@@ -204,6 +204,44 @@ impl SpriteGlCache {
         self.textures.insert(key, tex);
         self.tex_smooth.insert(key, smooth);
         Some(tex)
+    }
+    pub(crate) unsafe fn draw_raw_tex_verts(
+        &mut self,
+        gl: &glow::Context,
+        tex: glow::Texture,
+        cb_rect: [f32; 4],
+        verts: &[f32],
+        tint: [f32; 3],
+        flash_color: [f32; 3],
+        flash_amount: f32,
+        alpha: f32,
+        blend_mode: BlendMode,
+    ) {
+        let vert_count = (verts.len() / 4) as i32;
+        if vert_count < 3 || !self.ensure_program(gl) { return; }
+        let (Some(prog), Some(vao), Some(vbo)) = (self.program, self.vao, self.vbo) else { return };
+        gl.disable(glow::CULL_FACE);
+        gl.disable(glow::DEPTH_TEST);
+        apply_blend_mode(gl, blend_mode);
+        gl.use_program(Some(prog));
+        gl.uniform_4_f32(self.u_cb_rect.as_ref(), cb_rect[0], cb_rect[1], cb_rect[2].max(1.0), cb_rect[3].max(1.0));
+        gl.uniform_3_f32(self.u_tint.as_ref(), tint[0], tint[1], tint[2]);
+        gl.uniform_3_f32(self.u_flash_color.as_ref(), flash_color[0], flash_color[1], flash_color[2]);
+        gl.uniform_1_f32(self.u_flash_amount.as_ref(), flash_amount);
+        gl.uniform_1_f32(self.u_alpha.as_ref(), alpha);
+        gl.active_texture(glow::TEXTURE0);
+        gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+        gl.uniform_1_i32(self.u_tex.as_ref(), 0);
+        gl.bind_vertex_array(Some(vao));
+        gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
+        let bytes = std::slice::from_raw_parts(verts.as_ptr() as *const u8, verts.len() * std::mem::size_of::<f32>());
+        gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::DYNAMIC_DRAW);
+        gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
+        gl.bind_vertex_array(None);
+        gl.bind_buffer(glow::ARRAY_BUFFER, None);
+        gl.bind_texture(glow::TEXTURE_2D, None);
+        gl.use_program(None);
+        restore_blend_state(gl);
     }
 }
 
@@ -292,32 +330,10 @@ pub fn push_textured_tris_glow(
         let Ok(mut st) = cache.lock() else { return };
         unsafe {
             st.flush_pending_clear(gl);
-            if !st.ensure_program(gl) { return; }
             let Some(tex) = st.ensure_texture(gl, tex_key, &raw_img, smooth_textures) else { return };
-            let (Some(prog), Some(vao), Some(vbo)) = (st.program, st.vao, st.vbo) else { return };
             let vp = info.viewport;
-            gl.disable(glow::CULL_FACE);
-            gl.disable(glow::DEPTH_TEST);
-            apply_blend_mode(gl, blend_mode);
-            gl.use_program(Some(prog));
-            gl.uniform_4_f32(st.u_cb_rect.as_ref(), vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0));
-            gl.uniform_3_f32(st.u_tint.as_ref(), tint[0], tint[1], tint[2]);
-            gl.uniform_3_f32(st.u_flash_color.as_ref(), flash_color[0], flash_color[1], flash_color[2]);
-            gl.uniform_1_f32(st.u_flash_amount.as_ref(), flash_amount);
-            gl.uniform_1_f32(st.u_alpha.as_ref(), alpha);
-            gl.active_texture(glow::TEXTURE0);
-            gl.bind_texture(glow::TEXTURE_2D, Some(tex));
-            gl.uniform_1_i32(st.u_tex.as_ref(), 0);
-            gl.bind_vertex_array(Some(vao));
-            gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
-            let bytes = std::slice::from_raw_parts(verts.as_ptr() as *const u8, verts.len() * std::mem::size_of::<f32>());
-            gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::DYNAMIC_DRAW);
-            gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
-            gl.bind_vertex_array(None);
-            gl.bind_buffer(glow::ARRAY_BUFFER, None);
-            gl.bind_texture(glow::TEXTURE_2D, None);
-            gl.use_program(None);
-            restore_blend_state(gl);
+            let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
+            st.draw_raw_tex_verts(gl, tex, cb_rect, &verts, tint, flash_color, flash_amount, alpha, blend_mode);
         }
     });
     painter.add(PaintCallback { rect: clip_rect, callback: Arc::new(cb) });

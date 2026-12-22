@@ -68,6 +68,7 @@ pub struct RustiEngine {
     pub maps: HashMap<String, HashMap<String, Value>>,
     pub draw_queue: crate::draw_2d::DrawQueue,
     pub gui_draw_queue: crate::draw_2d::DrawQueue,
+    pub surfaces: crate::surfaces::SurfaceManager,
     pub smooth_textures: bool,
     pub(crate) in_draw_gui: bool,
     pub(crate) threads: Vec<ThreadState>,
@@ -110,7 +111,8 @@ impl RustiEngine {
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(),
             draw_queue: crate::draw_2d::DrawQueue::new(),
-            gui_draw_queue: crate::draw_2d::DrawQueue::new(), smooth_textures, in_draw_gui: false,
+            gui_draw_queue: crate::draw_2d::DrawQueue::new(),
+            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures, in_draw_gui: false,
             threads: Vec::new(), broadcast_queue: Vec::new(),
             active_event_payload: Value::Null, active_thread_idx: None,
             proc_base_depth: 0, last_proc_return: Value::Null,
@@ -146,7 +148,7 @@ impl RustiEngine {
         self.elapsed = 0.0;
         self.tick_count = 0;
         self.last_event_return = Value::Null;
-        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear();
+        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset();
         self.in_draw_gui = false; self.smooth_textures = self.project.settings.smooth_textures;
         self.threads.clear(); self.broadcast_queue.clear();
         self.active_event_payload = Value::Null;
@@ -160,7 +162,7 @@ impl RustiEngine {
 
     pub fn start_green_flag(&mut self) {
         self.apply_external_sprite_edits();
-        self.draw_queue.clear(); self.gui_draw_queue.clear(); self.in_draw_gui = false;
+        self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.in_draw_gui = false;
         self.threads.clear();
         self.broadcast_queue.clear();
         let ids = self.pool.sorted_ids();
@@ -178,7 +180,9 @@ impl RustiEngine {
         }
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
+        self.surfaces.reset_target();
         self.run_draw_gui_pass();
+        self.surfaces.reset_target();
         self.sync_sprites_mirror();
         self.input.end_step();
     }
@@ -267,7 +271,9 @@ impl RustiEngine {
 
         self.flush_deferred_ops();
         self.pool.update_hierarchy();
+        self.surfaces.reset_target();
         self.run_draw_gui_pass();
+        self.surfaces.reset_target();
         self.sync_sprites_mirror();
         self.input.end_step();
     }

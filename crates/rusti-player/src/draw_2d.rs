@@ -58,6 +58,10 @@ pub enum DrawKind {
         template_idx: usize, costume_idx: usize,
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
+    Surface {
+        name: String, x: f32, y: f32, width: f32, height: f32, scale_x: f32, scale_y: f32,
+        tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -225,7 +229,7 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
                 push_line_quad(&mut out, p3[0], p3[1], p1[0], p1[1], DEFAULT_OUTLINE_THICKNESS);
             }
         }
-        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } => {}
+        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::Surface { .. } => {}
     }
     out
 }
@@ -324,7 +328,9 @@ impl RustiEngine {
             }
             _ => return false,
         };
-        if self.in_draw_gui {
+        if self.surfaces.has_active_target() {
+            self.surfaces.push_draw(depth, blend_mode, color, alpha, kind);
+        } else if self.in_draw_gui {
             self.gui_draw_queue.push(depth, blend_mode, color, alpha, kind);
         } else {
             self.draw_queue.push(depth, blend_mode, color, alpha, kind);

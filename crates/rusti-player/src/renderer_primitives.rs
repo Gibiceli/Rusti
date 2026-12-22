@@ -203,6 +203,34 @@ impl PrimitiveGlCache {
         self.vbo = Some(vbo);
         true
     }
+
+    pub(crate) unsafe fn draw_solid_verts(
+        &mut self,
+        gl: &glow::Context,
+        cb_rect: [f32; 4],
+        verts: &[f32],
+        color: [f32; 4],
+        blend_mode: BlendMode,
+    ) {
+        let vert_count = (verts.len() / 2) as i32;
+        if vert_count < 3 || !self.ensure_program(gl) { return; }
+        let (Some(prog), Some(vao), Some(vbo)) = (self.program, self.vao, self.vbo) else { return };
+        gl.disable(glow::CULL_FACE);
+        gl.disable(glow::DEPTH_TEST);
+        apply_blend_mode(gl, blend_mode);
+        gl.use_program(Some(prog));
+        gl.uniform_4_f32(self.u_cb_rect.as_ref(), cb_rect[0], cb_rect[1], cb_rect[2].max(1.0), cb_rect[3].max(1.0));
+        gl.uniform_4_f32(self.u_color.as_ref(), color[0], color[1], color[2], color[3]);
+        gl.bind_vertex_array(Some(vao));
+        gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
+        let bytes = std::slice::from_raw_parts(verts.as_ptr() as *const u8, verts.len() * std::mem::size_of::<f32>());
+        gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::DYNAMIC_DRAW);
+        gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
+        gl.bind_vertex_array(None);
+        gl.bind_buffer(glow::ARRAY_BUFFER, None);
+        gl.use_program(None);
+        restore_blend_state(gl);
+    }
 }
 
 /// Dibuja una primitiva 2D (`DrawCommand`) en GPU `glow` usando la misma proyección NDC `u_cb_rect`.
