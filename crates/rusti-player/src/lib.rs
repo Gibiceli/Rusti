@@ -7,7 +7,7 @@ pub mod costume; pub mod costume_metrics; mod costume_svg;
 pub mod draw_2d; pub mod draw_gui; pub mod input; pub mod instances;
 pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod physics_ext;
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
-pub mod sounds; pub mod surfaces; pub mod tilemap;
+pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod tilemap;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
 mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_procedures;
 mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
@@ -20,7 +20,7 @@ mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.1";
+pub const RUSTI_VERSION: &str = "v0.4.2";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -59,6 +59,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v036_tests;
 #[cfg(test)] mod v037_tests;
 #[cfg(test)] mod v041_tests;
+#[cfg(test)] mod v042_tests;
 
 #[cfg(test)]
 mod tests {

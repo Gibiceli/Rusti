@@ -115,6 +115,7 @@ pub struct SpriteGlCache {
     tex_smooth: HashMap<(usize, usize), bool>,
     pub(crate) failed: bool,
     pending_clear: bool,
+    pending_delete: Vec<(usize, usize)>,
 }
 
 impl SpriteGlCache {
@@ -125,18 +126,35 @@ impl SpriteGlCache {
     pub fn request_clear(cache: &Arc<Mutex<Self>>) {
         if let Ok(mut guard) = cache.lock() {
             guard.pending_clear = true;
+            guard.pending_delete.clear();
+        }
+    }
+
+    /// Schedules deletion of a single OpenGL texture (e.g. before uploading a higher dynamic SVG bucket).
+    pub fn request_replace_texture(cache: &Arc<Mutex<Self>>, key: (usize, usize)) {
+        if let Ok(mut guard) = cache.lock() {
+            if !guard.pending_delete.contains(&key) {
+                guard.pending_delete.push(key);
+            }
         }
     }
 
     pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
-        if !self.pending_clear {
+        if self.pending_clear {
+            for (_, tex) in self.textures.drain() {
+                gl.delete_texture(tex);
+            }
+            self.tex_smooth.clear();
+            self.pending_delete.clear();
+            self.pending_clear = false;
             return;
         }
-        for (_, tex) in self.textures.drain() {
-            gl.delete_texture(tex);
+        for key in self.pending_delete.drain(..) {
+            if let Some(tex) = self.textures.remove(&key) {
+                gl.delete_texture(tex);
+            }
+            self.tex_smooth.remove(&key);
         }
-        self.tex_smooth.clear();
-        self.pending_clear = false;
     }
 
     unsafe fn ensure_program(&mut self, gl: &glow::Context) -> bool {

@@ -281,4 +281,47 @@ impl RustiEngine {
         }
         mine.iter().any(|(_, _, _, h)| self.target_matches_world(inst_id, *h, target))
     }
+
+    /// Dispatches `event_whenkeypressed` hats for keys newly pressed this tick.
+    /// Zero-cost early return when no new key was pressed since the previous step.
+    pub(crate) fn queue_key_pressed_hats(&mut self) {
+        if self.input.keys_down.is_empty()
+            || self.input.keys_down.iter().all(|k| self.input.prev_keys_down.contains(k))
+        {
+            return;
+        }
+        let mut pending: Vec<(usize, String, String)> = Vec::new();
+        for (ti, tpl) in self.templates.iter().enumerate() {
+            for (bid, b) in &tpl.blocks {
+                if !b.top_level || b.opcode != "event_whenkeypressed" {
+                    continue;
+                }
+                let Some(next) = &b.next else { continue };
+                let key = field_str(&b.fields, "KEY_OPTION").unwrap_or_default();
+                if !key.is_empty() && self.input.is_key_just_pressed(&key) {
+                    pending.push((ti, bid.clone(), next.clone()));
+                }
+            }
+        }
+        if pending.is_empty() {
+            return;
+        }
+        pending.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let ids = self.pool.sorted_ids();
+        for id in ids {
+            let Some(tpl_idx) = self.pool.items.get(&id).map(|i| i.template_idx) else { continue };
+            for (pti, _, first_block) in &pending {
+                if *pti == tpl_idx {
+                    self.threads.push(ThreadState {
+                        instance_id: id,
+                        stack: Vec::new(),
+                        current: Some(first_block.clone()),
+                        done: false,
+                        event_payload: Value::Null,
+                        event_return: None,
+                    });
+                }
+            }
+        }
+    }
 }

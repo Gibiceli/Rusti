@@ -1,4 +1,4 @@
-use crate::animation::{AnimFrameRef, AnimLoopMode, AnimationDef};
+use crate::animation::{parse_anim_loop_mode, AnimFrameRef, AnimLoopMode, AnimationDef};
 use crate::vm::{RustiEngine, ThreadState};
 use crate::vm_helpers::field_str;
 use serde_json::{json, Value};
@@ -100,10 +100,11 @@ impl RustiEngine {
             inst.anim.timer += dt * eff_fps;
             let last = anim.frames.len() - 1;
             let mut changed = false;
+            let eff_mode = inst.anim.loop_mode_override.unwrap_or(anim.loop_mode);
             while inst.anim.timer >= 1.0 && inst.anim.playing {
                 inst.anim.timer -= 1.0;
                 changed = true;
-                match anim.loop_mode {
+                match eff_mode {
                     AnimLoopMode::Loop => {
                         inst.anim.frame_index = if inst.anim.frame_index >= last { 0 } else { inst.anim.frame_index + 1 };
                     }
@@ -173,7 +174,40 @@ impl RustiEngine {
         inst.anim.paused = false;
         inst.anim.finished = false;
         inst.anim.ping_pong_dir = 1;
+        inst.anim.loop_mode_override = None;
         apply_frame(inst, anim);
+        true
+    }
+
+    /// Plays an animation with an explicit per-instance loop mode override.
+    /// Idempotent when already playing the same animation in the exact same effective mode.
+    pub fn anim_play_mode(&mut self, inst_id: u64, name: &str, mode: AnimLoopMode) -> bool {
+        let Some(tpl_idx) = self.pool.items.get(&inst_id).map(|i| i.template_idx) else { return false };
+        let Some(anim) = find_animation_def(&self.templates, tpl_idx, name) else { return false };
+        let Some(inst) = self.pool.items.get_mut(&inst_id) else { return false };
+        let eff_mode = inst.anim.loop_mode_override.unwrap_or(anim.loop_mode);
+        if inst.anim.playing
+            && eff_mode == mode
+            && inst.anim.current_anim.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&anim.name))
+        {
+            return true;
+        }
+        inst.anim.current_anim = Some(anim.name.clone());
+        inst.anim.frame_index = 0;
+        inst.anim.timer = 0.0;
+        inst.anim.playing = !anim.frames.is_empty();
+        inst.anim.paused = false;
+        inst.anim.finished = false;
+        inst.anim.ping_pong_dir = 1;
+        inst.anim.loop_mode_override = Some(mode);
+        apply_frame(inst, anim);
+        true
+    }
+
+    /// Hot-switches the loop mode of the currently active animation for this instance.
+    pub fn anim_set_loop_mode(&mut self, inst_id: u64, mode: AnimLoopMode) -> bool {
+        let Some(inst) = self.pool.items.get_mut(&inst_id) else { return false };
+        inst.anim.loop_mode_override = Some(mode);
         true
     }
 
@@ -190,6 +224,18 @@ impl RustiEngine {
                 let name = self.eval_str_input(inst_id, inputs, key);
                 let _ = self.anim_play(inst_id, &name, opcode == "anim_play_restart");
             }
+            "anim_play_mode" => {
+                let key = if inputs.contains_key("ANIM") { "ANIM" } else { "NAME" };
+                let name = self.eval_str_input(inst_id, inputs, key);
+                let mode_str = self.eval_str_input(inst_id, inputs, "MODE");
+                let mode = parse_anim_loop_mode(&mode_str).unwrap_or(AnimLoopMode::Loop);
+                let _ = self.anim_play_mode(inst_id, &name, mode);
+            }
+            "anim_set_loop_mode" => {
+                let mode_str = self.eval_str_input(inst_id, inputs, "MODE");
+                let mode = parse_anim_loop_mode(&mode_str).unwrap_or(AnimLoopMode::Loop);
+                let _ = self.anim_set_loop_mode(inst_id, mode);
+            }
             "anim_stop" => {
                 if let Some(inst) = self.pool.items.get_mut(&inst_id) {
                     inst.anim.playing = false;
@@ -199,6 +245,7 @@ impl RustiEngine {
                     inst.anim.timer = 0.0;
                     inst.anim.ping_pong_dir = 1;
                     inst.anim.active_atlas_frame = None;
+                    inst.anim.loop_mode_override = None;
                 }
             }
             "anim_pause" => {

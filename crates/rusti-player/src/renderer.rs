@@ -1,5 +1,6 @@
 use crate::costume::parse_hex_color;
-use crate::draw_gui::gl_draw::{sync_project_costume_textures, SceneRenderAssets};
+use crate::draw_gui::gl_draw::SceneRenderAssets;
+use crate::svg_dynamic::{gui_sync::{sync_costumes_with_dynamic_svg, tick_dynamic_svgs}, DynamicSvgCache};
 use crate::instances::Instance;
 use crate::perf_stats::{pace_frame_deadline, PerfStats};
 use crate::physics::{self, HitboxShape};
@@ -29,6 +30,7 @@ pub struct RustiPlayerApp {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
+    svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
@@ -57,11 +59,11 @@ impl RustiPlayerApp {
             FpsCap::Fixed(f) => now + Duration::from_secs_f64(1.0 / (f as f64)),
             FpsCap::Unlimited => now,
         };
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
-        sync_project_costume_textures(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.textures_loaded, "rusti");
+        sync_costumes_with_dynamic_svg(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.svg_cache, &mut self.textures_loaded, "rusti");
     }
 
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
@@ -261,6 +263,8 @@ impl RustiPlayerApp {
                 let vm_t0 = Instant::now();
                 self.engine.step(raw_dt);
                 let vm_ms = vm_t0.elapsed().as_secs_f32() * 1000.0;
+                let cam_scale = self.engine.camera.scale;
+                tick_dynamic_svgs(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, cam_scale, base_scale, "rusti", None);
 
                 let render_t0 = Instant::now();
                 let painter = ui.painter_at(stage_rect);

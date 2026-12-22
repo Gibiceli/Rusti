@@ -1,27 +1,9 @@
 use crate::object_io::find_object_dir;
-use crate::project_io::compute_folder_signature;
-use crate::RustiEditorApp;
-use eframe::egui::{self, Color32, RichText, Ui};
 use rusti_player::animation::{AnimFrameRef, AnimationDef};
-use rusti_player::atlas_xml::import_sparrow_xml_to_object;
 use rusti_player::costume_metrics::probe_costume_logical_size;
-use rusti_player::project::SpriteDef;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
-
-#[derive(Debug, Default)]
-pub struct CostumeManagerState {
-    pub rename_target: Option<(String, usize)>,
-    pub rename_buf: String,
-}
-
-#[derive(Debug, Clone)]
-pub enum CostumeAction {
-    Select(usize), SetSvgScale { index: usize, scale: u8 }, ImportImage { src_path: PathBuf },
-    Rename { index: usize, new_name: String }, Duplicate { index: usize }, Delete { index: usize },
-    ImportXml { xml_path: PathBuf },
-}
 
 fn read_obj_json(project_root: &Path, object_name: &str) -> Result<(PathBuf, Value), String> {
     let dir = find_object_dir(&project_root.join("objects"), object_name)
@@ -82,11 +64,10 @@ pub fn import_costume_file(project_root: &Path, object_name: &str, src_path: &Pa
     fs::copy(src_path, &dst).map_err(|e| format!("Error copiando disfraz: {}", e))?;
     let (rcx, rcy) = probe_costume_logical_size(&dst, &ext, 1.0).map(|(w, h)| (w * 0.5, h * 0.5)).unwrap_or((32.0, 32.0));
     let new_idx = arr.len();
-    let mut entry = json!({
+    let entry = json!({
         "name": name, "dataFormat": ext, "file": format!("costumes/{}", fname),
         "bitmapResolution": 1, "rotationCenterX": rcx, "rotationCenterY": rcy
     });
-    if ext == "svg" { entry.as_object_mut().unwrap().insert("svgScale".to_string(), json!(4)); }
     arr.push(entry);
     map.insert("currentCostume".to_string(), json!(new_idx));
     ensure_costume_node(map);
@@ -172,6 +153,7 @@ pub fn delete_costume(project_root: &Path, object_name: &str, index: usize) -> R
     Ok(next_cur)
 }
 
+#[cfg(test)]
 pub fn set_costume_svg_scale(project_root: &Path, object_name: &str, index: usize, scale: u8) -> Result<u8, String> {
     let clamped = match scale { 1 | 2 | 4 | 8 => scale, v if v < 2 => 1, v if v < 4 => 2, v if v < 8 => 4, _ => 8 };
     let (dir, mut val) = read_obj_json(project_root, object_name)?;
@@ -183,96 +165,6 @@ pub fn set_costume_svg_scale(project_root: &Path, object_name: &str, index: usiz
     target.insert("svgScale".to_string(), json!(clamped));
     write_obj_json(&dir, &val)?;
     Ok(clamped)
-}
-
-pub fn show_costume_toolbar(ui: &mut Ui, obj: &SpriteDef, state: &mut CostumeManagerState) -> Option<CostumeAction> {
-    let mut act = None;
-    ui.horizontal_wrapped(|ui| {
-        if ui.button("Importar PNG / SVG").clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Imágenes", &["png", "svg"]).pick_file() {
-                act = Some(CostumeAction::ImportImage { src_path: path });
-            }
-        }
-        if ui.button("Importar XML / Strip...").clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("TextureAtlas XML", &["xml"]).pick_file() {
-                act = Some(CostumeAction::ImportXml { xml_path: path });
-            }
-        }
-        if !obj.costumes.is_empty() {
-            let cur = obj.current_costume.min(obj.costumes.len() - 1);
-            if ui.button("Renombrar").clicked() {
-                state.rename_target = Some((obj.name.clone(), cur));
-                state.rename_buf = obj.costumes[cur].name.clone();
-            }
-            if ui.button("Duplicar").clicked() { act = Some(CostumeAction::Duplicate { index: cur }); }
-            let can_del = obj.costumes.len() > 1;
-            let del_btn = ui.add_enabled(can_del, egui::Button::new(RichText::new("Borrar").color(if can_del { Color32::from_rgb(235, 105, 105) } else { Color32::GRAY })));
-            if del_btn.on_disabled_hover_text("Se protege el último disfraz del objeto").clicked() {
-                act = Some(CostumeAction::Delete { index: cur });
-            }
-        }
-    });
-    if let Some((ref t_obj, idx)) = state.rename_target.clone() {
-        if t_obj == &obj.name {
-            ui.horizontal(|ui| {
-                ui.label("Nuevo nombre:");
-                let ed = ui.text_edit_singleline(&mut state.rename_buf);
-                let enter = ed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if (ui.button("Guardar").clicked() || enter) && !state.rename_buf.trim().is_empty() {
-                    act = Some(CostumeAction::Rename { index: idx, new_name: state.rename_buf.clone() });
-                    state.rename_target = None;
-                }
-                if ui.button("Cancelar").clicked() { state.rename_target = None; }
-            });
-        }
-    }
-    act
-}
-
-impl RustiEditorApp {
-    pub(crate) fn handle_costume_node_frame(&mut self, ui: &mut Ui, si: usize, node_name: &str) {
-        let mut obj_clone = self.viewport.engine.project.objects[si].clone();
-        let act = crate::node_views::show_costume_node_view(
-            ui, &mut obj_clone, node_name, &mut self.costume_mgr, |ci| self.viewport.costume_texture(si, ci),
-        );
-        if obj_clone.current_costume != self.viewport.engine.project.objects[si].current_costume {
-            self.viewport.engine.project.objects[si].current_costume = obj_clone.current_costume;
-            if let Some(sp) = self.viewport.engine.sprites.get_mut(si) { sp.current_costume = obj_clone.current_costume; }
-        }
-        let Some(action) = act else { return };
-        let obj_name = self.viewport.engine.project.objects[si].name.clone();
-        let ctx = ui.ctx().clone();
-        let res: Result<(String, bool), String> = match action {
-            CostumeAction::Select(ci) => {
-                self.viewport.engine.project.objects[si].current_costume = ci;
-                if let Some(sp) = self.viewport.engine.sprites.get_mut(si) { sp.current_costume = ci; }
-                return;
-            }
-            CostumeAction::SetSvgScale { index, scale } => set_costume_svg_scale(&self.project_path, &obj_name, index, scale).map(|s| {
-                if let Some(c) = self.viewport.engine.project.objects[si].costumes.get_mut(index) { c.svg_scale = Some(s); }
-                if let Some(c) = self.viewport.engine.templates.get_mut(si).and_then(|t| t.costumes.get_mut(index)) { c.svg_scale = Some(s); }
-                (format!("Calidad SVG actualizada a {}x", s), true)
-            }),
-            CostumeAction::ImportImage { src_path } => import_costume_file(&self.project_path, &obj_name, &src_path).map(|_| ("Disfraz importado".into(), false)),
-            CostumeAction::Rename { index, new_name } => rename_costume(&self.project_path, &obj_name, index, &new_name).map(|n| (format!("Disfraz renombrado a '{}'", n), false)),
-            CostumeAction::Duplicate { index } => duplicate_costume(&self.project_path, &obj_name, index).map(|_| ("Disfraz duplicado".into(), false)),
-            CostumeAction::Delete { index } => delete_costume(&self.project_path, &obj_name, index).map(|_| ("Disfraz eliminado".into(), false)),
-            CostumeAction::ImportXml { xml_path } => {
-                match find_object_dir(&self.project_path.join("objects"), &obj_name) {
-                    Some(dir) => import_sparrow_xml_to_object(&dir, &xml_path, None, 24.0).map(|a| (format!("Atlas importado: {} animación(es)", a.len()), false)),
-                    None => Err(format!("No se encontró carpeta para '{}'", obj_name)),
-                }
-            }
-        };
-        match res {
-            Ok((msg, tex_only)) => {
-                self.last_sig = compute_folder_signature(&self.project_path);
-                if tex_only { self.viewport.reload_textures_now(&ctx); self.status = msg; }
-                else { let p = self.project_path.clone(); self.load_folder(p, &msg); self.viewport.reload_textures_now(&ctx); }
-            }
-            Err(e) => self.status = e,
-        }
-    }
 }
 
 #[cfg(test)]

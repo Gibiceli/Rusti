@@ -1,0 +1,15 @@
+{
+  "format": "rusti-project",
+  "name": "Demo FNF XML",
+  "objectsOrder": [
+    "NuevoObjeto"
+  ],
+  "settings": {
+    "fpsMode": "delta_time",
+    "smoothTextures": false,
+    "stageHeight": 480,
+    "stageWidth": 640,
+    "targetFps": 60,
+    "vsync": false
+  }
+}
