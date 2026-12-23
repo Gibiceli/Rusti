@@ -5,7 +5,8 @@ use super::{PathCmd, Rgba8, SvgDocument, SvgLayer, SvgShape, SvgShapeKind, SvgSt
 pub(super) fn parse_svg(src: &str) -> Result<SvgDocument, String> {
     let mut doc = SvgDocument { width: 64.0, height: 64.0, layers: Vec::new(), next_id: 1 };
     let mut saw_svg = false;
-    let mut active_layer: Option<usize> = None;
+    let mut layer_stack: Vec<usize> = Vec::new();
+    let mut default_layer: Option<usize> = None;
     let mut max_id: u64 = 0;
     let mut pos = 0;
     while let Some(rel_lt) = src[pos..].find('<') {
@@ -19,28 +20,32 @@ pub(super) fn parse_svg(src: &str) -> Result<SvgDocument, String> {
             pos = rest.find('>').map(|i| lt + 2 + i).ok_or("Declaracion XML sin cerrar")?;
             continue;
         }
-        let gt = rest.find('>').ok_or("Etiqueta SVG sin cerrar")?;
+        let gt = find_tag_end(rest).ok_or("Etiqueta SVG sin cerrar")?;
         let inside = rest[..gt].trim();
         pos = lt + 2 + gt;
         if let Some(closing) = inside.strip_prefix('/') {
             if closing.trim().eq_ignore_ascii_case("g") {
-                active_layer = None;
+                layer_stack.pop();
             }
             continue;
         }
+        let self_closing = inside.ends_with('/');
         let (tag, attrs) = split_tag_attrs(inside.trim_end_matches('/').trim());
         match tag.as_str() {
             "svg" => {
                 saw_svg = true;
+                let mut set_wh = false;
                 if let Some(vb) = attr(&attrs, "viewBox") {
                     let v = parse_nums(vb);
-                    if v.len() == 4 {
+                    if v.len() == 4 && v[2] > 0.0 && v[3] > 0.0 {
                         doc.width = v[2].max(1.0);
                         doc.height = v[3].max(1.0);
+                        set_wh = true;
                     }
-                } else {
-                    if let Some(w) = attr_f32(&attrs, "width") { doc.width = w.max(1.0); }
-                    if let Some(h) = attr_f32(&attrs, "height") { doc.height = h.max(1.0); }
+                }
+                if !set_wh {
+                    if let Some(w) = attr_f32(&attrs, "width").filter(|&x| x > 0.0) { doc.width = w.max(1.0); }
+                    if let Some(h) = attr_f32(&attrs, "height").filter(|&x| x > 0.0) { doc.height = h.max(1.0); }
                 }
             }
             "g" => {
@@ -55,24 +60,24 @@ pub(super) fn parse_svg(src: &str) -> Result<SvgDocument, String> {
                     .unwrap_or_else(|| format!("Capa {}", doc.layers.len() + 1));
                 let locked = attr(&attrs, "data-locked").is_some_and(|v| v == "true" || v == "1");
                 doc.layers.push(SvgLayer { id, name, visible: is_visible(&attrs), locked, shapes: Vec::new() });
-                active_layer = Some(doc.layers.len() - 1);
+                if !self_closing {
+                    layer_stack.push(doc.layers.len() - 1);
+                }
             }
             "rect" | "circle" | "ellipse" | "line" | "path" => {
-                let idx = match active_layer {
+                let idx = match layer_stack.last().copied() {
                     Some(i) => i,
-                    None => {
-                        if doc.layers.is_empty() {
-                            max_id = max_id.max(1);
-                            doc.layers.push(SvgLayer {
-                                id: 1,
-                                name: "Capa 1".into(),
-                                visible: true,
-                                locked: false,
-                                shapes: Vec::new(),
-                            });
-                        }
-                        0
-                    }
+                    None => *default_layer.get_or_insert_with(|| {
+                        max_id += 1;
+                        doc.layers.push(SvgLayer {
+                            id: max_id,
+                            name: "Capa 1".into(),
+                            visible: true,
+                            locked: false,
+                            shapes: Vec::new(),
+                        });
+                        doc.layers.len() - 1
+                    }),
                 };
                 if let Some(mut shape) = parse_shape(&tag, &attrs) {
                     if shape.id == 0 {
@@ -98,8 +103,27 @@ pub(super) fn parse_svg(src: &str) -> Result<SvgDocument, String> {
     Ok(doc)
 }
 
+fn find_tag_end(rest: &str) -> Option<usize> {
+    let mut quote: Option<u8> = None;
+    for (i, &b) in rest.as_bytes().iter().enumerate() {
+        match quote {
+            Some(q) if b == q => quote = None,
+            Some(_) => {}
+            None if b == b'"' || b == b'\'' => quote = Some(b),
+            None if b == b'>' => return Some(i),
+            None => {}
+        }
+    }
+    None
+}
+
 fn unesc(s: &str) -> String {
-    s.replace("&quot;", "\"").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
+    s.replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&#39;", "'")
+        .replace("&gt;", ">")
+        .replace("&lt;", "<")
+        .replace("&amp;", "&")
 }
 
 fn split_tag_attrs(s: &str) -> (String, Vec<(String, String)>) {
@@ -125,7 +149,8 @@ fn attr<'a>(attrs: &'a [(String, String)], k: &str) -> Option<&'a str> {
 }
 
 fn attr_f32(attrs: &[(String, String)], k: &str) -> Option<f32> {
-    attr(attrs, k)?.trim().trim_end_matches("px").parse().ok()
+    let v: f32 = attr(attrs, k)?.trim().trim_end_matches("px").trim().parse().ok()?;
+    v.is_finite().then_some(v)
 }
 
 fn parse_prefixed_id(val: Option<&str>, prefix: &str) -> Option<u64> {
@@ -133,7 +158,9 @@ fn parse_prefixed_id(val: Option<&str>, prefix: &str) -> Option<u64> {
 }
 
 fn is_visible(attrs: &[(String, String)]) -> bool {
-    attr(attrs, "display") != Some("none") && attr(attrs, "visibility") != Some("hidden")
+    let disp = attr(attrs, "display").map(|s| s.trim().to_ascii_lowercase());
+    let vis = attr(attrs, "visibility").map(|s| s.trim().to_ascii_lowercase());
+    disp.as_deref() != Some("none") && vis.as_deref() != Some("hidden")
 }
 
 pub(super) fn parse_nums(s: &str) -> Vec<f32> {
@@ -156,7 +183,9 @@ pub(super) fn parse_nums(s: &str) -> Vec<f32> {
             while i < bytes.len() && bytes[i].is_ascii_digit() { i += 1; }
         }
         if i == start { i += 1; continue; }
-        if let Ok(v) = s[start..i].parse::<f32>() { out.push(v); }
+        if let Ok(v) = s[start..i].parse::<f32>() {
+            if v.is_finite() { out.push(v); }
+        }
     }
     out
 }
@@ -171,17 +200,20 @@ fn parse_shape(tag: &str, attrs: &[(String, String)]) -> Option<SvgShape> {
         "path" => SvgShapeKind::Path { commands: parse_path_d(attr(attrs, "d").unwrap_or("")) },
         _ => return None,
     };
-    let color = |name: &str, op: &str, default: Option<Rgba8>| match attr(attrs, name) {
-        Some("none") | Some("transparent") => None,
-        Some(hex) => Rgba8::from_hex(hex).map(|c| attr_f32(attrs, op).map_or(c, |a| c.with_alpha_f32(a))),
-        None => default,
+    let color = |name: &str, op: &str, default: Option<Rgba8>| {
+        let base = match attr(attrs, name).map(|s| s.trim().to_ascii_lowercase()) {
+            Some(ref s) if s == "none" || s == "transparent" => None,
+            Some(ref hex) => Rgba8::from_hex(hex),
+            None => default,
+        };
+        base.map(|c| attr_f32(attrs, op).map_or(c, |a| c.with_alpha_f32(a)))
     };
     let fill = color("fill", "fill-opacity", if tag == "line" { None } else { Some(Rgba8::BLACK) });
     let stroke = color("stroke", "stroke-opacity", None);
     let style = SvgStyle {
         fill,
         stroke,
-        stroke_width: attr_f32(attrs, "stroke-width").unwrap_or(1.0),
+        stroke_width: attr_f32(attrs, "stroke-width").unwrap_or(1.0).max(0.0),
         opacity: attr_f32(attrs, "opacity").unwrap_or(1.0).clamp(0.0, 1.0),
     };
     let transform = attr(attrs, "transform").map(Transform2D::from_svg_attr).unwrap_or_default();
@@ -199,7 +231,17 @@ fn parse_path_d(d: &str) -> Vec<PathCmd> {
         let cmd = bytes[i] as char;
         i += 1;
         let start = i;
-        while i < bytes.len() && !bytes[i].is_ascii_alphabetic() { i += 1; }
+        while i < bytes.len() {
+            let b = bytes[i];
+            if b.is_ascii_alphabetic() {
+                // Keep scientific-notation exponents (e.g. `1e-5`, `.5E+2`) attached to their number.
+                let is_exp = (b == b'e' || b == b'E')
+                    && i > start
+                    && (bytes[i - 1].is_ascii_digit() || bytes[i - 1] == b'.');
+                if !is_exp { break; }
+            }
+            i += 1;
+        }
         let nums = parse_nums(&d[start..i]);
         let rel = cmd.is_ascii_lowercase();
         match cmd.to_ascii_uppercase() {

@@ -142,6 +142,9 @@ impl WorkSession {
             .saved_path
             .as_ref()
             .ok_or_else(|| "Sin ruta guardada; usa Guardar como...".to_string())?;
+        if !saved.is_dir() {
+            return Err(format!("La carpeta de destino '{}' no existe o no es accesible", saved.display()));
+        }
         sync_dir_exact(&self.work_dir, saved)
     }
 
@@ -159,8 +162,10 @@ impl WorkSession {
         if let Some(map) = manifest.as_object_mut() {
             map.insert("name".to_string(), json!(display_name));
         }
-        write_manifest(&self.work_dir, &manifest)?;
+        // Sync destination FIRST so a failed/read-only `dest_dir` never mutates `work_dir/project.rusti.json`.
         sync_dir_exact(&self.work_dir, dest_dir)?;
+        write_manifest(dest_dir, &manifest)?;
+        let _ = write_manifest(&self.work_dir, &manifest);
         self.saved_path = Some(dest_dir.to_path_buf());
         Ok(display_name)
     }

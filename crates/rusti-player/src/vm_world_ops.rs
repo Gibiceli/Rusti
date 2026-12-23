@@ -76,7 +76,7 @@ impl RustiEngine {
                 let col = self.eval_num_input(inst_id, inputs, "COL", 0.0).floor() as isize;
                 let row = self.eval_num_input(inst_id, inputs, "ROW", 0.0).floor() as isize;
                 let layer = self.eval_str_input(inst_id, inputs, "LAYER");
-                if let Some(map) = self.tilemaps.get_mut(self.active_tilemap) {
+                if let Some(map) = self.active_primary_tilemap_index().and_then(|i| self.tilemaps.get_mut(i)) {
                     map.set_tile(&layer, col, row, tile_id);
                 }
             }
@@ -84,7 +84,7 @@ impl RustiEngine {
                 let col = self.eval_num_input(inst_id, inputs, "COL", 0.0).floor() as isize;
                 let row = self.eval_num_input(inst_id, inputs, "ROW", 0.0).floor() as isize;
                 let layer = self.eval_str_input(inst_id, inputs, "LAYER");
-                if let Some(map) = self.tilemaps.get_mut(self.active_tilemap) {
+                if let Some(map) = self.active_primary_tilemap_index().and_then(|i| self.tilemaps.get_mut(i)) {
                     map.set_tile(&layer, col, row, 0);
                 }
             }
@@ -92,7 +92,7 @@ impl RustiEngine {
                 let layer = self.eval_str_input(inst_id, inputs, "LAYER");
                 let vis = self.eval_str_input(inst_id, inputs, "VIS");
                 let visible = vis != "ocultar" && vis != "hide" && vis != "false";
-                if let Some(map) = self.tilemaps.get_mut(self.active_tilemap) {
+                if let Some(map) = self.active_primary_tilemap_index().and_then(|i| self.tilemaps.get_mut(i)) {
                     if let Some(idx) = map.layer_index(&layer) {
                         map.layers[idx].visible = visible;
                     }

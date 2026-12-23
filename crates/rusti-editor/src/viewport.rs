@@ -24,6 +24,7 @@ pub struct StageViewport {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
+    room_bg_cache: Arc<Mutex<rusti_player::room_bg_gl::RoomBgGlCache>>,
     svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
@@ -42,6 +43,7 @@ impl StageViewport {
             gl_cache: SpriteGlCache::new_shared(),
             surf_cache: SurfaceGlCache::new_shared(),
             text_cache: TextGlCache::new_shared(),
+            room_bg_cache: rusti_player::room_bg_gl::RoomBgGlCache::new_shared(),
             svg_cache: DynamicSvgCache::new(),
             batch_scratch: SceneBatchScratch::new(),
             textures_loaded: false,
@@ -53,7 +55,7 @@ impl StageViewport {
     pub fn reload_project(&mut self, project: RustiProject) {
         self.playing = false; self.engine = RustiEngine::from_project(project);
         self.textures.clear(); self.raw_images.clear();
-        SpriteGlCache::request_clear(&self.gl_cache); SurfaceGlCache::request_clear(&self.surf_cache); TextGlCache::request_clear(&self.text_cache);
+        SpriteGlCache::request_clear(&self.gl_cache); SurfaceGlCache::request_clear(&self.surf_cache); TextGlCache::request_clear(&self.text_cache); rusti_player::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache);
         self.svg_cache.clear(); self.textures_loaded = false; self.perf.reset(); self.sync_all_previews_when_stopped();
     }
 
@@ -184,9 +186,10 @@ impl StageViewport {
         outer_painter.rect_filled(outer_rect, 6.0, Color32::from_rgb(10, 14, 12));
 
         let painter = ui.painter_at(stage_rect);
-        painter.rect_filled(stage_rect, 4.0, Color32::from_rgb(31, 41, 37));
-
-        self.draw_tilemap(&painter, center, base_scale);
+        let stage_bg = self.engine.active_room().and_then(|r| r.background_color)
+            .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)).unwrap_or(Color32::from_rgb(31, 41, 37));
+        painter.rect_filled(stage_rect, 4.0, stage_bg);
+        if self.engine.active_room().is_none() { self.draw_tilemap(&painter, center, base_scale); }
 
         let cam = &self.engine.camera;
         let view = StageCameraView {
@@ -199,11 +202,20 @@ impl StageViewport {
             textures: &self.textures, raw_images: &self.raw_images,
             gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
         };
-        let batch_stats = render_scene_batched(
-            &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
-            self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-            view, gui_view, &assets,
-        );
+        let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
+            rusti_player::renderer_room_gl::render_room_scene_batched(
+                &painter, stage_rect, room, &self.engine.templates, &self.engine.tilemaps,
+                &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
+                self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                view, gui_view, &assets, &self.room_bg_cache,
+            )
+        } else {
+            render_scene_batched(
+                &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
+                self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                view, gui_view, &assets,
+            )
+        };
         self.draw_tilemap_hitboxes(&painter, center, base_scale);
         if self.show_all_hitboxes || self.engine.sprites.iter().any(|s| s.hitbox.debug_visible) || self.engine.pool.items.values().any(|i| !i.hitboxes.is_empty()) {
             let mut s_order: Vec<usize> = (0..self.engine.sprites.len()).collect();
@@ -268,20 +280,17 @@ impl StageViewport {
 
     fn draw_tilemap_hitboxes(&self, painter: &egui::Painter, center: Pos2, base_scale: f32) {
         if !self.show_all_hitboxes { return; }
-        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else { return };
-        let ts = map.tile_size * self.engine.camera.scale * base_scale;
         let fill = Color32::from_rgba_unmultiplied(92, 210, 170, 32);
         let stroke = Stroke::new(1.3_f32, Color32::from_rgba_unmultiplied(118, 240, 198, 185));
-        for r in 0..map.rows {
-            for c in 0..map.cols {
+        for (map, ox, oy) in self.engine.active_room_tilemaps() {
+            let ts = map.tile_size * self.engine.camera.scale * base_scale;
+            for r in 0..map.rows { for c in 0..map.cols {
                 if physics::is_tile_cell_solid(map, c as isize, r as isize) {
                     let (wx, wy) = physics::tile_to_world(c as isize, r as isize, map);
-                    let pos = self.world_to_screen(wx, wy, center, base_scale);
-                    let rect = Rect::from_center_size(pos, Vec2::splat(ts));
-                    painter.rect_filled(rect, 0.0, fill);
-                    painter.rect_stroke(rect, 0.0, stroke);
+                    let rect = Rect::from_center_size(self.world_to_screen(wx + ox, wy + oy, center, base_scale), Vec2::splat(ts));
+                    painter.rect_filled(rect, 0.0, fill); painter.rect_stroke(rect, 0.0, stroke);
                 }
-            }
+            } }
         }
     }
 

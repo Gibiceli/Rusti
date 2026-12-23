@@ -161,7 +161,7 @@ pub(crate) fn emit_egui_fallback(
                 Mesh::with_texture(tid)
             }
             BatchTextureKey::Solid => Mesh::default(),
-            BatchTextureKey::Surface(_) => continue,
+            BatchTextureKey::Surface(_) | BatchTextureKey::Background(_) => continue,
         };
         for v in slice.chunks_exact(BATCH_VERTEX_FLOATS) {
             let col = Color32::from_rgba_unmultiplied(
@@ -305,6 +305,7 @@ pub fn render_scene_batched(
                             fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth))
                         }
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
+                        BatchTextureKey::Background(_) => None,
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),
                     };
                     cur_key = Some(&batch.key);

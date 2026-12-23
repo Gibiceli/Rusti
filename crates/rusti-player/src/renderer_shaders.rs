@@ -329,7 +329,7 @@ impl SpriteGlCache {
     }
 }
 
-unsafe fn apply_tex_filter(gl: &glow::Context, smooth: bool) {
+pub(crate) unsafe fn apply_tex_filter(gl: &glow::Context, smooth: bool) {
     let (min_f, mag_f) = if smooth {
         (glow::LINEAR_MIPMAP_LINEAR as i32, glow::LINEAR as i32)
     } else {

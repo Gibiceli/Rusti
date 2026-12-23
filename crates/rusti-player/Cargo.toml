@@ -25,3 +25,6 @@ name = "rusti-player"
 path = "src/main.rs"
 required-features = ["gui"]
 
+[dev-dependencies]
+rusti-core = { path = "../rusti-core" }
+

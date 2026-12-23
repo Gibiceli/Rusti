@@ -142,6 +142,13 @@ impl InstancePool {
         self.last_created_id = 0;
     }
 
+    /// Clears active instances and deferred ops while keeping `next_id` monotonic across room changes.
+    pub fn clear_keep_ids(&mut self) {
+        self.items.clear();
+        self.deferred.clear();
+        self.last_created_id = 0;
+    }
+
     pub fn alloc_id(&mut self) -> u64 {
         let id = self.next_id;
         self.next_id += 1;

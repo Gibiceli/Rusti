@@ -30,6 +30,7 @@ pub struct RustiPlayerApp {
     gl_cache: Arc<Mutex<SpriteGlCache>>,
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
+    room_bg_cache: Arc<Mutex<crate::room_bg_gl::RoomBgGlCache>>,
     svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
@@ -59,7 +60,7 @@ impl RustiPlayerApp {
             FpsCap::Fixed(f) => now + Duration::from_secs_f64(1.0 / (f as f64)),
             FpsCap::Unlimited => now,
         };
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), room_bg_cache: crate::room_bg_gl::RoomBgGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -143,19 +144,18 @@ impl RustiPlayerApp {
 
     fn draw_tilemap_hitboxes(&self, painter: &egui::Painter, stage_center: Pos2, base_scale: f32) {
         if !self.show_all_hitboxes { return; }
-        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else { return };
-        let ts_scr = map.tile_size * self.engine.camera.scale * base_scale;
         let angle_rad = self.engine.camera.dir.to_radians();
         let fill = Color32::from_rgba_unmultiplied(92, 210, 170, 32);
         let stroke = Stroke::new(1.4_f32, Color32::from_rgba_unmultiplied(118, 240, 198, 185));
-        for row in 0..map.rows {
-            for col in 0..map.cols {
+        for (map, ox, oy) in self.engine.active_room_tilemaps() {
+            let ts_scr = map.tile_size * self.engine.camera.scale * base_scale;
+            for row in 0..map.rows { for col in 0..map.cols {
                 if physics::is_tile_cell_solid(map, col as isize, row as isize) {
                     let (wx, wy) = physics::tile_to_world(col as isize, row as isize, map);
-                    let pos = self.world_to_screen(wx, wy, stage_center, base_scale);
+                    let pos = self.world_to_screen(wx + ox, wy + oy, stage_center, base_scale);
                     self.draw_rotated_quad(painter, pos, ts_scr, ts_scr, angle_rad, fill, Some(stroke));
                 }
-            }
+            } }
         }
     }
 
@@ -202,10 +202,7 @@ impl RustiPlayerApp {
     fn apply_hud_action(&mut self, action: HudAction) {
         match action {
             HudAction::ToggleHitboxes => self.show_all_hitboxes = !self.show_all_hitboxes,
-            HudAction::Restart => {
-                self.engine.reset();
-                self.engine.start_green_flag();
-            }
+            HudAction::Restart => { crate::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache); self.engine.reset(); self.engine.start_green_flag(); }
             HudAction::SetFps(cap) => {
                 self.fps_cap = cap;
                 if let FpsCap::Fixed(f) = cap {
@@ -305,7 +302,7 @@ impl RustiPlayerApp {
                         &painter, stage_rect, room, &self.engine.templates, &self.engine.tilemaps,
                         &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
                         self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                        view, gui_view, &assets,
+                        view, gui_view, &assets, &self.room_bg_cache,
                     )
                 } else {
                     render_scene_batched(

@@ -99,7 +99,10 @@ impl RustiEngine {
     }
 
     pub(crate) fn step_bc_threads(&mut self) {
-        for bti in 0..self.bc_threads.len() { self.step_bc_thread(bti); }
+        for bti in 0..self.bc_threads.len() {
+            if self.room_state.pending_room_goto.is_some() { break; }
+            self.step_bc_thread(bti);
+        }
         self.bc_threads.retain(|t| !t.done);
     }
 
@@ -234,12 +237,15 @@ impl RustiEngine {
                 Op::DestroySelf => self.pool.queue_destroy(inst_id),
                 Op::RoomGoto(e) => {
                     let target = val_to_str(&self.eval_expr_value(inst_id, exprs, *e));
-                    self.goto_room(&target);
+                    if self.goto_room(&target) { self.bc_threads[bti].done = true; return; }
                 }
-                Op::RoomRestart => self.restart_room(),
+                Op::RoomRestart => {
+                    if self.restart_room() { self.bc_threads[bti].done = true; return; }
+                }
                 Op::FallbackBlock { block_id } => {
                     if let Some(block) = self.templates.get(tpl_idx).and_then(|t| t.blocks.get(block_id)).cloned() {
                         self.exec_command(inst_id, tpl_idx, &block.opcode, &block.inputs, &block.fields);
+                        if self.room_state.pending_room_goto.is_some() { self.bc_threads[bti].done = true; return; }
                     }
                 }
             }

@@ -32,7 +32,7 @@ impl RustiEngine {
             if ops >= max_ops {
                 return;
             }
-            if !self.pool.exists(inst_id) {
+            if !self.pool.exists(inst_id) || self.room_state.pending_room_goto.is_some() {
                 self.threads[ti].done = true;
                 return;
             }
@@ -180,7 +180,7 @@ impl RustiEngine {
                 let dx = self.eval_num_input(inst_id, inputs, "DX", 0.0);
                 let dy = self.eval_num_input(inst_id, inputs, "DY", 0.0);
                 let target = self.eval_str_input(inst_id, inputs, "TARGET");
-                let map = self.tilemaps.get(self.active_tilemap);
+                let map = self.active_primary_tilemap_index().and_then(|i| self.tilemaps.get(i));
                 let res = crate::physics_ext::move_and_collide(inst_id, dx, dy, &target, &self.pool.items, map);
                 if let Some(sp) = self.pool.items.get_mut(&inst_id) {
                     sp.x = res.x;

@@ -303,3 +303,32 @@ fn delete_category_confirmation_flow_cancel_confirm_single_undo_redo() {
     assert!(!hist.can_redo(&scope));
 }
 
+#[test]
+fn work_session_errors_cleanly_on_missing_or_file_dest_without_losing_work_dir() {
+    let saved = make_base_saved("ws_err");
+    let mut ws = WorkSession::open_saved(&saved).unwrap();
+    let _ = fs::remove_dir_all(&saved);
+    assert!(ws.save_to_current().is_err());
+    assert!(ws.work_dir.join("project.rusti.json").is_file(), "work_dir must stay intact on save error");
+
+    let orig_manifest = fs::read_to_string(ws.work_dir.join("project.rusti.json")).unwrap();
+    let blocker = std::env::temp_dir().join(format!("rusti_ws_blocker_{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    fs::write(&blocker, "not a dir").unwrap();
+    assert!(ws.save_as(&blocker).is_err());
+    assert_eq!(fs::read_to_string(ws.work_dir.join("project.rusti.json")).unwrap(), orig_manifest, "work_dir manifest must stay untouched on failed save_as");
+    let _ = fs::remove_file(&blocker);
+    ws.cleanup();
+}
+
+#[test]
+fn sprite_studio_object_switch_clears_pending_delete_modal() {
+    let mut st = crate::sprite_studio::SpriteStudioState::default();
+    st.request_delete_category(2);
+    assert_eq!(st.pending_delete_cat, Some(2));
+    st.reset_for_object_switch();
+    assert_eq!(st.pending_delete_cat, None);
+    st.request_delete_category(1);
+    st.cancel_delete_category();
+    assert_eq!(st.pending_delete_cat, None);
+}
+
