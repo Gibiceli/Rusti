@@ -3,10 +3,12 @@ use rusti_player::costume::{load_costume_image_scaled, rasterize_svg};
 use rusti_player::costume_metrics::probe_costume_logical_size;
 use rusti_player::rml::{RmlSmooth, RmlSprite};
 use rusti_player::svg_dynamic::select_svg_bucket;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
+
+const MAX_UNUSED_STUDIO_TEXTURES: usize = 32;
 
 /// Path + mtime + render-settings key ensuring Studio thumbnails and canvas frames
 /// can never mix up images when `.rml` categories or frames are deleted or reordered.
@@ -84,6 +86,7 @@ impl SpriteStudioTexCache {
         };
         let active_norm = active_svg_demand.map(|(rel, px)| (normalize_rel_frame_path(rel), px));
         self.rel_to_key.clear();
+        let mut active_paths: HashSet<PathBuf> = HashSet::new();
 
         for rel in rml.all_frame_paths() {
             let norm = normalize_rel_frame_path(&rel);
@@ -119,6 +122,7 @@ impl SpriteStudioTexCache {
             let Some(key) = build_studio_tex_key(obj_dir, &norm, svg_scale, bucket, smooth) else {
                 continue;
             };
+            active_paths.insert(key.path.clone());
             if !self.textures.contains_key(&key) {
                 if !key.path.is_file() {
                     continue;
@@ -146,6 +150,10 @@ impl SpriteStudioTexCache {
                 self.textures.insert(key.clone(), handle);
             }
             self.rel_to_key.insert(norm, key);
+        }
+        self.auto_buckets.retain(|p, _| active_paths.contains(p));
+        if self.textures.len() > active_paths.len() + MAX_UNUSED_STUDIO_TEXTURES {
+            self.textures.retain(|k, _| active_paths.contains(&k.path));
         }
     }
 

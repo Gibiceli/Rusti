@@ -188,6 +188,7 @@ impl RustiEngine {
         self.stage_w = self.project.settings.stage_width.clamp(160, 4096) as f32;
         self.stage_h = self.project.settings.stage_height.clamp(160, 4096) as f32;
         self.rebuild_costume_metrics(); self.rebuild_proc_registry();
+        self.pool.clear(); self.stage_id = None;
         if !self.init_initial_room() { self.spawn_initial_instances(); }
         self.recompile_bytecode();
     }
@@ -197,13 +198,16 @@ impl RustiEngine {
         self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.in_draw_gui = false;
         self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear();
         for id in self.pool.sorted_ids() {
+            if self.room_state.pending_room_goto.is_some() { break; }
             if self.pool.items.get(&id).is_some_and(|i| !i.create_event_fired) {
                 if let Some(inst) = self.pool.items.get_mut(&id) { inst.create_event_fired = true; }
                 self.run_lifecycle_hat_now(id, "event_on_create", true);
             }
         }
-        for id in self.pool.sorted_ids() { self.queue_hat_threads(id, "event_whenflagclicked"); }
-        self.flush_deferred_ops(); self.pool.update_hierarchy();
+        if self.room_state.pending_room_goto.is_none() {
+            for id in self.pool.sorted_ids() { self.queue_hat_threads(id, "event_whenflagclicked"); }
+            self.flush_deferred_ops(); self.pool.update_hierarchy();
+        }
         self.flush_pending_room_goto();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();
@@ -256,10 +260,12 @@ impl RustiEngine {
         }
         self.queue_key_pressed_hats();
         self.step_bc_threads();
-        for ti in 0..self.threads.len() { self.step_thread(ti); }
-        self.threads.retain(|t| !t.done);
-        if !self.broadcast_queue.is_empty() { self.drain_broadcast_queue(); }
-        self.flush_deferred_ops(); self.pool.update_hierarchy();
+        if self.room_state.pending_room_goto.is_none() {
+            for ti in 0..self.threads.len() { if self.room_state.pending_room_goto.is_some() { break; } self.step_thread(ti); }
+            self.threads.retain(|t| !t.done);
+            if self.room_state.pending_room_goto.is_none() && !self.broadcast_queue.is_empty() { self.drain_broadcast_queue(); }
+            if self.room_state.pending_room_goto.is_none() { self.flush_deferred_ops(); self.pool.update_hierarchy(); }
+        }
         self.flush_pending_room_goto();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();

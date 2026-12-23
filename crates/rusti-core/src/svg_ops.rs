@@ -5,17 +5,27 @@ use crate::svg_doc::{PathCmd, SvgDocument, SvgLayer, SvgShape, SvgShapeKind, Svg
 pub const DEFAULT_HISTORY_LIMIT: usize = 80;
 
 pub fn shape_bounds(shape: &SvgShape) -> Option<(f32, f32, f32, f32)> {
+    let pad = if shape.style.stroke.is_some() && shape.style.stroke_width.is_finite() && shape.style.stroke_width > 0.0 {
+        shape.style.stroke_width * 0.5
+    } else {
+        0.0
+    };
+    if let SvgShapeKind::Ellipse { cx, cy, rx, ry } = shape.kind {
+        let (tcx, tcy) = shape.transform.apply_point(cx, cy);
+        let (sin, cos) = shape.transform.rot_deg.to_radians().sin_cos();
+        let hx = (shape.transform.sx * cos * rx).hypot(-shape.transform.sy * sin * ry);
+        let hy = (shape.transform.sx * sin * rx).hypot(shape.transform.sy * cos * ry);
+        if !(tcx.is_finite() && tcy.is_finite() && hx.is_finite() && hy.is_finite()) {
+            return None;
+        }
+        return Some((tcx - hx - pad, tcy - hy - pad, tcx + hx + pad, tcy + hy + pad));
+    }
     let mut pts = Vec::new();
     match &shape.kind {
         SvgShapeKind::Rect { x, y, w, h, .. } => {
             pts.extend([(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)]);
         }
-        SvgShapeKind::Ellipse { cx, cy, rx, ry } => {
-            for i in 0..8 {
-                let ang = (i as f32) * std::f32::consts::FRAC_PI_4;
-                pts.push((*cx + rx * ang.cos(), *cy + ry * ang.sin()));
-            }
-        }
+        SvgShapeKind::Ellipse { .. } => unreachable!(),
         SvgShapeKind::Line { x1, y1, x2, y2 } => pts.extend([(*x1, *y1), (*x2, *y2)]),
         SvgShapeKind::Path { commands } => {
             for cmd in commands {
@@ -35,22 +45,19 @@ pub fn shape_bounds(shape: &SvgShape) -> Option<(f32, f32, f32, f32)> {
     let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
     for (x, y) in pts {
         let (tx, ty) = shape.transform.apply_point(x, y);
+        if !tx.is_finite() || !ty.is_finite() { return None; }
         min_x = min_x.min(tx);
         min_y = min_y.min(ty);
         max_x = max_x.max(tx);
         max_y = max_y.max(ty);
     }
-    let pad = if shape.style.stroke.is_some() && shape.style.stroke_width > 0.0 {
-        shape.style.stroke_width * 0.5
-    } else {
-        0.0
-    };
     Some((min_x - pad, min_y - pad, max_x + pad, max_y + pad))
 }
 
 /// Top-to-bottom hit-test skipping hidden or locked layers and hidden shapes.
 pub fn pick_shape_at(doc: &SvgDocument, x: f32, y: f32, tolerance: f32) -> Option<(usize, usize)> {
-    let tol = tolerance.max(0.0);
+    if !x.is_finite() || !y.is_finite() { return None; }
+    let tol = if tolerance.is_finite() { tolerance.max(0.0) } else { 0.0 };
     for (li, layer) in doc.layers.iter().enumerate().rev() {
         if !layer.visible || layer.locked {
             continue;

@@ -74,12 +74,10 @@ impl PixelCanvas {
         if w == 0 || h == 0 {
             return;
         }
-        let x0 = x.max(0) as u32;
-        let y0 = y.max(0) as u32;
-        let x1 = x.saturating_add(w as i32).max(0) as u32;
-        let y1 = y.saturating_add(h as i32).max(0) as u32;
-        let x_end = x1.min(self.width);
-        let y_end = y1.min(self.height);
+        let x0 = (x as i64).clamp(0, self.width as i64) as u32;
+        let y0 = (y as i64).clamp(0, self.height as i64) as u32;
+        let x_end = (x as i64 + w as i64).clamp(0, self.width as i64) as u32;
+        let y_end = (y as i64 + h as i64).clamp(0, self.height as i64) as u32;
         for py in y0..y_end {
             for px in x0..x_end {
                 let _ = self.set_pixel(px, py, color);
@@ -88,24 +86,29 @@ impl PixelCanvas {
     }
 
     pub fn paint_brush(&mut self, cx: i32, cy: i32, radius: u32, color: Rgba8, shape: BrushShape) {
-        let r = radius as i32;
+        let r = radius.min(MAX_PIXEL_CANVAS_DIM) as i64;
+        let (cx, cy) = (cx as i64, cy as i64);
+        let (w, h) = (self.width as i64, self.height as i64);
+        let x0 = (cx - r).max(0);
+        let x1 = (cx + r).min(w - 1);
+        let y0 = (cy - r).max(0);
+        let y1 = (cy + r).min(h - 1);
+        if x0 > x1 || y0 > y1 {
+            return;
+        }
         if r == 0 {
-            if cx >= 0 && cy >= 0 {
-                let _ = self.set_pixel(cx as u32, cy as u32, color);
-            }
+            let _ = self.set_pixel(x0 as u32, y0 as u32, color);
             return;
         }
         let r_sq = r * r;
-        for dy in -r..=r {
-            for dx in -r..=r {
+        for py in y0..=y1 {
+            let dy = py - cy;
+            for px in x0..=x1 {
+                let dx = px - cx;
                 if shape == BrushShape::Circle && dx * dx + dy * dy > r_sq {
                     continue;
                 }
-                let px = cx + dx;
-                let py = cy + dy;
-                if px >= 0 && py >= 0 {
-                    let _ = self.set_pixel(px as u32, py as u32, color);
-                }
+                let _ = self.set_pixel(px as u32, py as u32, color);
             }
         }
     }
@@ -125,16 +128,23 @@ impl PixelCanvas {
         color: Rgba8,
         shape: BrushShape,
     ) {
-        let dx = (x1 - x0).abs();
-        let sx = if x0 < x1 { 1 } else { -1 };
-        let dy = -(y1 - y0).abs();
-        let sy = if y0 < y1 { 1 } else { -1 };
+        let r = radius.min(MAX_PIXEL_CANVAS_DIM) as i64;
+        let Some((sx0, sy0, sx1, sy1)) = clip_segment(
+            x0 as f64, y0 as f64, x1 as f64, y1 as f64,
+            -r as f64, -r as f64, (self.width as i64 - 1 + r) as f64, (self.height as i64 - 1 + r) as f64,
+        ) else {
+            return;
+        };
+        let (mut x, mut y) = (sx0.round() as i64, sy0.round() as i64);
+        let (tx, ty) = (sx1.round() as i64, sy1.round() as i64);
+        let dx = (tx - x).abs();
+        let sx = if x < tx { 1 } else { -1 };
+        let dy = -(ty - y).abs();
+        let sy = if y < ty { 1 } else { -1 };
         let mut err = dx + dy;
-        let mut x = x0;
-        let mut y = y0;
         loop {
-            self.paint_brush(x, y, radius, color, shape);
-            if x == x1 && y == y1 {
+            self.paint_brush(x as i32, y as i32, radius, color, shape);
+            if x == tx && y == ty {
                 break;
             }
             let e2 = 2 * err;
@@ -149,7 +159,7 @@ impl PixelCanvas {
         }
     }
 
-    /// Iterative 4-neighbor flood fill (never recursive, exits early if target == fill).
+    /// Iterative 4-neighbor flood fill (marks/paints on push so each pixel enters stack at most once).
     pub fn flood_fill(&mut self, start_x: u32, start_y: u32, fill_color: Rgba8) -> usize {
         let Some(target) = self.get_pixel(start_x, start_y) else {
             return 0;
@@ -157,25 +167,22 @@ impl PixelCanvas {
         if target == fill_color {
             return 0;
         }
+        let _ = self.set_pixel(start_x, start_y, fill_color);
         let mut stack = vec![(start_x, start_y)];
-        let mut changed = 0usize;
+        let mut changed = 1usize;
         while let Some((x, y)) = stack.pop() {
-            if self.get_pixel(x, y) != Some(target) {
-                continue;
-            }
-            let _ = self.set_pixel(x, y, fill_color);
-            changed += 1;
-            if x > 0 {
-                stack.push((x - 1, y));
-            }
-            if x + 1 < self.width {
-                stack.push((x + 1, y));
-            }
-            if y > 0 {
-                stack.push((x, y - 1));
-            }
-            if y + 1 < self.height {
-                stack.push((x, y + 1));
+            let neighbors = [
+                (x > 0).then(|| (x - 1, y)),
+                (x + 1 < self.width).then_some((x + 1, y)),
+                (y > 0).then(|| (x, y - 1)),
+                (y + 1 < self.height).then_some((x, y + 1)),
+            ];
+            for (nx, ny) in neighbors.into_iter().flatten() {
+                if self.get_pixel(nx, ny) == Some(target) {
+                    let _ = self.set_pixel(nx, ny, fill_color);
+                    changed += 1;
+                    stack.push((nx, ny));
+                }
             }
         }
         changed
@@ -203,5 +210,24 @@ impl PixelCanvas {
         self.height = nh;
         self.pixels = next;
     }
+}
+
+/// Liang-Barsky clip ensuring `draw_line` stays bounded and overflow-free for extreme coordinates.
+fn clip_segment(
+    x0: f64, y0: f64, x1: f64, y1: f64,
+    min_x: f64, min_y: f64, max_x: f64, max_y: f64,
+) -> Option<(f64, f64, f64, f64)> {
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for (p, q) in [(-dx, x0 - min_x), (dx, max_x - x0), (-dy, y0 - min_y), (dy, max_y - y0)] {
+        if p == 0.0 {
+            if q < 0.0 { return None; }
+        } else {
+            let t = q / p;
+            if p < 0.0 { if t > t1 { return None; } if t > t0 { t0 = t; } }
+            else { if t < t0 { return None; } if t < t1 { t1 = t; } }
+        }
+    }
+    Some((x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy))
 }
 

@@ -122,7 +122,7 @@ pub fn push_room_layer_to_batch(
     templates: &[ObjectTemplate],
     tilemaps: &[TilemapData],
     costume_metrics: &[Vec<CostumeMetrics>],
-    bg_texture_keys: Option<&HashMap<String, (usize, usize)>>,
+    bg_sizes: Option<&HashMap<String, (f32, f32)>>,
     view: RoomView,
 ) -> usize {
     if !layer.visible {
@@ -141,36 +141,48 @@ pub fn push_room_layer_to_batch(
                 batch.push_solid_triangles(BlendMode::Normal, &pts, [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0], a as f32 / 255.0);
                 emitted += 1;
             }
-            if let (Some(img_name), Some(map)) = (image.as_deref(), bg_texture_keys) {
-                if let Some(&(ti, ci)) = map.get(img_name) {
-                    if let Some(m) = costume_metrics.get(ti).and_then(|v| v.get(ci)).filter(|m| m.has_texture) {
-                        let (tw, th) = (m.world_w.max(1.0), m.world_h.max(1.0));
-                        let bx = view.cam_x * (1.0 - parallax_x) + offset_x;
-                        let by = view.cam_y * (1.0 - parallax_y) + offset_y;
+            if let (Some(img_name), Some(map)) = (image.as_deref().map(str::trim), bg_sizes) {
+                if let Some(&(raw_w, raw_h)) = map.get(img_name) {
+                    if raw_w.is_finite() && raw_h.is_finite() && raw_w >= 1.0 && raw_h >= 1.0 {
+                        let (tw, th) = (raw_w, raw_h);
+                        let px = if parallax_x.is_finite() { *parallax_x } else { 1.0 };
+                        let py = if parallax_y.is_finite() { *parallax_y } else { 1.0 };
+                        let ox = if offset_x.is_finite() { *offset_x } else { 0.0 };
+                        let oy = if offset_y.is_finite() { *offset_y } else { 0.0 };
+                        let bx = view.cam_x * (1.0 - px) + ox;
+                        let by = view.cam_y * (1.0 - py) + oy;
                         let (hw, hh) = (room.width as f32 * 0.5, room.height as f32 * 0.5);
                         let (mut xs, mut ys) = (vec![bx], vec![by]);
                         if *tile_x {
                             xs.clear();
-                            let start = ((-hw - bx) / tw).floor() as i32 - 1;
-                            let end = ((hw - bx) / tw).ceil() as i32 + 1;
-                            for k in start..=end { xs.push(bx + k as f32 * tw); }
+                            let min_x = view.cam_x - hw;
+                            let max_x = view.cam_x + hw;
+                            let anchor = min_x + (bx - min_x).rem_euclid(tw);
+                            let k_max = (((max_x - anchor) / tw).ceil() as i32 + 1).clamp(-1, 128);
+                            for k in -1..=k_max { xs.push(anchor + k as f32 * tw); }
                         }
                         if *tile_y {
                             ys.clear();
-                            let start = ((-hh - by) / th).floor() as i32 - 1;
-                            let end = ((hh - by) / th).ceil() as i32 + 1;
-                            for k in start..=end { ys.push(by + k as f32 * th); }
+                            let min_y = view.cam_y - hh;
+                            let max_y = view.cam_y + hh;
+                            let anchor = min_y + (by - min_y).rem_euclid(th);
+                            let k_max = (((max_y - anchor) / th).ceil() as i32 + 1).clamp(-1, 128);
+                            for k in -1..=k_max { ys.push(anchor + k as f32 * th); }
                         }
+                        let mut budget = 4096usize;
                         for &cy in &ys {
                             for &cx in &xs {
+                                if budget == 0 { break; }
+                                budget -= 1;
                                 let p = view.world_to_screen(cx, cy);
                                 let q = compute_sprite_quad_fast(
                                     tw, th, tw * 0.5, th * 0.5, 100.0, 1.0, 1.0, false,
                                     p.0, p.1, view.cam_dir_deg.to_radians(), view.cam_scale, view.base_scale,
                                 );
-                                batch.push_quad(BatchTextureKey::Sprite(ti, ci), BlendMode::Normal, q, [1.0, 1.0, 1.0], 1.0, [0.0; 3], 0.0);
+                                batch.push_quad(BatchTextureKey::Background(img_name.to_string()), BlendMode::Normal, q, [1.0, 1.0, 1.0], 1.0, [0.0; 3], 0.0);
                                 emitted += 1;
                             }
+                            if budget == 0 { break; }
                         }
                     }
                 }

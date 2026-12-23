@@ -8,6 +8,7 @@ use crate::renderer_batch_gl::{emit_egui_fallback, push_draw_command_to_batch, p
 use crate::renderer_primitives::{apply_blend_mode, StageCameraView};
 use crate::renderer_shaders::RawSpriteImage;
 use crate::renderer_surfaces::{execute_surface_pass_gl, prepare_surface_pass};
+use crate::room_bg_gl::RoomBgGlCache;
 use crate::room_render::{build_room_draw_order, push_room_layer_to_batch, RoomDrawItem, RoomView};
 use crate::rooms::RoomDef;
 use crate::surfaces::SurfaceManager;
@@ -16,7 +17,7 @@ use eframe::egui::{self, PaintCallback, Rect};
 use eframe::egui_glow;
 use eframe::glow::{self, HasContext};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 #[allow(clippy::too_many_arguments)]
 pub fn render_room_scene_batched(
@@ -33,8 +34,10 @@ pub fn render_room_scene_batched(
     world_view: StageCameraView,
     gui_view: StageCameraView,
     assets: &SceneRenderAssets<'_>,
+    bg_cache: &Arc<Mutex<RoomBgGlCache>>,
 ) -> BatchFrameStats {
     let surf_pass = prepare_surface_pass(surfaces, assets);
+    let bg_sizes = bg_cache.lock().ok().map(|mut c| c.sync_for_room(&assets.project.root_path, room));
     let batch_arc = Arc::clone(&scratch.batch_list);
     let rv = RoomView {
         cam_x: world_view.cam_x,
@@ -62,7 +65,7 @@ pub fn render_room_scene_batched(
                         templates,
                         tilemaps,
                         assets.costume_metrics,
-                        None,
+                        bg_sizes.as_ref(),
                         rv,
                     );
                 }
@@ -80,7 +83,8 @@ pub fn render_room_scene_batched(
             push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
         }
         let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
-        let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear());
+        let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear())
+            || bg_cache.lock().is_ok_and(|c| c.has_pending_clear());
         if surf_pass.is_none() && batch_list.is_empty() && !has_gl_pending { return stats; }
         if assets.gl_cache.lock().is_ok_and(|c| c.failed) {
             if !batch_list.is_empty() { emit_egui_fallback(painter, &batch_list, &scratch.font_keys, assets); }
@@ -100,18 +104,19 @@ pub fn render_room_scene_batched(
         (stats, used_raw, fonts_snapshot)
     };
 
-    let (gl_cache, surf_cache, text_cache, smooth) = (
+    let (gl_cache, surf_cache, text_cache, bg_cache_gl, smooth) = (
         Arc::clone(assets.gl_cache),
         Arc::clone(assets.surf_cache),
         Arc::clone(assets.text_cache),
+        Arc::clone(bg_cache),
         assets.smooth_textures,
     );
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         unsafe {
             if let Some(ref pass) = surf_pass { execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache); }
-            let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else { return };
-            sc.flush_pending_clear(gl); tc.flush_pending_clear(gl); surfs.flush_pending_clear(gl);
+            let (Ok(mut sc), Ok(mut tc), Ok(mut surfs), Ok(mut bgc)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock(), bg_cache_gl.lock()) else { return };
+            sc.flush_pending_clear(gl); tc.flush_pending_clear(gl); surfs.flush_pending_clear(gl); bgc.flush_pending_clear(gl);
             let Ok(batch_list) = batch_arc.lock() else { return };
             if batch_list.is_empty() { return; }
             let vp = info.viewport;
@@ -122,6 +127,7 @@ pub fn render_room_scene_batched(
                 if cur_key != Some(&batch.key) {
                     let tex_opt = match &batch.key {
                         BatchTextureKey::Sprite(si, ci) => used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, smooth)),
+                        BatchTextureKey::Background(name) => bgc.ensure_texture(gl, name, smooth),
                         BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth)),
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),

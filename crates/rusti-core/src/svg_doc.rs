@@ -36,6 +36,7 @@ impl Rgba8 {
 
     pub fn from_hex(raw: &str) -> Option<Self> {
         let hex = raw.trim().strip_prefix('#')?;
+        if !hex.is_ascii() { return None; }
         match hex.len() {
             3 => Some(Self::new(
                 u8::from_str_radix(&hex[0..1], 16).ok()? * 17,
@@ -92,12 +93,15 @@ impl Transform2D {
     }
 
     pub fn inverse_apply_point(&self, px: f32, py: f32) -> Option<(f32, f32)> {
-        if self.sx.abs() < 1e-6 || self.sy.abs() < 1e-6 {
+        if !self.sx.is_finite() || !self.sy.is_finite() || !self.tx.is_finite()
+            || !self.ty.is_finite() || !self.rot_deg.is_finite()
+            || self.sx.abs() < 1e-6 || self.sy.abs() < 1e-6 {
             return None;
         }
         let (dx, dy) = (px - self.tx, py - self.ty);
         let (sin, cos) = (-self.rot_deg).to_radians().sin_cos();
-        Some(((dx * cos - dy * sin) / self.sx, (dx * sin + dy * cos) / self.sy))
+        let (lx, ly) = ((dx * cos - dy * sin) / self.sx, (dx * sin + dy * cos) / self.sy);
+        (lx.is_finite() && ly.is_finite()).then_some((lx, ly))
     }
 
     pub fn to_svg_attr(&self) -> Option<String> {
@@ -210,8 +214,8 @@ impl Default for SvgDocument {
 impl SvgDocument {
     pub fn new(width: f32, height: f32) -> Self {
         Self {
-            width: width.max(1.0),
-            height: height.max(1.0),
+            width: if width.is_finite() && width > 0.0 { width.max(1.0) } else { 64.0 },
+            height: if height.is_finite() && height > 0.0 { height.max(1.0) } else { 64.0 },
             layers: vec![SvgLayer {
                 id: 1,
                 name: "Capa 1".to_string(),
@@ -268,13 +272,14 @@ impl SvgDocument {
 }
 
 fn fmt_f(v: f32) -> String {
+    if !v.is_finite() { return "0".into(); }
     let s = format!("{v:.4}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" || s.is_empty() { "0".into() } else { s.into() }
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
 fn write_shape(out: &mut String, s: &SvgShape) {

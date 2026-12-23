@@ -73,11 +73,18 @@ impl RustiEngine {
                 let x2 = self.eval_num_input(inst_id, &block.inputs, "X2", 0.0);
                 let y2 = self.eval_num_input(inst_id, &block.inputs, "Y2", 0.0);
                 let target = self.eval_str_input(inst_id, &block.inputs, "TARGET");
-                let map = self.tilemaps.get(self.active_tilemap);
-                let hit = crate::raycast::collision_line(inst_id, x1, y1, x2, y2, &target, &self.pool.items, map);
-                if let Some(inst) = self.pool.items.get_mut(&inst_id) {
-                    inst.last_raycast = hit;
+                let mut hit = crate::raycast::collision_line(inst_id, x1, y1, x2, y2, &target, &self.pool.items, None);
+                if self.active_room().is_some() {
+                    for (m, ox, oy) in self.active_room_tilemaps() {
+                        if let Some(mut th) = crate::raycast::collision_line(inst_id, x1 - ox, y1 - oy, x2 - ox, y2 - oy, "tilemap", &self.pool.items, Some(m)) {
+                            th.hit_x += ox; th.hit_y += oy;
+                            if hit.is_none_or(|cur| th.distance < cur.distance) { hit = Some(th); }
+                        }
+                    }
+                } else if let Some(m) = self.tilemaps.get(self.active_tilemap) {
+                    hit = crate::raycast::collision_line(inst_id, x1, y1, x2, y2, &target, &self.pool.items, Some(m));
                 }
+                if let Some(inst) = self.pool.items.get_mut(&inst_id) { inst.last_raycast = hit; }
                 json!(hit.is_some())
             }
             "sensing_raycast_hit_x" => {
@@ -218,41 +225,31 @@ impl RustiEngine {
                 let col = self.eval_num_input(inst_id, &block.inputs, "COL", 0.0).floor() as isize;
                 let row = self.eval_num_input(inst_id, &block.inputs, "ROW", 0.0).floor() as isize;
                 let layer = self.eval_str_input(inst_id, &block.inputs, "LAYER");
-                json!(self.tilemaps.get(self.active_tilemap).map(|m| m.get_tile(&layer, col, row)).unwrap_or(0))
+                json!(self.active_primary_tilemap_with_offset().map(|(m, _, _)| m.get_tile(&layer, col, row)).unwrap_or(0))
             }
             "rustiTilemap_getTileAtXY" => {
                 let x = self.eval_num_input(inst_id, &block.inputs, "X", 0.0);
                 let y = self.eval_num_input(inst_id, &block.inputs, "Y", 0.0);
                 let layer = self.eval_str_input(inst_id, &block.inputs, "LAYER");
-                json!(
-                    self.tilemaps
-                        .get(self.active_tilemap)
-                        .map(|m| {
-                            let (c, r) = physics::world_to_tile(x, y, m);
-                            m.get_tile(&layer, c, r)
-                        })
-                        .unwrap_or(0)
-                )
+                json!(self.active_primary_tilemap_with_offset().map(|(m, ox, oy)| {
+                    let (c, r) = physics::world_to_tile(x - ox, y - oy, m); m.get_tile(&layer, c, r)
+                }).unwrap_or(0))
             }
             "rustiTilemap_isTouchingSolid" => {
                 let hit = self.pool.items.get(&inst_id).is_some_and(|sp| {
                     let hb = physics::effective_hitbox_for_instance(sp);
-                    self.tilemaps.get(self.active_tilemap).is_some_and(|m| {
-                        physics::is_any_hitbox_touching_solid(
-                            sp.x, sp.y, sp.size_pct, &hb, sp.hitbox_enabled, &sp.hitboxes, m,
-                        )
-                    })
+                    self.any_active_tilemap(|m, ox, oy| physics::is_any_hitbox_touching_solid(sp.x - ox, sp.y - oy, sp.size_pct, &hb, sp.hitbox_enabled, &sp.hitboxes, m))
                 });
                 json!(hit)
             }
             "rustiTilemap_isPointSolid" => {
                 let x = self.eval_num_input(inst_id, &block.inputs, "X", 0.0);
                 let y = self.eval_num_input(inst_id, &block.inputs, "Y", 0.0);
-                json!(self.tilemaps.get(self.active_tilemap).is_some_and(|m| physics::is_point_solid(x, y, m)))
+                json!(self.any_active_tilemap(|m, ox, oy| physics::is_point_solid(x - ox, y - oy, m)))
             }
-            "rustiTilemap_mapCols" => json!(self.tilemaps.get(self.active_tilemap).map(|m| m.cols).unwrap_or(0)),
-            "rustiTilemap_mapRows" => json!(self.tilemaps.get(self.active_tilemap).map(|m| m.rows).unwrap_or(0)),
-            "rustiTilemap_mapTileSize" => json!(self.tilemaps.get(self.active_tilemap).map(|m| m.tile_size).unwrap_or(32.0)),
+            "rustiTilemap_mapCols" => json!(self.active_primary_tilemap_with_offset().map(|(m, _, _)| m.cols).unwrap_or(0)),
+            "rustiTilemap_mapRows" => json!(self.active_primary_tilemap_with_offset().map(|(m, _, _)| m.rows).unwrap_or(0)),
+            "rustiTilemap_mapTileSize" => json!(self.active_primary_tilemap_with_offset().map(|(m, _, _)| m.tile_size).unwrap_or(32.0)),
             // Delta time reporters
             "rustiTime_getDeltaTime" => json!(self.dt),
             "rustiTime_getFps" => json!(self.smooth_fps.round()),

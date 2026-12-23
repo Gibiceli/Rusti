@@ -174,13 +174,17 @@ impl RustiEditorApp {
     fn apply_object_action(&mut self, action: ObjectAction) {
         match action {
             ObjectAction::Select(idx) => {
+                if idx != self.selected_idx { self.sprite_studio.reset_for_object_switch(); }
+                else { self.sprite_studio.cancel_delete_category(); }
                 self.selected_idx = idx; self.selected_node_id = None; self.selected_sound_key = None; self.sync_active_script(true); return;
             }
             ObjectAction::SelectNode { object_idx, node_id } => {
+                let obj_changed = object_idx != self.selected_idx;
                 self.selected_idx = object_idx; self.selected_node_id = Some(node_id); self.selected_sound_key = None;
                 let kind = self.current_selected_node().map(|n| n.kind);
                 if kind == Some(NodeKind::Hitbox) { self.scroll_to_hitbox = true; }
-                if kind == Some(NodeKind::Costume) { self.sprite_studio.reset_for_object_switch(); }
+                if obj_changed || kind == Some(NodeKind::Costume) { self.sprite_studio.reset_for_object_switch(); }
+                else { self.sprite_studio.cancel_delete_category(); }
                 self.sync_active_script(false); return;
             }
             _ => {}

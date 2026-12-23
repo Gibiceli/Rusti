@@ -231,3 +231,99 @@ fn canvas_history_undo_redo_dedup_and_cap() {
     assert_eq!(h.undo_len(), 80);
     assert_eq!(cur, 2);
 }
+
+#[test]
+fn svg_hardening_utf8_nonfinite_escaping_groups_and_scientific_paths() {
+    assert_eq!(Rgba8::from_hex("#éa"), None);
+    assert_eq!(Rgba8::from_hex("#12"), None);
+    let doc_bad = SvgDocument::new(f32::INFINITY, f32::NAN);
+    assert_eq!((doc_bad.width, doc_bad.height), (64.0, 64.0));
+
+    let raw = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 -10 inf" width="40" height="20">
+      <g id="layer-1" data-rusti-layer="empty"/>
+      <rect id="shape-2" data-rusti-name="a &gt; b &apos;c&apos;" x="1" y="2" width="10" height="5" fill-opacity="0.5"/>
+      <g id="layer-3" data-rusti-layer="outer">
+        <g id="layer-4" data-rusti-layer="inner">
+          <path d="M 1e-2 2E+1 L 10,20" fill="NONE" stroke="#F00" stroke-width="-3" opacity="NaN"/>
+        </g>
+        <rect x="0" y="0" width="4" height="4" fill="#00F"/>
+      </g>
+    </svg>"##;
+    let parsed = SvgDocument::from_svg_string(raw).unwrap();
+    assert_eq!((parsed.width, parsed.height), (40.0, 20.0));
+    // Self-closing <g/> did not capture the subsequent top-level <rect>.
+    assert_eq!(parsed.layers[0].shapes.len(), 0);
+    assert_eq!(parsed.layers[1].shapes.len(), 1);
+    assert_eq!(parsed.layers[1].shapes[0].name, "a > b 'c'");
+    assert_eq!(parsed.layers[1].shapes[0].style.fill, Some(Rgba8::new(0, 0, 0, 128)));
+    // Nested <g> pops back to outer layer instead of None.
+    assert_eq!(parsed.layers[2].shapes.len(), 1);
+    assert_eq!(parsed.layers[3].shapes.len(), 1);
+    let path_shape = &parsed.layers[3].shapes[0];
+    assert_eq!(path_shape.style.fill, None);
+    assert_eq!(path_shape.style.stroke_width, 0.0);
+    assert_eq!(path_shape.style.opacity, 1.0);
+    assert_eq!(
+        path_shape.kind,
+        SvgShapeKind::Path { commands: vec![PathCmd::MoveTo(0.01, 20.0), PathCmd::LineTo(10.0, 20.0)] }
+    );
+
+    // Apostrophe round-trip and `>` inside quoted attribute value.
+    let mut doc = SvgDocument::new(32.0, 32.0);
+    doc.layers[0].name = "O'Neil".into();
+    let s = doc.to_svg_string();
+    assert!(s.contains("&#39;"));
+    assert_eq!(SvgDocument::from_svg_string(&s).unwrap().layers[0].name, "O'Neil");
+    let gt_attr = r#"<svg viewBox="0 0 10 10"><rect data-rusti-name="a>b" x="0" y="0" width="2" height="2"/></svg>"#;
+    assert_eq!(SvgDocument::from_svg_string(gt_attr).unwrap().layers[0].shapes[0].name, "a>b");
+}
+
+#[test]
+fn svg_ops_transformed_ellipse_bounds_zero_scale_flip_and_empty_layers() {
+    let mut doc = SvgDocument::new(100.0, 100.0);
+    let _ = add_shape(
+        &mut doc,
+        0,
+        "E",
+        SvgStyle { fill: Some(Rgba8::BLACK), stroke: None, stroke_width: 0.0, opacity: 1.0 },
+        SvgShapeKind::Ellipse { cx: 0.0, cy: 0.0, rx: 20.0, ry: 10.0 },
+    );
+    let _ = rotate_shape(&mut doc, 0, 0, 90.0);
+    let b = shape_bounds(&doc.layers[0].shapes[0]).unwrap();
+    assert!((b.0 + 10.0).abs() < 1e-3 && (b.2 - 10.0).abs() < 1e-3);
+    assert!((b.1 + 20.0).abs() < 1e-3 && (b.3 - 20.0).abs() < 1e-3);
+
+    // Negative scale (flip) stays pickable; zero scale never panics or divides by zero.
+    doc.layers[0].shapes[0].transform = Transform2D { tx: 50.0, ty: 50.0, sx: -1.0, sy: 1.0, rot_deg: 0.0 };
+    assert_eq!(pick_shape_at(&doc, 65.0, 50.0, 0.5), Some((0, 0)));
+    doc.layers[0].shapes[0].transform.sx = 0.0;
+    assert_eq!(pick_shape_at(&doc, 50.0, 50.0, 1.0), None);
+    assert!(move_shape_order(&mut doc, 0, 99, 0).is_none());
+    assert!(reorder_layer(&mut doc, 99, 0).is_none());
+    doc.layers.clear();
+    assert!(add_shape(&mut doc, 0, "X", SvgStyle::default(), SvgShapeKind::Line { x1: 0.0, y1: 0.0, x2: 1.0, y2: 1.0 }).is_none());
+    assert!(delete_layer(&mut doc, 0).is_none());
+}
+
+#[test]
+fn pixel_canvas_edges_extremes_and_large_flood_fill() {
+    let mut one = PixelCanvas::new(1, 1);
+    let red = Rgba8::new(255, 0, 0, 255);
+    assert_eq!(one.flood_fill(5, 5, red), 0);
+    assert_eq!(one.flood_fill(0, 0, red), 1);
+    assert_eq!(one.get_pixel(0, 0), Some(red));
+
+    let mut c = PixelCanvas::new(16, 16);
+    c.paint_brush(0, 0, 2, red, BrushShape::Circle);
+    c.erase_brush(15, 15, 2, BrushShape::Square);
+    // Extreme coordinates & huge radius/size must never overflow or hang.
+    c.paint_brush(i32::MIN, i32::MAX, u32::MAX, red, BrushShape::Circle);
+    c.draw_line(i32::MIN, 0, i32::MAX, 0, 1, red, BrushShape::Square);
+    c.fill_rect(0, 0, u32::MAX, 2, red);
+    assert_eq!(c.get_pixel(0, 0), Some(red));
+
+    let mut big = PixelCanvas::new(200, 200);
+    assert_eq!(big.flood_fill(100, 100, red), 40_000);
+    assert_eq!(big.get_pixel(0, 0), Some(red));
+    assert_eq!(big.get_pixel(199, 199), Some(red));
+}

@@ -41,17 +41,69 @@ impl RustiEngine {
     }
 
     /// Queues a safe deferred transition to `name` (ignored if room does not exist).
-    pub fn goto_room(&mut self, name: &str) {
+    /// Returns `true` if a valid room transition was queued.
+    pub fn goto_room(&mut self, name: &str) -> bool {
         if let Some(idx) = self.find_room_idx(name) {
             self.room_state.pending_room_goto = Some(self.project.rooms[idx].name.clone());
+            return true;
         }
+        false
     }
 
     /// Queues a safe deferred restart of the currently active room.
-    pub fn restart_room(&mut self) {
+    /// Returns `true` if an active room was queued for restart.
+    pub fn restart_room(&mut self) -> bool {
         if let Some(name) = self.room_state.active_room_name.clone() {
             self.room_state.pending_room_goto = Some(name);
+            return true;
         }
+        false
+    }
+
+    /// Tilemaps (with layer offsets) active for collision and debug overlay in the current room.
+    pub fn active_room_tilemaps(&self) -> Vec<(&crate::tilemap::TilemapData, f32, f32)> {
+        if let Some(room) = self.active_room() {
+            let mut out = Vec::new();
+            for layer in &room.layers {
+                if let RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } = &layer.kind {
+                    if let Some(map) = self.tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
+                        let ox = if offset_x.is_finite() { *offset_x } else { 0.0 };
+                        let oy = if offset_y.is_finite() { *offset_y } else { 0.0 };
+                        out.push((map, ox, oy));
+                    }
+                }
+            }
+            return out;
+        }
+        self.tilemaps.get(self.active_tilemap).map(|m| vec![(m, 0.0, 0.0)]).unwrap_or_default()
+    }
+
+    /// Primary tilemap index for legacy single-map ops (`None` if active room has no tilemap layer).
+    pub fn active_primary_tilemap_index(&self) -> Option<usize> {
+        if self.room_state.active_room_idx.is_some() {
+            return self.room_state.active_tilemap_indices.first().copied();
+        }
+        (self.active_tilemap < self.tilemaps.len()).then_some(self.active_tilemap)
+    }
+
+    pub(crate) fn active_primary_tilemap_with_offset(&self) -> Option<(&crate::tilemap::TilemapData, f32, f32)> {
+        self.active_room_tilemaps().into_iter().next()
+    }
+
+    pub(crate) fn any_active_tilemap(&self, mut f: impl FnMut(&crate::tilemap::TilemapData, f32, f32) -> bool) -> bool {
+        if let Some(room) = self.active_room() {
+            for layer in &room.layers {
+                if let RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } = &layer.kind {
+                    if let Some(map) = self.tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
+                        let ox = if offset_x.is_finite() { *offset_x } else { 0.0 };
+                        let oy = if offset_y.is_finite() { *offset_y } else { 0.0 };
+                        if f(map, ox, oy) { return true; }
+                    }
+                }
+            }
+            return false;
+        }
+        self.tilemaps.get(self.active_tilemap).is_some_and(|m| f(m, 0.0, 0.0))
     }
 
     /// Selects and loads the initial room on project start/reset.
@@ -85,11 +137,16 @@ impl RustiEngine {
             .and_then(|sid| self.pool.items.get(&sid))
             .map(|s| s.variables.clone());
 
-        self.pool.clear();
+        self.pool.clear_keep_ids();
         self.stage_id = None;
         self.threads.clear();
         self.bc_threads.clear();
         self.broadcast_queue.clear();
+        self.active_event_payload = Value::Null;
+        self.active_thread_idx = None;
+        self.proc_base_depth = 0;
+        self.event_depth = 0;
+        self.in_draw_gui = false;
         self.draw_queue.clear();
         self.gui_draw_queue.clear();
         self.surfaces.reset_target();
@@ -144,9 +201,9 @@ impl RustiEngine {
                 self.bind_instance_var_table(id);
                 if let Some(inst) = self.pool.items.get_mut(&id) {
                     inst.depth = layer.depth;
-                    if let Some(sx) = def.scale_x { inst.scale_x = sx; }
-                    if let Some(sy) = def.scale_y { inst.scale_y = sy; }
-                    if let Some(rot) = def.rotation { inst.direction = wrap_dir(rot); }
+                    if let Some(sx) = def.scale_x.filter(|v| v.is_finite()) { inst.scale_x = sx; }
+                    if let Some(sy) = def.scale_y.filter(|v| v.is_finite()) { inst.scale_y = sy; }
+                    if let Some(rot) = def.rotation.filter(|v| v.is_finite()) { inst.direction = wrap_dir(rot); }
                     if let Some(vis) = def.visible { inst.visible = vis; }
                 }
                 spawned_ids.push(id);
@@ -161,6 +218,7 @@ impl RustiEngine {
                 self.run_lifecycle_hat_now(id, "event_on_create", true);
             }
         }
+        self.sync_sprites_mirror();
     }
 
     /// Applies any queued room transition cleanly at the end of a tick.
@@ -180,11 +238,11 @@ impl RustiEngine {
         match opcode {
             "room_goto" => {
                 let room = self.eval_str_input(inst_id, inputs, "ROOM");
-                self.goto_room(&room);
+                let _ = self.goto_room(&room);
                 true
             }
             "room_restart" => {
-                self.restart_room();
+                let _ = self.restart_room();
                 true
             }
             _ => false,
