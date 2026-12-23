@@ -274,17 +274,20 @@ impl RustiPlayerApp {
                 let (hw, hh) = (self.engine.stage_w * 0.5, self.engine.stage_h * 0.5);
                 let tl = self.world_to_screen(-hw, hh, stage_center, base_scale);
                 let br = self.world_to_screen(hw, -hh, stage_center, base_scale);
+                let room_bg = self.engine.active_room().and_then(|r| r.background_color)
+                    .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a))
+                    .unwrap_or(Color32::from_rgb(38, 50, 45));
                 self.draw_rotated_quad(
                     &painter,
                     Pos2::new((tl.x + br.x) * 0.5, (tl.y + br.y) * 0.5),
                     self.engine.stage_w * self.engine.camera.scale * base_scale,
                     self.engine.stage_h * self.engine.camera.scale * base_scale,
                     self.engine.camera.dir.to_radians(),
-                    Color32::from_rgb(38, 50, 45),
+                    room_bg,
                     Some(Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(92, 141, 118, 120))),
                 );
 
-                self.draw_tilemap(&painter, stage_center, base_scale);
+                if self.engine.active_room().is_none() { self.draw_tilemap(&painter, stage_center, base_scale); }
 
                 let cam = &self.engine.camera;
                 let view = StageCameraView {
@@ -297,11 +300,20 @@ impl RustiPlayerApp {
                     textures: &self.textures, raw_images: &self.raw_images,
                     gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
                 };
-                let batch_stats = render_scene_batched(
-                    &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
-                    self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                    view, gui_view, &assets,
-                );
+                let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
+                    crate::renderer_room_gl::render_room_scene_batched(
+                        &painter, stage_rect, room, &self.engine.templates, &self.engine.tilemaps,
+                        &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
+                        self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                        view, gui_view, &assets,
+                    )
+                } else {
+                    render_scene_batched(
+                        &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
+                        self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                        view, gui_view, &assets,
+                    )
+                };
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
                 if self.show_all_hitboxes || self.engine.pool.items.values().any(|s| s.hitbox.debug_visible || !s.hitboxes.is_empty()) {
                     let order = self.engine.pool.render_order_ids();

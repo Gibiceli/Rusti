@@ -38,7 +38,7 @@ fn make_engine(objects: Vec<SpriteDef>) -> RustiEngine {
         name: "v037".to_string(),
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
-        events: Vec::new(), sounds: Vec::new(), objects, tilemaps: Vec::new(),
+        events: Vec::new(), sounds: Vec::new(), objects, tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     })
 }
 

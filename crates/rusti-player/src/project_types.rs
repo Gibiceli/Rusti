@@ -221,5 +221,8 @@ pub struct RustiProject {
     pub sounds: Vec<SoundAsset>,
     pub objects: Vec<SpriteDef>,
     pub tilemaps: Vec<TilemapData>,
+    pub rooms_order: Vec<String>,
+    pub initial_room: Option<String>,
+    pub rooms: Vec<crate::rooms::RoomDef>,
 }
 

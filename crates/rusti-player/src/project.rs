@@ -285,6 +285,18 @@ impl RustiProject {
             }
         }
 
-        Ok(Self { name, root_path, settings, events, sounds, objects, tilemaps })
+        let rooms_order: Vec<String> = manifest
+            .get("roomsOrder")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+            .unwrap_or_default();
+        let initial_room = manifest
+            .get("initialRoom")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let rooms = crate::rooms::load_rooms_from_folder(&root_path, &rooms_order)?;
+
+        Ok(Self { name, root_path, settings, events, sounds, objects, tilemaps, rooms_order, initial_room, rooms })
     }
 }

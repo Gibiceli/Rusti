@@ -146,6 +146,9 @@ impl RustiEngine {
             ExprOp::MouseY => self.input.mouse_y as f64,
             ExprOp::Timer => self.elapsed as f64,
             ExprOp::TouchingEdge => if self.is_touching_edge_fast(inst_id) { 1.0 } else { 0.0 },
+            ExprOp::RoomCurrent => self.active_room_name().unwrap_or("").trim().parse::<f64>().unwrap_or(0.0),
+            ExprOp::RoomWidth => self.room_width() as f64,
+            ExprOp::RoomHeight => self.room_height() as f64,
             ExprOp::FallbackBlock(bid) => value_to_f64(&self.eval_reporter(inst_id, bid)),
         }
     }
@@ -205,6 +208,9 @@ impl RustiEngine {
                 json!(self.input.is_key_pressed(&val_to_str(&v)))
             }
             ExprOp::TouchingEdge => json!(self.is_touching_edge_fast(inst_id)),
+            ExprOp::RoomCurrent => json!(self.active_room_name().unwrap_or("")),
+            ExprOp::RoomWidth => json!(self.room_width()),
+            ExprOp::RoomHeight => json!(self.room_height()),
             ExprOp::GetGlobalVar(slot) => self.read_global_var_slot(*slot).cloned().unwrap_or_else(|| json!(0)),
             ExprOp::GetLocalVar(slot) => self.pool.items.get(&inst_id).and_then(|i| i.variables.get_slot(*slot)).cloned().unwrap_or_else(|| json!(0)),
             ExprOp::FallbackBlock(bid) => self.eval_reporter(inst_id, bid),

@@ -83,7 +83,7 @@ fn sensing_object_attr_and_var_by_name_and_id_and_missing_safe_and_bytecode() {
             make_sprite("Obs", 0.0, 0.0, HashMap::new(), observer_blocks),
             make_sprite("Enemigo", 120.0, -35.0, enemy_vars, json!({})),
         ],
-        tilemaps: Vec::new(),
+        tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     };
     let mut eng = RustiEngine::from_project(proj);
     // Confirm the script compiles cleanly to bytecode (not ejected to fallback_only).

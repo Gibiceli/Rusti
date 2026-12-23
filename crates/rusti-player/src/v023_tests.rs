@@ -88,6 +88,9 @@ fn make_engine(objects: Vec<SpriteDef>, tilemaps: Vec<TilemapData>) -> RustiEngi
         sounds: Vec::new(),
         objects,
         tilemaps,
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     })
 }
 

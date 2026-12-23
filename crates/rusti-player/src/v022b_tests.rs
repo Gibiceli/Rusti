@@ -66,6 +66,9 @@ fn make_engine(vars: HashMap<String, Value>, blocks_json: Value) -> RustiEngine 
         sounds: Vec::new(),
         objects: vec![sprite],
         tilemaps: Vec::new(),
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     })
 }
 

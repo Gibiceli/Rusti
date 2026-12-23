@@ -93,6 +93,9 @@ mod tests {
                 blocks: rusti_player::project::parse_blocks(&blocks), nodes: Vec::new(),
             }],
             tilemaps: Vec::new(),
+            rooms_order: Vec::new(),
+            initial_room: None,
+            rooms: Vec::new(),
         };
         let dango = proj.objects.iter().find(|o| o.name == "Dango").unwrap();
         assert!(!dango.blocks.is_empty());

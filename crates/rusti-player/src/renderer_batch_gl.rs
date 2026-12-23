@@ -22,7 +22,7 @@ pub struct BatchFrameStats {
     pub triangles: usize,
 }
 
-fn push_instance_to_batch(
+pub(crate) fn push_instance_to_batch(
     batch: &mut BatchList,
     view: StageCameraView,
     sp: &Instance,
@@ -63,7 +63,7 @@ fn push_instance_to_batch(
     batch.push_costumed_instance_quad(sp, m, screen_pos.x, screen_pos.y, angle_rad, flip_x_lr, view.cam_scale, view.base_scale);
 }
 
-fn push_draw_command_to_batch(
+pub(crate) fn push_draw_command_to_batch(
     batch: &mut BatchList,
     fonts: &mut HashMap<String, Arc<BitmapFont>>,
     cmd: &DrawCommand,
@@ -138,7 +138,7 @@ fn push_draw_command_to_batch(
     }
 }
 
-fn emit_egui_fallback(
+pub(crate) fn emit_egui_fallback(
     painter: &egui::Painter,
     batch_list: &BatchList,
     fonts: &HashMap<String, Arc<BitmapFont>>,

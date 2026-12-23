@@ -34,6 +34,9 @@ fn make_engine() -> RustiEngine {
         sounds: Vec::new(),
         objects: vec![sprite],
         tilemaps: Vec::new(),
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     };
     let mut eng = RustiEngine::from_project(proj);
     eng.start_green_flag();
