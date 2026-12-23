@@ -1,9 +1,9 @@
 use crate::project_create::{
-    aspect_summary, clamp_resolution, create_new_project, update_project_resolution,
-    MAX_STAGE_DIM, MIN_STAGE_DIM, RESOLUTION_PRESETS,
+    aspect_summary, clamp_resolution, MAX_STAGE_DIM, MIN_STAGE_DIM, RESOLUTION_PRESETS,
 };
+use crate::work_session::NewProjectSpec;
 use eframe::egui::{self, Color32, DragValue, RichText, Ui};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 fn show_resolution_picker(ui: &mut Ui, width: &mut u32, height: &mut u32) {
     ui.label(RichText::new("Resolución lógica del escenario:").strong());
@@ -34,7 +34,6 @@ fn show_resolution_picker(ui: &mut Ui, width: &mut u32, height: &mut u32) {
 pub struct NewProjectModal {
     pub open: bool,
     pub name: String,
-    pub parent_dir: String,
     pub width: u32,
     pub height: u32,
     pub create_initial_object: bool,
@@ -45,8 +44,7 @@ impl Default for NewProjectModal {
     fn default() -> Self {
         Self {
             open: false,
-            name: "MiProyecto".to_string(),
-            parent_dir: String::new(),
+            name: "Sin título".to_string(),
             width: 1280,
             height: 720,
             create_initial_object: true,
@@ -56,24 +54,20 @@ impl Default for NewProjectModal {
 }
 
 impl NewProjectModal {
-    pub fn open_near(&mut self, current_project: &Path) {
+    pub fn open_new(&mut self) {
         self.open = true;
         self.error = None;
-        if self.parent_dir.is_empty() {
-            let parent = current_project.parent().unwrap_or_else(|| Path::new("."));
-            self.parent_dir = parent.display().to_string();
-        }
         if self.name.trim().is_empty() {
-            self.name = "MiProyecto".to_string();
+            self.name = "Sin título".to_string();
         }
     }
 
-    /// Muestra el modal `Nuevo proyecto`. Devuelve la ruta creada si se confirmó con éxito.
-    pub fn show(&mut self, ctx: &egui::Context) -> Option<PathBuf> {
+    /// Muestra el modal `Nuevo proyecto`. Devuelve la spec para crear en `work_dir` sin tocar disco real.
+    pub fn show(&mut self, ctx: &egui::Context) -> Option<NewProjectSpec> {
         if !self.open {
             return None;
         }
-        let mut created: Option<PathBuf> = None;
+        let mut created: Option<NewProjectSpec> = None;
         let mut keep_open = self.open;
         let mut close_now = false;
 
@@ -88,20 +82,8 @@ impl NewProjectModal {
                     ui.label("Nombre:");
                     ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(f32::INFINITY));
                 });
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.label("Carpeta destino:");
-                    ui.add(egui::TextEdit::singleline(&mut self.parent_dir).desired_width(240.0));
-                    if ui.button("Elegir...").clicked() {
-                        if let Some(dir) = rfd::FileDialog::new()
-                            .set_title("Elegir carpeta destino")
-                            .pick_folder()
-                        {
-                            self.parent_dir = dir.display().to_string();
-                        }
-                    }
-                });
-                ui.add_space(8.0);
+                ui.label(RichText::new("Se creará en sesión temporal hasta que uses Guardar / Guardar como...").small().weak());
+                ui.add_space(6.0);
                 ui.separator();
                 ui.add_space(4.0);
                 show_resolution_picker(ui, &mut self.width, &mut self.height);
@@ -119,24 +101,10 @@ impl NewProjectModal {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(RichText::new("Crear y abrir").strong()).clicked() {
-                            let parent = if self.parent_dir.trim().is_empty() {
-                                PathBuf::from(".")
-                            } else {
-                                PathBuf::from(self.parent_dir.trim())
-                            };
-                            match create_new_project(
-                                &parent,
-                                &self.name,
-                                self.width,
-                                self.height,
-                                self.create_initial_object,
-                            ) {
-                                Ok(path) => {
-                                    created = Some(path);
-                                    close_now = true;
-                                }
-                                Err(e) => self.error = Some(e),
-                            }
+                            let name = if self.name.trim().is_empty() { "Sin título".into() } else { self.name.trim().to_string() };
+                            let (w, h) = clamp_resolution(self.width, self.height);
+                            created = Some(NewProjectSpec { name, width: w, height: h, create_initial_object: self.create_initial_object });
+                            close_now = true;
                         }
                     });
                 });
@@ -167,9 +135,9 @@ impl ProjectSettingsModal {
         self.open = true;
     }
 
-    /// Muestra el modal `Proyecto` (resolución editable en cualquier momento).
-    /// Devuelve `Some((w, h))` cuando se aplicó y guardó en `project.rusti.json`.
-    pub fn show(&mut self, ctx: &egui::Context, project_root: &Path) -> Option<(u32, u32)> {
+    /// Muestra el modal `Proyecto` (resolución editable en cualquier momento sin sobrescribir disco).
+    /// Devuelve `Some((w, h))` cuando se aplicó en memoria.
+    pub fn show(&mut self, ctx: &egui::Context, _project_root: &Path) -> Option<(u32, u32)> {
         if !self.open {
             return None;
         }
@@ -197,13 +165,8 @@ impl ProjectSettingsModal {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(RichText::new("Aplicar").strong()).clicked() {
-                            match update_project_resolution(project_root, self.width, self.height) {
-                                Ok(res) => {
-                                    applied = Some(res);
-                                    close_now = true;
-                                }
-                                Err(e) => self.error = Some(e),
-                            }
+                            applied = Some(clamp_resolution(self.width, self.height));
+                            close_now = true;
                         }
                     });
                 });

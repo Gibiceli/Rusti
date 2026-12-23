@@ -1,6 +1,4 @@
 use crate::history::{encode_script_snapshot, HistoryScope};
-use crate::nodes_io;
-use crate::project_io::compute_folder_signature;
 use crate::RustiEditorApp;
 use eframe::egui::{self, Button, Key, Pos2, Ui};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
@@ -185,6 +183,19 @@ impl RustiEditorApp {
     }
 
     pub fn poll_edit_shortcuts(&mut self, ctx: &egui::Context) {
+        let (do_save, do_save_as) = ctx.input(|i| {
+            let cmd = i.modifiers.ctrl || i.modifiers.command;
+            let s = cmd && !i.modifiers.alt && i.key_pressed(Key::S);
+            (s && !i.modifiers.shift, s && i.modifiers.shift)
+        });
+        if do_save_as {
+            self.save_project_as_interactive(ctx);
+            return;
+        }
+        if do_save {
+            self.save_project_interactive(ctx);
+            return;
+        }
         if ctx.wants_keyboard_input() || self.blocks_canvas.inline_inputs.is_editing() {
             return;
         }
@@ -229,13 +240,8 @@ impl RustiEditorApp {
         }
         let after = encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions);
         self.history.record(HistoryScope::Script(path), before, &after);
-        match nodes_io::save_script_with_positions(&self.project_path, &obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
-            Ok(()) => {
-                self.refresh_selected_merged_blocks();
-                self.last_sig = compute_folder_signature(&self.project_path);
-                self.status = if duplicate { "Selección duplicada".into() } else { "Selección eliminada".into() };
-            }
-            Err(e) => self.status = e,
-        }
+        self.dirty_state.mark_script_dirty(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+        self.refresh_selected_merged_blocks();
+        self.status = if duplicate { "Selección duplicada (sin guardar)".into() } else { "Selección eliminada (sin guardar)".into() };
     }
 }

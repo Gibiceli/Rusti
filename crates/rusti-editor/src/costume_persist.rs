@@ -1,3 +1,4 @@
+#![cfg_attr(not(test), allow(dead_code))]
 use crate::object_io::find_object_dir;
 use rusti_player::animation::AnimationDef;
 use rusti_player::nineslice::NineSlice;

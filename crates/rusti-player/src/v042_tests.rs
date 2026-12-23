@@ -5,7 +5,7 @@ use crate::svg_dynamic::{select_svg_bucket, DynamicSvgCache};
 use crate::vm::RustiEngine;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn sample_svg() -> String {
     r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#3b82f6"/></svg>"##.to_string()
@@ -192,11 +192,63 @@ fn anim_play_mode_and_set_loop_mode_and_catalog() {
 
 #[test]
 fn demo_fnf_xml_end_to_end_once_and_loop_toggle() {
-    let demo_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo_fnf_xml");
-    assert!(demo_dir.join("project.rusti.json").is_file(), "Falta examples/demo_fnf_xml");
-    let xml_raw = std::fs::read_to_string(demo_dir.join("objects/Personaje/costumes/personaje.xml")).unwrap();
-    let parsed = crate::atlas_xml::parse_sparrow_xml(&xml_raw).unwrap();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let demo_dir = std::env::temp_dir().join(format!("rusti_fnf_xml_{}", nanos));
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+    let _guard = Cleanup(demo_dir.clone());
+
+    let cdir = demo_dir.join("objects/Personaje/costumes");
+    std::fs::create_dir_all(&cdir).unwrap();
+    let mut xml_body = String::from(r#"<TextureAtlas imagePath="personaje.png">"#);
+    let spec = [("idle", 4), ("up", 3), ("down", 3), ("left", 3), ("right", 3)];
+    let mut y = 0u32;
+    for (name, count) in spec {
+        for i in 0..count {
+            xml_body.push_str(&format!(
+                r#"<SubTexture name="{name}{i:04}" x="{}" y="{y}" width="64" height="64" frameX="0" frameY="0" frameWidth="64" frameHeight="64"/>"#,
+                i * 64
+            ));
+        }
+        y += 64;
+    }
+    xml_body.push_str("</TextureAtlas>");
+    std::fs::write(cdir.join("personaje.xml"), &xml_body).unwrap();
+    std::fs::write(cdir.join("personaje.png"), b"").unwrap();
+
+    let parsed = crate::atlas_xml::parse_sparrow_xml(&xml_body).unwrap();
     assert_eq!(parsed.subtextures.len(), 16);
+    let anims = crate::atlas_xml::group_subtextures_to_animations(&parsed.subtextures, 0, 24.0);
+    assert_eq!(anims.len(), 5);
+
+    let blocks = json!({
+        "hat_gf": { "opcode": "event_whenflagclicked", "next": "play_idle", "topLevel": true },
+        "play_idle": { "opcode": "anim_play_mode", "parent": "hat_gf", "inputs": { "ANIM": [1, [10, "idle"]], "MODE": [1, [10, "bucle"]] } },
+        "hat_l": { "opcode": "event_whenkeypressed", "next": "tog", "topLevel": true, "fields": { "KEY_OPTION": ["l", null] } },
+        "tog": { "opcode": "data_setvariableto", "parent": "hat_l", "fields": { "VARIABLE": ["modo_bucle", null] }, "inputs": { "VALUE": [2, "tern_tog"] } },
+        "tern_tog": { "opcode": "operator_ternary", "parent": "tog", "inputs": { "COND": [2, "is_loop_l"], "THEN": [1, [4, "0"]], "ELSE": [1, [4, "1"]] } },
+        "is_loop_l": { "opcode": "operator_equals", "parent": "tern_tog", "inputs": { "OPERAND1": [1, [12, "modo_bucle"]], "OPERAND2": [1, [4, "1"]] } },
+        "hat_up": { "opcode": "event_whenkeypressed", "next": "if_up", "topLevel": true, "fields": { "KEY_OPTION": ["up", null] } },
+        "if_up": { "opcode": "control_if_else", "parent": "hat_up", "inputs": { "CONDITION": [2, "eq_up"], "SUBSTACK": [2, "up_loop"], "SUBSTACK2": [2, "up_once"] } },
+        "eq_up": { "opcode": "operator_equals", "parent": "if_up", "inputs": { "OPERAND1": [1, [12, "modo_bucle"]], "OPERAND2": [1, [4, "1"]] } },
+        "up_loop": { "opcode": "anim_play_mode", "parent": "if_up", "inputs": { "ANIM": [1, [10, "up"]], "MODE": [1, [10, "bucle"]] } },
+        "up_once": { "opcode": "anim_play_mode", "parent": "if_up", "inputs": { "ANIM": [1, [10, "up"]], "MODE": [1, [10, "una vez"]] } },
+        "hat_right": { "opcode": "event_whenkeypressed", "next": "if_r", "topLevel": true, "fields": { "KEY_OPTION": ["right", null] } },
+        "if_r": { "opcode": "control_if_else", "parent": "hat_right", "inputs": { "CONDITION": [2, "eq_r"], "SUBSTACK": [2, "r_loop"], "SUBSTACK2": [2, "r_once"] } },
+        "eq_r": { "opcode": "operator_equals", "parent": "if_r", "inputs": { "OPERAND1": [1, [12, "modo_bucle"]], "OPERAND2": [1, [4, "1"]] } },
+        "r_loop": { "opcode": "anim_play_mode", "parent": "if_r", "inputs": { "ANIM": [1, [10, "right"]], "MODE": [1, [10, "bucle"]] } },
+        "r_once": { "opcode": "anim_play_mode", "parent": "if_r", "inputs": { "ANIM": [1, [10, "right"]], "MODE": [1, [10, "una vez"]] } },
+        "hat_end": { "opcode": "event_on_anim_end", "next": "back_idle", "topLevel": true, "fields": { "ANIM": ["cualquiera", null] } },
+        "back_idle": { "opcode": "anim_play_mode", "parent": "hat_end", "inputs": { "ANIM": [1, [10, "idle"]], "MODE": [1, [10, "bucle"]] } }
+    });
+    let obj = json!({
+        "name": "Personaje", "isStage": false, "currentCostume": 0, "variables": { "v_mb": ["modo_bucle", 0] },
+        "costumes": [{ "name": "personaje", "dataFormat": "png", "file": "costumes/personaje.png", "bitmapResolution": 1, "rotationCenterX": 128.0, "rotationCenterY": 160.0 }],
+        "animations": anims
+    });
+    std::fs::write(demo_dir.join("project.rusti.json"), r#"{"format":"rusti-project","name":"FnfTest","objectsOrder":["Personaje"],"settings":{"stageWidth":1280,"stageHeight":720}}"#).unwrap();
+    std::fs::write(demo_dir.join("objects/Personaje/object.json"), serde_json::to_string_pretty(&obj).unwrap()).unwrap();
+    std::fs::write(demo_dir.join("objects/Personaje/blocks.json"), serde_json::to_string_pretty(&blocks).unwrap()).unwrap();
 
     let mut eng = RustiEngine::load_from_folder(&demo_dir).unwrap();
     assert_eq!(eng.templates[0].animations.len(), 5);

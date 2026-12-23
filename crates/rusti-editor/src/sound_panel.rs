@@ -1,4 +1,3 @@
-use crate::project_io::compute_folder_signature;
 use crate::sound_convert::import_audio_file;
 use crate::sound_editor::SoundEditorEvent;
 use crate::sound_io;
@@ -17,6 +16,7 @@ impl RustiEditorApp {
                 self.sync_active_script(false);
             }
             SoundTreeAction::CreateGlobalSound => {
+                if let Err(e) = self.flush_memory_to_work_dir() { self.status = e; return; }
                 let asset = SoundAsset {
                     key: "sonido".to_string(),
                     file: String::new(),
@@ -28,10 +28,11 @@ impl RustiEditorApp {
                 };
                 match sound_io::add_sound_asset(&self.project_path, asset) {
                     Ok(created) => {
+                        self.dirty_state.dirty = true;
                         self.selected_sound_key = Some(created.key.clone());
                         self.selected_node_id = None;
                         let p = self.project_path.clone();
-                        self.load_folder(p, &format!("Sonido creado: {}", created.key));
+                        self.load_folder(p, &format!("Sonido creado: {} (sin guardar)", created.key));
                     }
                     Err(e) => self.status = e,
                 }
@@ -42,6 +43,7 @@ impl RustiEditorApp {
                     .add_filter("Audio", &["wav", "ogg", "mp3"])
                     .pick_file()
                 {
+                    if let Err(e) = self.flush_memory_to_work_dir() { self.status = e; return; }
                     let stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("sonido");
                     match import_audio_file(&self.project_path, &src, "sfx", Some(stem), false) {
                         Ok(imp) => {
@@ -56,12 +58,13 @@ impl RustiEditorApp {
                             };
                             match sound_io::add_sound_asset(&self.project_path, asset) {
                                 Ok(created) => {
+                                    self.dirty_state.dirty = true;
                                     self.selected_sound_key = Some(created.key.clone());
                                     self.selected_node_id = None;
                                     let p = self.project_path.clone();
                                     let msg = match imp.warning {
-                                        Some(w) => format!("Importado '{}'. ⚠ {}", created.key, w),
-                                        None => format!("Importado '{}'", created.key),
+                                        Some(w) => format!("Importado '{}' (sin guardar). ⚠ {}", created.key, w),
+                                        None => format!("Importado '{}' (sin guardar)", created.key),
                                     };
                                     self.load_folder(p, &msg);
                                 }
@@ -112,6 +115,15 @@ impl RustiEditorApp {
                 object: owner.clone(),
             });
 
+        if !self.dirty_state.dirty_objects.is_empty()
+            || !self.dirty_state.dirty_scripts.is_empty()
+            || self.dirty_state.dirty_settings.is_some()
+            || !self.dirty_state.staged_files.is_empty()
+        {
+            if let Err(e) = self.flush_memory_to_work_dir() {
+                self.status = e;
+            }
+        }
         let sounds_snap = self.viewport.engine.project.sounds.clone();
         let objects_snap = self.viewport.engine.project.objects.clone();
         let evt = self.sound_editor.show(
@@ -125,20 +137,20 @@ impl RustiEditorApp {
         if let Some(ev) = evt {
             match ev {
                 SoundEditorEvent::Saved { old_key, new_key, status } => {
+                    self.dirty_state.dirty = true;
                     if self.selected_sound_key.as_deref().is_some_and(|k| k.eq_ignore_ascii_case(&old_key)) {
                         self.selected_sound_key = Some(new_key);
                     }
-                    self.last_sig = compute_folder_signature(&self.project_path);
                     let p = self.project_path.clone();
-                    self.load_folder(p, &status);
+                    self.load_folder(p, &format!("{} (sin guardar)", status));
                 }
                 SoundEditorEvent::Deleted { key: del_key, status } => {
+                    self.dirty_state.dirty = true;
                     if self.selected_sound_key.as_deref().is_some_and(|k| k.eq_ignore_ascii_case(&del_key)) {
                         self.selected_sound_key = None;
                     }
-                    self.last_sig = compute_folder_signature(&self.project_path);
                     let p = self.project_path.clone();
-                    self.load_folder(p, &status);
+                    self.load_folder(p, &format!("{} (sin guardar)", status));
                 }
             }
         }

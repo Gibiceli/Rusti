@@ -167,8 +167,11 @@ impl BatchList {
         }
         let quad = if let Some(frame) = inst.anim.active_atlas_frame {
             let p = crate::animation::compute_atlas_frame_quad_params(metrics.tex_w, metrics.tex_h, frame);
+            let (lw, lh) = p.logical_size;
+            let piv_x = lw * (metrics.pivot_x / metrics.world_w.max(1.0));
+            let piv_y = lh * (metrics.pivot_y / metrics.world_h.max(1.0));
             crate::vm_visuals::compute_sprite_quad_with_uv(
-                p.draw_size, p.trim_offset_local, p.uv_corners,
+                p.draw_size, p.logical_size, p.trim_offset_local, p.uv_corners, piv_x, piv_y,
                 inst.size_pct, inst.scale_x, inst.scale_y, flip_x_lr,
                 screen_x, screen_y, angle_rad, cam_scale, base_scale,
             )

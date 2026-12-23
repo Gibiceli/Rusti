@@ -3,9 +3,8 @@ use crate::history::{
     InspectorSnapshot,
 };
 use crate::inspector::InspectorEditResult;
-use crate::nodes_io;
 use crate::object_io::find_object_dir;
-use crate::project_io::{compute_folder_signature, save_sprite_inspector_to_disk};
+use crate::studio_history::CostumeStudioSnapshot;
 use crate::RustiEditorApp;
 use eframe::egui::{TextureHandle, Ui};
 use rusti_player::project::HitboxConfig;
@@ -45,6 +44,7 @@ impl RustiEditorApp {
                     .unwrap_or_else(|| "Script".to_string()),
                 HistoryScope::Hitbox(name) => format!("Hitbox ({})", name),
                 HistoryScope::Inspector(name) => format!("Inspector ({})", name),
+                HistoryScope::Costume(name) => format!("Disfraz ({})", name),
             };
             return Some((ov.clone(), label));
         }
@@ -53,6 +53,9 @@ impl RustiEditorApp {
             Some(n) if n.kind == NodeKind::Script => {
                 let (path, _, _) = self.active_script_path_and_rel()?;
                 Some((HistoryScope::Script(path), n.name))
+            }
+            Some(n) if n.kind == NodeKind::Costume => {
+                Some((HistoryScope::Costume(obj.name.clone()), n.name))
             }
             Some(n) if n.kind == NodeKind::Hitbox => {
                 Some((HistoryScope::Hitbox(obj.name.clone()), n.name))
@@ -122,15 +125,10 @@ impl RustiEditorApp {
         }
 
         if modified {
-            match nodes_io::save_script_with_positions(&self.project_path, obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
-                Ok(()) => {
-                    self.refresh_selected_merged_blocks();
-                    self.blocks_canvas.available_custom_blocks = crate::custom_blocks_io::collect_custom_blocks_for_object(&self.viewport.engine.project.objects[self.selected_idx]);
-                    self.last_sig = compute_folder_signature(&self.project_path);
-                    self.status = format!("Script guardado: {} / {}", obj_name, node.name);
-                }
-                Err(e) => self.status = e,
-            }
+            self.dirty_state.mark_script_dirty(obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+            self.refresh_selected_merged_blocks();
+            self.blocks_canvas.available_custom_blocks = crate::custom_blocks_io::collect_custom_blocks_for_object(&self.viewport.engine.project.objects[self.selected_idx]);
+            self.status = format!("Script editado: {} / {} (sin guardar)", obj_name, node.name);
         }
     }
 
@@ -170,25 +168,17 @@ impl RustiEditorApp {
         }
         if res.changed {
             self.pending_edits.scope_override = None;
-            let extras = self.viewport.engine.project.objects[si].hitboxes.clone();
-            if extra_idx.is_none() {
-                if let Some(st) = self.viewport.engine.sprites.get_mut(si) { st.hitbox = edited_hb.clone(); }
-            }
-            for inst in self.viewport.engine.pool.items.values_mut() {
-                if inst.template_idx == si { inst.hitboxes = extras.clone(); }
-            }
+            self.dirty_state.mark_object_dirty(&obj_name);
+            self.viewport.sync_object_preview(si);
         }
         if res.committed {
             let before = self.pending_edits.hitbox_drag_before.take().filter(|(n, _)| n == &obj_name).map(|(_, h)| h).unwrap_or(pre_hb);
             if extra_idx.is_none() {
                 let after = HistorySnapshot::Hitbox(edited_hb);
-                self.history.record(HistoryScope::Hitbox(obj_name), HistorySnapshot::Hitbox(before), &after);
+                self.history.record(HistoryScope::Hitbox(obj_name.clone()), HistorySnapshot::Hitbox(before), &after);
             }
-            let def = &self.viewport.engine.project.objects[si];
-            match save_sprite_inspector_to_disk(&self.project_path, def) {
-                Ok(()) => { self.last_sig = compute_folder_signature(&self.project_path); self.status = format!("Hitbox guardada: {}", def.name); }
-                Err(e) => self.status = e,
-            }
+            self.dirty_state.mark_object_dirty(&obj_name);
+            self.status = format!("Hitbox editada: {} (sin guardar)", obj_name);
         }
     }
 
@@ -211,31 +201,20 @@ impl RustiEditorApp {
                 if self.blocks_canvas.selected_block_id.as_ref().is_some_and(|id| !self.active_script_blocks.contains_key(id)) {
                     self.blocks_canvas.selected_block_id = None;
                 }
-                if let Err(e) = nodes_io::save_script_with_positions(&self.project_path, &obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions) {
-                    self.status = e;
-                    return;
-                }
+                self.dirty_state.mark_script_dirty(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
                 self.blocks_canvas.layout_cache.invalidate();
                 self.refresh_selected_merged_blocks();
-                self.last_sig = compute_folder_signature(&self.project_path);
-                self.status = format!("{}: {}", verb, label);
+                self.status = format!("{}: {} (sin guardar)", verb, label);
             }
             HistoryScope::Hitbox(obj_name) => {
                 let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
                 let cur = HistorySnapshot::Hitbox(self.viewport.engine.project.objects[idx].hitbox.clone());
                 let target = if is_undo { self.history.undo(&scope, cur) } else { self.history.redo(&scope, cur) };
                 let Some(HistorySnapshot::Hitbox(hb)) = target else { return };
-                self.viewport.engine.project.objects[idx].hitbox = hb.clone();
-                if let Some(sp) = self.viewport.engine.sprites.get_mut(idx) {
-                    sp.hitbox = hb;
-                }
-                match save_sprite_inspector_to_disk(&self.project_path, &self.viewport.engine.project.objects[idx]) {
-                    Ok(()) => {
-                        self.last_sig = compute_folder_signature(&self.project_path);
-                        self.status = format!("{}: {}", verb, label);
-                    }
-                    Err(e) => self.status = e,
-                }
+                self.viewport.engine.project.objects[idx].hitbox = hb;
+                self.dirty_state.mark_object_dirty(obj_name);
+                self.viewport.sync_object_preview(idx);
+                self.status = format!("{}: {} (sin guardar)", verb, label);
             }
             HistoryScope::Inspector(obj_name) => {
                 let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
@@ -243,20 +222,25 @@ impl RustiEditorApp {
                 let target = if is_undo { self.history.undo(&scope, cur) } else { self.history.redo(&scope, cur) };
                 let Some(HistorySnapshot::Inspector(snap)) = target else { return };
                 snap.apply_to(&mut self.viewport.engine.project.objects[idx]);
-                if let Some(sp) = self.viewport.engine.sprites.get_mut(idx) {
-                    sp.x = snap.x;
-                    sp.y = snap.y;
-                    sp.size = snap.size_pct;
-                    sp.direction = snap.direction;
-                    sp.visible = snap.visible;
-                }
-                match save_sprite_inspector_to_disk(&self.project_path, &self.viewport.engine.project.objects[idx]) {
-                    Ok(()) => {
-                        self.last_sig = compute_folder_signature(&self.project_path);
-                        self.status = format!("{}: {}", verb, label);
-                    }
-                    Err(e) => self.status = e,
-                }
+                self.dirty_state.mark_object_dirty(obj_name);
+                self.viewport.sync_object_preview(idx);
+                self.status = format!("{}: {} (sin guardar)", verb, label);
+            }
+            HistoryScope::Costume(obj_name) => {
+                let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
+                let cur_snap = CostumeStudioSnapshot::from_sprite(&self.viewport.engine.project.objects[idx]);
+                let target = if is_undo { self.history.undo(&scope, HistorySnapshot::Costume(cur_snap)) } else { self.history.redo(&scope, HistorySnapshot::Costume(cur_snap)) };
+                let Some(HistorySnapshot::Costume(snap)) = target else { return };
+                let scale_changed = self.viewport.engine.project.objects[idx].costumes.iter().map(|c| c.svg_scale).collect::<Vec<_>>()
+                    != snap.costumes.iter().map(|c| c.svg_scale).collect::<Vec<_>>();
+                snap.apply_to(&mut self.viewport.engine.project.objects[idx]);
+                self.dirty_state.mark_object_dirty(obj_name);
+                if scale_changed { self.viewport.invalidate_textures(); }
+                self.viewport.sync_object_preview(idx);
+                let o = &self.viewport.engine.project.objects[idx];
+                self.blocks_canvas.available_costumes = o.costumes.iter().map(|c| c.name.clone()).collect();
+                self.blocks_canvas.available_animations = o.animations.iter().map(|a| a.name.clone()).collect();
+                self.status = format!("{}: {} (sin guardar)", verb, label);
             }
         }
     }
@@ -303,27 +287,9 @@ impl RustiEditorApp {
             }
         }
         if res.any_changed() {
-            if let Some(st) = self.viewport.engine.sprites.get_mut(self.selected_idx) {
-                st.x = def.x;
-                st.y = def.y;
-                st.size = def.size;
-                st.direction = def.direction;
-                st.visible = def.visible;
-                st.hitbox = def.hitbox.clone();
-            }
-            for inst in self.viewport.engine.pool.items.values_mut() {
-                if inst.template_idx == self.selected_idx {
-                    inst.hitboxes = def.hitboxes.clone();
-                    inst.tags = def.tags.clone();
-                }
-            }
-            match save_sprite_inspector_to_disk(&self.project_path, &def) {
-                Ok(()) => {
-                    self.last_sig = compute_folder_signature(&self.project_path);
-                    self.status = format!("Guardado: {}", def.name);
-                }
-                Err(e) => self.status = e,
-            }
+            self.dirty_state.mark_object_dirty(&def.name);
+            self.viewport.sync_object_preview(self.selected_idx);
+            self.status = format!("Editado: {} (sin guardar)", def.name);
         }
     }
 }

@@ -1,3 +1,4 @@
+use crate::studio_history::CostumeStudioSnapshot;
 use eframe::egui::Pos2;
 use rusti_player::project::{parse_blocks, BlockDef, HitboxConfig, SpriteDef};
 use serde_json::{json, Value};
@@ -11,6 +12,7 @@ pub enum HistoryScope {
     Script(PathBuf),
     Hitbox(String),
     Inspector(String),
+    Costume(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,6 +49,7 @@ pub enum HistorySnapshot {
     Script(Value),
     Hitbox(HitboxConfig),
     Inspector(InspectorSnapshot),
+    Costume(CostumeStudioSnapshot),
 }
 
 pub fn encode_script_snapshot(
