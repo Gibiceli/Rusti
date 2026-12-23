@@ -3410,6 +3410,7 @@ dependencies = [
  "eframe",
  "image",
  "kira",
+ "rusti-core",
  "serde",
  "serde_json",
 ]
