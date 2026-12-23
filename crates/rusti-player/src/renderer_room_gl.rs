@@ -1,0 +1,142 @@
+//! GPU batch renderer for multi-scene `Room`s interleaving all 4 layer kinds by `depth`.
+
+use crate::draw_2d::{BlendMode, DrawCommand};
+use crate::draw_gui::gl_draw::SceneRenderAssets;
+use crate::instances::{Instance, ObjectTemplate};
+use crate::renderer_batch::{BatchTextureKey, SceneBatchScratch};
+use crate::renderer_batch_gl::{emit_egui_fallback, push_draw_command_to_batch, push_instance_to_batch, BatchFrameStats};
+use crate::renderer_primitives::{apply_blend_mode, StageCameraView};
+use crate::renderer_shaders::RawSpriteImage;
+use crate::renderer_surfaces::{execute_surface_pass_gl, prepare_surface_pass};
+use crate::room_render::{build_room_draw_order, push_room_layer_to_batch, RoomDrawItem, RoomView};
+use crate::rooms::RoomDef;
+use crate::surfaces::SurfaceManager;
+use crate::tilemap::TilemapData;
+use eframe::egui::{self, PaintCallback, Rect};
+use eframe::egui_glow;
+use eframe::glow::{self, HasContext};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+#[allow(clippy::too_many_arguments)]
+pub fn render_room_scene_batched(
+    painter: &egui::Painter,
+    stage_rect: Rect,
+    room: &RoomDef,
+    templates: &[ObjectTemplate],
+    tilemaps: &[TilemapData],
+    surfaces: &mut SurfaceManager,
+    instances: &HashMap<u64, Instance>,
+    scratch: &mut SceneBatchScratch,
+    world_cmds: &[DrawCommand],
+    gui_cmds: &[DrawCommand],
+    world_view: StageCameraView,
+    gui_view: StageCameraView,
+    assets: &SceneRenderAssets<'_>,
+) -> BatchFrameStats {
+    let surf_pass = prepare_surface_pass(surfaces, assets);
+    let batch_arc = Arc::clone(&scratch.batch_list);
+    let rv = RoomView {
+        cam_x: world_view.cam_x,
+        cam_y: world_view.cam_y,
+        cam_dir_deg: world_view.cam_dir_deg,
+        cam_scale: world_view.cam_scale,
+        center_x: world_view.center_x,
+        center_y: world_view.center_y,
+        base_scale: world_view.base_scale,
+    };
+
+    let (stats, used_raw, fonts_snapshot) = {
+        let Ok(mut batch_list) = batch_arc.lock() else { return BatchFrameStats::default() };
+        batch_list.clear();
+        scratch.font_keys.clear();
+
+        let order = build_room_draw_order(room, instances, world_cmds);
+        for (_, _, _, item) in order {
+            match item {
+                RoomDrawItem::RoomLayer(li) => {
+                    push_room_layer_to_batch(
+                        &mut batch_list,
+                        &room.layers[li],
+                        room,
+                        templates,
+                        tilemaps,
+                        assets.costume_metrics,
+                        None,
+                        rv,
+                    );
+                }
+                RoomDrawItem::Instance(id) => {
+                    if let Some(inst) = instances.get(&id) {
+                        push_instance_to_batch(&mut batch_list, world_view, inst, assets);
+                    }
+                }
+                RoomDrawItem::Primitive(pi) => {
+                    push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, &world_cmds[pi], world_view, assets);
+                }
+            }
+        }
+        for cmd in gui_cmds {
+            push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
+        }
+        let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
+        let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear());
+        if surf_pass.is_none() && batch_list.is_empty() && !has_gl_pending { return stats; }
+        if assets.gl_cache.lock().is_ok_and(|c| c.failed) {
+            if !batch_list.is_empty() { emit_egui_fallback(painter, &batch_list, &scratch.font_keys, assets); }
+            return stats;
+        }
+        let mut used_raw: HashMap<(usize, usize), Arc<RawSpriteImage>> = HashMap::new();
+        for b in &batch_list.batches {
+            if let BatchTextureKey::Sprite(si, ci) = b.key {
+                if !used_raw.contains_key(&(si, ci)) {
+                    if let Some(img) = assets.raw_images.get(&(si, ci)) {
+                        used_raw.insert((si, ci), Arc::clone(img));
+                    }
+                }
+            }
+        }
+        let fonts_snapshot = if scratch.font_keys.is_empty() { HashMap::new() } else { scratch.font_keys.clone() };
+        (stats, used_raw, fonts_snapshot)
+    };
+
+    let (gl_cache, surf_cache, text_cache, smooth) = (
+        Arc::clone(assets.gl_cache),
+        Arc::clone(assets.surf_cache),
+        Arc::clone(assets.text_cache),
+        assets.smooth_textures,
+    );
+    let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
+        let gl = gl_painter.gl();
+        unsafe {
+            if let Some(ref pass) = surf_pass { execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache); }
+            let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else { return };
+            sc.flush_pending_clear(gl); tc.flush_pending_clear(gl); surfs.flush_pending_clear(gl);
+            let Ok(batch_list) = batch_arc.lock() else { return };
+            if batch_list.is_empty() { return; }
+            let vp = info.viewport;
+            if !sc.prepare_batch_draw(gl, [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)], &batch_list.vertices) { return; }
+            let (mut cur_key, mut cur_blend, mut bound_valid) = (None::<&BatchTextureKey>, None::<BlendMode>, false);
+            for batch in &batch_list.batches {
+                if batch.vert_count < 3 { continue; }
+                if cur_key != Some(&batch.key) {
+                    let tex_opt = match &batch.key {
+                        BatchTextureKey::Sprite(si, ci) => used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, smooth)),
+                        BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth)),
+                        BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
+                        BatchTextureKey::Solid => sc.ensure_white_texture(gl),
+                    };
+                    cur_key = Some(&batch.key);
+                    bound_valid = if let Some(tex) = tex_opt { gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(tex)); true } else { false };
+                }
+                if !bound_valid { continue; }
+                if cur_blend != Some(batch.blend_mode) { apply_blend_mode(gl, batch.blend_mode); cur_blend = Some(batch.blend_mode); }
+                gl.draw_arrays(glow::TRIANGLES, batch.vert_start as i32, batch.vert_count as i32);
+            }
+            sc.finish_batch_draw(gl);
+        }
+    });
+    painter.add(PaintCallback { rect: stage_rect, callback: Arc::new(cb) });
+    stats
+}
+

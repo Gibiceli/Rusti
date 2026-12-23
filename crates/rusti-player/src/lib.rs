@@ -7,21 +7,22 @@ pub mod costume; pub mod costume_metrics; mod costume_svg;
 pub mod draw_2d; pub mod draw_gui; pub mod input; pub mod instances;
 pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod physics_ext;
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
-pub mod rml; pub mod rml_bridge;
+pub mod rml; pub mod rml_bridge; pub mod room_render; pub mod rooms;
 pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod tilemap;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
 mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_object_sense; mod vm_procedures;
-mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
+mod vm_rooms; mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 
 #[cfg(feature = "gui")] pub mod player_hud;
 #[cfg(feature = "gui")] pub mod renderer;
 #[cfg(feature = "gui")] pub mod renderer_batch_gl;
+#[cfg(feature = "gui")] pub mod renderer_room_gl;
 #[cfg(feature = "gui")] pub mod renderer_primitives;
 #[cfg(feature = "gui")] pub mod renderer_shaders;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.3c";
+pub const RUSTI_VERSION: &str = "v0.4.5";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -34,6 +35,7 @@ pub use draw_gui::gui_to_screen;
 pub use nineslice::{build_nineslice_quads, NineSlice, NineSliceQuad};
 pub use perf_stats::PerfStats;
 pub use renderer_batch::{BatchList, BatchTextureKey, RenderBatch, SceneBatchScratch, BATCH_VERTEX_FLOATS};
+pub use rooms::{RoomAssetStamp, RoomDef, RoomInstanceDef, RoomLayer, RoomLayerKind, RoomRuntimeState};
 pub use sounds::SoundAsset;
 pub use surfaces::{SurfaceManager, SurfacePassOp, SurfaceSpec};
 
@@ -67,6 +69,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v042_tests;
 #[cfg(test)] mod v042c_tests;
 #[cfg(test)] mod v043_tests;
+#[cfg(test)] mod v045_tests;
 
 #[cfg(test)]
 mod tests {
@@ -169,6 +172,9 @@ mod tests {
                     data: vec![0; 15 * 12],
                 }],
             }],
+            rooms_order: Vec::new(),
+            initial_room: None,
+            rooms: Vec::new(),
         };
 
         RustiEngine::from_project(proj)

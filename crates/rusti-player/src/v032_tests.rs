@@ -43,7 +43,7 @@ fn make_engine(blocks: Value) -> RustiEngine {
     let proj = RustiProject {
         name: "v032".to_string(), root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(), events: Vec::new(),
-        sounds: Vec::new(), objects: vec![sprite], tilemaps: Vec::new(),
+        sounds: Vec::new(), objects: vec![sprite], tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     };
     RustiEngine::from_project(proj)
 }

@@ -763,6 +763,47 @@
       ]
     },
     {
+      "opcode": "room_goto",
+      "category": "control",
+      "shape": "stack",
+      "label": "ir a escena [ROOM]",
+      "inputs": [
+        {
+          "name": "ROOM",
+          "kind": "text",
+          "default": "sala_1"
+        }
+      ]
+    },
+    {
+      "opcode": "room_restart",
+      "category": "control",
+      "shape": "stack",
+      "label": "reiniciar escena actual",
+      "inputs": []
+    },
+    {
+      "opcode": "room_current",
+      "category": "control",
+      "shape": "reporter",
+      "label": "escena actual",
+      "inputs": []
+    },
+    {
+      "opcode": "room_width",
+      "category": "control",
+      "shape": "reporter",
+      "label": "ancho de escena",
+      "inputs": []
+    },
+    {
+      "opcode": "room_height",
+      "category": "control",
+      "shape": "reporter",
+      "label": "alto de escena",
+      "inputs": []
+    },
+    {
       "opcode": "motion_movesteps",
       "category": "motion",
       "shape": "stack",

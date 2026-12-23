@@ -225,6 +225,7 @@ pub enum ExprOp {
     GetGlobalVar(VarSlot), GetLocalVar(VarSlot),
     KeyPressedConst(String), KeyPressed(ExprId),
     MouseX, MouseY, Timer, TouchingEdge,
+    RoomCurrent, RoomWidth, RoomHeight,
     FallbackBlock(String),
 }
 
@@ -247,6 +248,7 @@ pub enum Op {
     SetAlpha(ExprId), SetScaleXY(ExprId, ExprId),
     CreateInstanceIdx { tpl_idx: usize, x: ExprId, y: ExprId },
     DestroySelf,
+    RoomGoto(ExprId), RoomRestart,
     FallbackBlock { block_id: String },
 }
 

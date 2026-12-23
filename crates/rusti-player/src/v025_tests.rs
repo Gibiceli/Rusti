@@ -66,7 +66,7 @@ fn make_engine(blocks_json: Value) -> RustiEngine {
         events: Vec::new(),
         sounds: Vec::new(),
         objects: vec![sprite],
-        tilemaps: Vec::new(),
+        tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     })
 }
 

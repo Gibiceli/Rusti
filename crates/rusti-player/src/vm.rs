@@ -57,28 +57,14 @@ pub struct RustiEngine {
     sprites_baseline: Vec<SpriteState>,
     pub tilemaps: Vec<TilemapData>,
     pub active_tilemap: usize,
-    pub camera: CameraState,
-    pub audio: AudioEngine,
-    pub dt: f32,
-    pub elapsed: f32,
-    pub smooth_fps: f32,
-    pub target_fps: u32,
-    pub stage_w: f32,
-    pub stage_h: f32,
-    pub input: InputState,
-    pub tick_count: u64,
-    pub last_event_return: Value,
-    pub lists: HashMap<String, Vec<Value>>,
-    pub maps: HashMap<String, HashMap<String, Value>>,
-    pub draw_queue: crate::draw_2d::DrawQueue,
-    pub gui_draw_queue: crate::draw_2d::DrawQueue,
-    pub surfaces: crate::surfaces::SurfaceManager,
-    pub smooth_textures: bool,
-    pub current_font: String,
+    pub room_state: crate::rooms::RoomRuntimeState,
+    pub camera: CameraState, pub audio: AudioEngine,
+    pub dt: f32, pub elapsed: f32, pub smooth_fps: f32, pub target_fps: u32, pub stage_w: f32, pub stage_h: f32, pub input: InputState, pub tick_count: u64,
+    pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>,
+    pub draw_queue: crate::draw_2d::DrawQueue, pub gui_draw_queue: crate::draw_2d::DrawQueue,
+    pub surfaces: crate::surfaces::SurfaceManager, pub smooth_textures: bool, pub current_font: String,
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
-    pub(crate) in_draw_gui: bool,
-    pub(crate) threads: Vec<ThreadState>,
-    pub(crate) bc_threads: Vec<BcThreadState>,
+    pub(crate) in_draw_gui: bool, pub(crate) threads: Vec<ThreadState>, pub(crate) bc_threads: Vec<BcThreadState>,
     pub(crate) compiled: Arc<CompiledProgram>,
     pub(crate) stage_id: Option<u64>,
     pub(crate) global_vars: VarStore,
@@ -117,7 +103,9 @@ impl RustiEngine {
         let mut engine = Self {
             project, templates, pool: InstancePool::new(),
             sprites: Vec::new(), sprites_baseline: Vec::new(),
-            tilemaps, active_tilemap: 0, camera: CameraState::default(), audio,
+            tilemaps, active_tilemap: 0,
+            room_state: crate::rooms::RoomRuntimeState::from_stage(stage_w.round() as u32, stage_h.round() as u32),
+            camera: CameraState::default(), audio,
             dt: 1.0 / (target_fps as f32), elapsed: 0.0, smooth_fps: target_fps as f32,
             target_fps, stage_w, stage_h, input: InputState::default(),
             tick_count: 0, last_event_return: Value::Null,
@@ -133,7 +121,7 @@ impl RustiEngine {
         };
         engine.rebuild_costume_metrics();
         engine.rebuild_proc_registry();
-        engine.spawn_initial_instances();
+        if !engine.init_initial_room() { engine.spawn_initial_instances(); }
         engine.recompile_bytecode();
         engine
     }
@@ -197,7 +185,11 @@ impl RustiEngine {
         self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
         self.global_vars.clear(); self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
         self.input.prev_keys_down.clear();
-        self.rebuild_costume_metrics(); self.rebuild_proc_registry(); self.spawn_initial_instances(); self.recompile_bytecode();
+        self.stage_w = self.project.settings.stage_width.clamp(160, 4096) as f32;
+        self.stage_h = self.project.settings.stage_height.clamp(160, 4096) as f32;
+        self.rebuild_costume_metrics(); self.rebuild_proc_registry();
+        if !self.init_initial_room() { self.spawn_initial_instances(); }
+        self.recompile_bytecode();
     }
 
     pub fn start_green_flag(&mut self) {
@@ -212,6 +204,7 @@ impl RustiEngine {
         }
         for id in self.pool.sorted_ids() { self.queue_hat_threads(id, "event_whenflagclicked"); }
         self.flush_deferred_ops(); self.pool.update_hierarchy();
+        self.flush_pending_room_goto();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();
     }
@@ -267,6 +260,7 @@ impl RustiEngine {
         self.threads.retain(|t| !t.done);
         if !self.broadcast_queue.is_empty() { self.drain_broadcast_queue(); }
         self.flush_deferred_ops(); self.pool.update_hierarchy();
+        self.flush_pending_room_goto();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();
     }

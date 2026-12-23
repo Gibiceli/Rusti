@@ -232,6 +232,11 @@ impl RustiEngine {
                     if let Some(tpl_name) = self.templates.get(*target_idx).map(|t| t.name.clone()) { let _ = self.pool.queue_create(tpl_name, px, py); }
                 }
                 Op::DestroySelf => self.pool.queue_destroy(inst_id),
+                Op::RoomGoto(e) => {
+                    let target = val_to_str(&self.eval_expr_value(inst_id, exprs, *e));
+                    self.goto_room(&target);
+                }
+                Op::RoomRestart => self.restart_room(),
                 Op::FallbackBlock { block_id } => {
                     if let Some(block) = self.templates.get(tpl_idx).and_then(|t| t.blocks.get(block_id)).cloned() {
                         self.exec_command(inst_id, tpl_idx, &block.opcode, &block.inputs, &block.fields);

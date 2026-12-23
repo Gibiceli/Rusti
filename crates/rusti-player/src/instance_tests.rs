@@ -49,6 +49,9 @@ fn make_project(objects: Vec<SpriteDef>) -> RustiProject {
         sounds: Vec::new(),
         objects,
         tilemaps: Vec::new(),
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     }
 }
 

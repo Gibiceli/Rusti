@@ -123,7 +123,9 @@ impl RustiEngine {
                 }
             }
             "rustiTime_resetElapsed" => self.elapsed = 0.0,
-            _ => {}
+            _ => {
+                let _ = self.try_exec_room_command(inst_id, opcode, inputs);
+            }
         }
     }
 }

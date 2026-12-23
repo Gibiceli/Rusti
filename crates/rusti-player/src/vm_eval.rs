@@ -262,6 +262,9 @@ impl RustiEngine {
                 if let Some(v) = self.try_eval_visual_reporter(inst_id, other) {
                     return v;
                 }
+                if let Some(v) = self.try_eval_room_reporter(other) {
+                    return v;
+                }
                 if let Some(v) = self.try_eval_object_sense_reporter(inst_id, other, &block) {
                     return v;
                 }

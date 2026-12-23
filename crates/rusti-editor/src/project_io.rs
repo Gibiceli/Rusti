@@ -289,6 +289,9 @@ pub fn empty_fallback_project(root: &PathBuf) -> rusti_player::RustiProject {
         sounds: Vec::new(),
         objects: Vec::new(),
         tilemaps: Vec::new(),
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     }
 }
 

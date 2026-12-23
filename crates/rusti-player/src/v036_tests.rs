@@ -186,7 +186,7 @@ fn catalog_draw_category_and_moved_opcodes_remain_executable() {
     let mut eng = RustiEngine::from_project(RustiProject {
         name: "v036".to_string(), root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(), events: Vec::new(), sounds: Vec::new(),
-        objects: vec![sprite], tilemaps: Vec::new(),
+        objects: vec![sprite], tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     });
     eng.start_green_flag();
     eng.step(1.0 / 60.0);

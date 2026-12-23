@@ -1,0 +1,203 @@
+//! Runtime room management, safe deferred transitions, and `room_*` block ops.
+
+use crate::rooms::{RoomDef, RoomLayerKind};
+use crate::vm::RustiEngine;
+use crate::vm_helpers::{wrap_dir, CameraState};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+impl RustiEngine {
+    pub fn active_room(&self) -> Option<&RoomDef> {
+        let idx = self.room_state.active_room_idx?;
+        self.project.rooms.get(idx)
+    }
+
+    pub fn active_room_name(&self) -> Option<&str> {
+        self.room_state.active_room_name.as_deref()
+    }
+
+    pub fn room_width(&self) -> f32 {
+        if self.room_state.active_room_idx.is_some() {
+            self.room_state.active_room_width.max(1) as f32
+        } else {
+            self.stage_w
+        }
+    }
+
+    pub fn room_height(&self) -> f32 {
+        if self.room_state.active_room_idx.is_some() {
+            self.room_state.active_room_height.max(1) as f32
+        } else {
+            self.stage_h
+        }
+    }
+
+    pub fn find_room_idx(&self, name: &str) -> Option<usize> {
+        let target = name.trim();
+        if target.is_empty() {
+            return None;
+        }
+        self.project.rooms.iter().position(|r| r.name.eq_ignore_ascii_case(target))
+    }
+
+    /// Queues a safe deferred transition to `name` (ignored if room does not exist).
+    pub fn goto_room(&mut self, name: &str) {
+        if let Some(idx) = self.find_room_idx(name) {
+            self.room_state.pending_room_goto = Some(self.project.rooms[idx].name.clone());
+        }
+    }
+
+    /// Queues a safe deferred restart of the currently active room.
+    pub fn restart_room(&mut self) {
+        if let Some(name) = self.room_state.active_room_name.clone() {
+            self.room_state.pending_room_goto = Some(name);
+        }
+    }
+
+    /// Selects and loads the initial room on project start/reset.
+    /// Returns `false` if the project defines no rooms (legacy path unchanged).
+    pub(crate) fn init_initial_room(&mut self) -> bool {
+        if self.project.rooms.is_empty() {
+            self.room_state.active_room_name = None;
+            self.room_state.active_room_idx = None;
+            self.room_state.pending_room_goto = None;
+            self.room_state.active_room_width = self.stage_w.round() as u32;
+            self.room_state.active_room_height = self.stage_h.round() as u32;
+            self.room_state.active_tilemap_indices.clear();
+            return false;
+        }
+        let idx = self
+            .project
+            .initial_room
+            .as_deref()
+            .and_then(|n| self.find_room_idx(n))
+            .unwrap_or(0);
+        self.enter_room_now(idx, false);
+        true
+    }
+
+    pub(crate) fn enter_room_now(&mut self, room_idx: usize, fire_create: bool) {
+        let Some(room) = self.project.rooms.get(room_idx).cloned() else { return };
+
+        // Preserve stage global variables across room transitions.
+        let saved_stage_vars = self
+            .stage_id
+            .and_then(|sid| self.pool.items.get(&sid))
+            .map(|s| s.variables.clone());
+
+        self.pool.clear();
+        self.stage_id = None;
+        self.threads.clear();
+        self.bc_threads.clear();
+        self.broadcast_queue.clear();
+        self.draw_queue.clear();
+        self.gui_draw_queue.clear();
+        self.surfaces.reset_target();
+        self.camera = CameraState::default();
+
+        // Update logical room dimensions.
+        let rw = room.width.clamp(160, 4096);
+        let rh = room.height.clamp(160, 4096);
+        self.stage_w = rw as f32;
+        self.stage_h = rh as f32;
+        self.room_state.active_room_name = Some(room.name.clone());
+        self.room_state.active_room_idx = Some(room_idx);
+        self.room_state.active_room_width = rw;
+        self.room_state.active_room_height = rh;
+
+        // Activate tilemaps referenced by the room's Tilemap layers.
+        self.room_state.active_tilemap_indices.clear();
+        for layer in &room.layers {
+            if let RoomLayerKind::Tilemap { tilemap, .. } = &layer.kind {
+                if let Some(ti) = self.tilemaps.iter().position(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
+                    if !self.room_state.active_tilemap_indices.contains(&ti) {
+                        self.room_state.active_tilemap_indices.push(ti);
+                    }
+                }
+            }
+        }
+        if let Some(&first_tm) = self.room_state.active_tilemap_indices.first() {
+            self.active_tilemap = first_tm;
+        }
+
+        // Re-spawn stage instance (if any) preserving global variables.
+        if let Some(stage_tpl) = self.templates.iter().find(|t| t.is_stage).cloned() {
+            let sid = self.pool.spawn_immediate(&stage_tpl, stage_tpl.x, stage_tpl.y);
+            self.stage_id = Some(sid);
+            self.bind_instance_var_table(sid);
+            if let (Some(vars), Some(stage)) = (saved_stage_vars, self.pool.items.get_mut(&sid)) {
+                stage.variables.copy_from(&vars);
+            }
+        }
+
+        // Instantiate `Instances` layers in order, applying layer `depth` and overrides.
+        let mut spawned_ids = Vec::new();
+        for layer in &room.layers {
+            let RoomLayerKind::Instances { items } = &layer.kind else { continue };
+            for def in items {
+                let Some(tpl_idx) = self.find_template_idx(&def.object) else { continue };
+                if self.templates[tpl_idx].is_stage {
+                    continue;
+                }
+                let tpl = self.templates[tpl_idx].clone();
+                let id = self.pool.spawn_immediate(&tpl, def.x, def.y);
+                self.bind_instance_var_table(id);
+                if let Some(inst) = self.pool.items.get_mut(&id) {
+                    inst.depth = layer.depth;
+                    if let Some(sx) = def.scale_x { inst.scale_x = sx; }
+                    if let Some(sy) = def.scale_y { inst.scale_y = sy; }
+                    if let Some(rot) = def.rotation { inst.direction = wrap_dir(rot); }
+                    if let Some(vis) = def.visible { inst.visible = vis; }
+                }
+                spawned_ids.push(id);
+            }
+        }
+
+        if fire_create {
+            for id in spawned_ids {
+                if let Some(inst) = self.pool.items.get_mut(&id) {
+                    inst.create_event_fired = true;
+                }
+                self.run_lifecycle_hat_now(id, "event_on_create", true);
+            }
+        }
+    }
+
+    /// Applies any queued room transition cleanly at the end of a tick.
+    pub(crate) fn flush_pending_room_goto(&mut self) {
+        let Some(target) = self.room_state.pending_room_goto.take() else { return };
+        if let Some(idx) = self.find_room_idx(&target) {
+            self.enter_room_now(idx, true);
+        }
+    }
+
+    pub(crate) fn try_exec_room_command(
+        &mut self,
+        inst_id: u64,
+        opcode: &str,
+        inputs: &HashMap<String, Value>,
+    ) -> bool {
+        match opcode {
+            "room_goto" => {
+                let room = self.eval_str_input(inst_id, inputs, "ROOM");
+                self.goto_room(&room);
+                true
+            }
+            "room_restart" => {
+                self.restart_room();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn try_eval_room_reporter(&self, opcode: &str) -> Option<Value> {
+        match opcode {
+            "room_current" => Some(json!(self.active_room_name().unwrap_or(""))),
+            "room_width" => Some(json!(self.room_width())),
+            "room_height" => Some(json!(self.room_height())),
+            _ => None,
+        }
+    }
+}
+

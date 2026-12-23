@@ -31,7 +31,7 @@ fn make_visual_engine(blocks_json: serde_json::Value) -> RustiEngine {
     RustiEngine::from_project(crate::RustiProject {
         name: "TestVisuals".into(), root_path: Path::new(".").to_path_buf(),
         settings: crate::project::ProjectSettings::default(), events: Vec::new(),
-        sounds: Vec::new(), objects: vec![sprite], tilemaps: Vec::new(),
+        sounds: Vec::new(), objects: vec![sprite], tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     })
 }
 

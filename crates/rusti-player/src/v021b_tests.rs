@@ -64,6 +64,9 @@ fn make_engine(objects: Vec<SpriteDef>, events: Vec<&str>) -> RustiEngine {
         sounds: Vec::new(),
         objects,
         tilemaps: Vec::new(),
+        rooms_order: Vec::new(),
+        initial_room: None,
+        rooms: Vec::new(),
     })
 }
 
