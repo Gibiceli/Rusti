@@ -9,7 +9,7 @@ pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod p
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
 pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod tilemap;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
-mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_procedures;
+mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_object_sense; mod vm_procedures;
 mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 
 #[cfg(feature = "gui")] pub mod player_hud;
@@ -20,7 +20,7 @@ mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.2";
+pub const RUSTI_VERSION: &str = "v0.4.2c";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -60,6 +60,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v037_tests;
 #[cfg(test)] mod v041_tests;
 #[cfg(test)] mod v042_tests;
+#[cfg(test)] mod v042c_tests;
 
 #[cfg(test)]
 mod tests {
@@ -274,27 +275,25 @@ mod tests {
 
     #[test]
     fn rasterizes_dango_svg_with_real_colors() {
-        let dango_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../examples/demo_rusti_folder/objects/Dango/costumes/dango.svg");
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dango_path = std::env::temp_dir().join(format!("rusti_dango_{}.svg", nanos));
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+          <circle cx="24" cy="48" r="20" fill="#fcb1e3"/>
+          <circle cx="48" cy="48" r="20" fill="#ffd983"/>
+          <circle cx="72" cy="48" r="20" fill="#a6d388"/>
+        </svg>"##;
+        std::fs::write(&dango_path, svg).unwrap();
         let img = costume::load_costume_image(&dango_path, "svg");
+        let _ = std::fs::remove_file(&dango_path);
         assert!(img.width >= 64 && img.height >= 64);
 
-        let mut opaque_count = 0usize;
-        let mut found_pink = false;
-        let mut found_yellow = false;
-        let mut found_green = false;
+        let (mut opaque_count, mut found_pink, mut found_yellow, mut found_green) = (0usize, false, false, false);
         for px in img.rgba.chunks_exact(4) {
             if px[3] > 200 {
                 opaque_count += 1;
-                if px[0] > 235 && px[1] > 160 && px[2] > 210 {
-                    found_pink = true;
-                }
-                if px[0] > 235 && px[1] > 200 && px[2] < 155 {
-                    found_yellow = true;
-                }
-                if px[0] < 190 && px[1] > 195 && px[2] < 160 {
-                    found_green = true;
-                }
+                if px[0] > 235 && px[1] > 160 && px[2] > 210 { found_pink = true; }
+                if px[0] > 235 && px[1] > 200 && px[2] < 155 { found_yellow = true; }
+                if px[0] < 190 && px[1] > 195 && px[2] < 160 { found_green = true; }
             }
         }
         assert!(opaque_count > 500, "Expected opaque dango pixels, got {}", opaque_count);
@@ -305,16 +304,21 @@ mod tests {
 
     #[test]
     fn loads_demo_rusti_folder_cleanly() {
-        let demo_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../examples/demo_rusti_folder");
-        if demo_path.is_dir() {
-            let mut eng = RustiEngine::load_from_folder(&demo_path).unwrap();
-            assert!(!eng.sprites.is_empty());
-            eng.start_green_flag();
-            eng.step(1.0 / 60.0);
-            let snap = eng.snapshot_json();
-            assert_eq!(snap["ticks"], 1);
-        }
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let root = std::env::temp_dir().join(format!("rusti_demo_load_{}", nanos));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("objects/Dango/costumes")).unwrap();
+        std::fs::write(root.join("project.rusti.json"), r#"{"format":"rusti-project","name":"SelfContained","objectsOrder":["Dango"],"settings":{"stageWidth":480,"stageHeight":360}}"#).unwrap();
+        std::fs::write(root.join("objects/Dango/costumes/dango.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#fcb1e3"/></svg>"##).unwrap();
+        std::fs::write(root.join("objects/Dango/object.json"), r#"{"name":"Dango","isStage":false,"currentCostume":0,"costumes":[{"name":"dango","dataFormat":"svg","file":"costumes/dango.svg","rotationCenterX":16,"rotationCenterY":16}]}"#).unwrap();
+        std::fs::write(root.join("objects/Dango/blocks.json"), r#"{"h":{"opcode":"event_whenflagclicked","next":"m","topLevel":true},"m":{"opcode":"motion_changexby","parent":"h","inputs":{"DX":[1,[4,"5"]]}}}"#).unwrap();
+
+        let mut eng = RustiEngine::load_from_folder(&root).unwrap();
+        assert!(!eng.sprites.is_empty());
+        eng.start_green_flag();
+        eng.step(1.0 / 60.0);
+        assert_eq!(eng.snapshot_json()["ticks"], 1);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

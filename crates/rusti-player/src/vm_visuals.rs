@@ -93,13 +93,16 @@ pub fn compute_sprite_quad_fast(
     )
 }
 
-/// Computes a sprite quad for an atlas/strip frame with arbitrary 4-corner UVs and `+Y up` trim offset.
-/// Scales and rotates `trim_offset_local` alongside the sprite to prevent jitter on flip/rotation.
+/// Computes a sprite quad for an atlas/strip frame with arbitrary 4-corner UVs, active frame pivot,
+/// and `+Y up` trim offset. Scales and rotates offsets alongside the sprite to prevent flip/rotation jitter.
 #[allow(clippy::too_many_arguments)]
 pub fn compute_sprite_quad_with_uv(
     draw_size: (f32, f32),
+    logical_size: (f32, f32),
     trim_offset_local: (f32, f32),
     uv_corners: [[f32; 2]; 4],
+    pivot_x: f32,
+    pivot_y: f32,
     size_pct: f32,
     scale_x: f32,
     scale_y: f32,
@@ -113,7 +116,8 @@ pub fn compute_sprite_quad_with_uv(
     let base = (size_pct / 100.0) * cam_scale * base_scale;
     let sx = base * scale_x * if flip_x_lr { -1.0 } else { 1.0 };
     let sy = base * scale_y;
-    let (ox, oy) = (trim_offset_local.0, -trim_offset_local.1);
+    let ox = (logical_size.0 * 0.5 - pivot_x) + trim_offset_local.0;
+    let oy = (logical_size.1 * 0.5 - pivot_y) - trim_offset_local.1;
     let (hw, hh) = (draw_size.0 * 0.5, draw_size.1 * 0.5);
     let [uv0, uv1, uv2, uv3] = uv_corners;
     if angle_rad == 0.0 {

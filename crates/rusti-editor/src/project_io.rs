@@ -70,6 +70,7 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
 }
 
 /// Persists Inspector changes back into `objects/<Name>/object.json` while preserving all other fields.
+#[allow(dead_code)]
 pub fn save_sprite_inspector_to_disk(project_root: &Path, sprite: &SpriteDef) -> Result<(), String> {
     let objects_root = project_root.join("objects");
     let target_dir = find_object_dir(&objects_root, &sprite.name)

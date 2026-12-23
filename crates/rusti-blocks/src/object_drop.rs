@@ -14,6 +14,25 @@ pub struct ObjectSlotMatch {
     pub occupied_expr: Option<String>,
 }
 
+pub const OBJECT_ATTR_OPTIONS: &[&str] = &["x", "y", "direction", "size", "costume", "animation", "frame"];
+
+pub fn allows_manual_target_input(opcode: &str, slot: &str) -> bool {
+    slot == "TARGET" && matches!(opcode, "sensing_object_attr" | "sensing_object_var")
+}
+
+pub fn object_attr_label(raw: &str) -> &str {
+    match raw {
+        "x" => "posición x",
+        "y" => "posición y",
+        "direction" => "dirección",
+        "size" => "tamaño",
+        "costume" => "disfraz",
+        "animation" => "animación",
+        "frame" => "frame",
+        other => other,
+    }
+}
+
 pub fn is_object_target_slot(slot_name: &str) -> bool {
     matches!(slot_name, "TOUCHINGOBJECTMENU" | "TARGET" | "OBJECT" | "SPRITE" | "TOWARDS" | "TO")
 }
@@ -178,5 +197,9 @@ mod tests {
         let (mut dropped, mut z) = (HashMap::new(), Vec::new());
         assert!(apply_object_drop("Enemigo", &matched, &mut blocks, &cat, &mut dropped, &mut z, Pos2::ZERO));
         assert_eq!(blocks["t1"].inputs["TOUCHINGOBJECTMENU"], json!([1, [10, "Enemigo"]]));
+        assert!(allows_manual_target_input("sensing_object_attr", "TARGET"));
+        assert!(allows_manual_target_input("sensing_object_var", "TARGET"));
+        assert!(!allows_manual_target_input("hitbox_touching", "TARGET"));
+        assert_eq!(object_attr_label("direction"), "dirección");
     }
 }

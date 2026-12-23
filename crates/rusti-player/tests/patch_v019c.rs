@@ -2,10 +2,108 @@ use rusti_player::costume::load_costume_image;
 use rusti_player::costume_metrics::costume_world_metrics;
 use rusti_player::physics::{get_hitbox_world, hitboxes_intersect};
 use rusti_player::{HitboxConfig, RustiEngine};
+use serde_json::json;
 use std::path::PathBuf;
 
-fn demo_v019_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo_test_v019")
+struct TempDemo(PathBuf);
+impl Drop for TempDemo { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+
+fn build_temp_v019_project(tag: &str) -> TempDemo {
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let root = std::env::temp_dir().join(format!("rusti_v019c_{}_{}", tag, nanos));
+    let _ = std::fs::remove_dir_all(&root);
+    for d in ["tilemaps", "objects/Stage", "objects/Player/scripts", "objects/Player/costumes", "objects/Meta/costumes", "objects/Trampa/costumes"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    let (cols, rows) = (15usize, 11usize);
+    let mut grid = vec![0u32; cols * rows];
+    for r in 0..rows { grid[r * cols] = 1; grid[r * cols + (cols - 1)] = 1; }
+    for c in 0..cols { grid[c] = 1; grid[(rows - 1) * cols + c] = 1; }
+    grid[5 * cols + 5] = 2; // crystal at col 5, row 5 -> world (-64, 0)
+    let tilemap = json!({
+        "name": "arena", "tileSize": 32, "cols": cols, "rows": rows,
+        "palette": [
+            { "id": 0, "name": "air", "solid": false },
+            { "id": 1, "name": "wall", "color": "#4a5d54", "solid": true },
+            { "id": 2, "name": "crystal", "color": "#38bdf8", "solid": false }
+        ],
+        "layers": [{ "id": "ground", "name": "ground", "visible": true, "solid": false, "data": grid }]
+    });
+    std::fs::write(root.join("tilemaps/arena.tilemap.json"), serde_json::to_string(&tilemap).unwrap()).unwrap();
+    std::fs::write(root.join("project.rusti.json"), serde_json::to_string(&json!({
+        "format": "rusti-project", "name": "SelfV019c", "objectsOrder": ["Stage", "Player", "Meta", "Trampa"],
+        "settings": { "stageWidth": 480, "stageHeight": 360 }
+    })).unwrap()).unwrap();
+    std::fs::write(root.join("objects/Stage/object.json"), r#"{"name":"Stage","isStage":true,"variables":{"v_p":["puntos",0]}}"#).unwrap();
+    std::fs::write(root.join("objects/Stage/blocks.json"), "{}").unwrap();
+
+    // Edge-to-edge SVGs (zero invisible margin)
+    std::fs::write(root.join("objects/Player/costumes/p.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" fill="#3b82f6"/></svg>"##).unwrap();
+    std::fs::write(root.join("objects/Meta/costumes/m.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" fill="#22c55e"/></svg>"##).unwrap();
+    std::fs::write(root.join("objects/Trampa/costumes/t.svg"), r##"<svg xmlns="http://www.w3.org/2000/svg" width="36" height="22" viewBox="0 0 36 22"><rect width="36" height="22" fill="#ef4444"/></svg>"##).unwrap();
+
+    std::fs::write(root.join("objects/Player/object.json"), serde_json::to_string(&json!({
+        "name": "Player", "isStage": false, "x": -110.0, "y": 0.0, "size": 100.0, "currentCostume": 0,
+        "hitbox": { "shape": "box", "width": 28.0, "height": 28.0, "offsetX": 0.0, "offsetY": 0.0 },
+        "costumes": [{ "name": "p", "dataFormat": "svg", "file": "costumes/p.svg", "bitmapResolution": 1, "rotationCenterX": 14.0, "rotationCenterY": 14.0 }],
+        "nodes": [
+            { "id": "s1", "kind": "script", "name": "Movimiento", "file": "blocks.json" },
+            { "id": "s2", "kind": "script", "name": "Colisiones", "file": "scripts/script_2.blocks.json" },
+            { "id": "c1", "kind": "costume", "name": "Disfraz" },
+            { "id": "h1", "kind": "hitbox", "name": "Hitbox" }
+        ]
+    })).unwrap()).unwrap();
+    std::fs::write(root.join("objects/Meta/object.json"), serde_json::to_string(&json!({
+        "name": "Meta", "isStage": false, "x": 160.0, "y": 64.0, "size": 100.0, "currentCostume": 0,
+        "hitbox": { "shape": "circle", "radius": 18.0, "offsetX": 0.0, "offsetY": 0.0 },
+        "costumes": [{ "name": "m", "dataFormat": "svg", "file": "costumes/m.svg", "bitmapResolution": 1, "rotationCenterX": 18.0, "rotationCenterY": 18.0 }]
+    })).unwrap()).unwrap();
+    std::fs::write(root.join("objects/Meta/blocks.json"), "{}").unwrap();
+    std::fs::write(root.join("objects/Trampa/object.json"), serde_json::to_string(&json!({
+        "name": "Trampa", "isStage": false, "x": 0.0, "y": -64.0, "size": 100.0, "currentCostume": 0,
+        "hitbox": { "shape": "capsule", "width": 36.0, "height": 22.0, "offsetX": 0.0, "offsetY": 0.0 },
+        "costumes": [{ "name": "t", "dataFormat": "svg", "file": "costumes/t.svg", "bitmapResolution": 1, "rotationCenterX": 18.0, "rotationCenterY": 11.0 }]
+    })).unwrap()).unwrap();
+    std::fs::write(root.join("objects/Trampa/blocks.json"), "{}").unwrap();
+
+    // Script 1: Movimiento (d right / a left with solid tile collision)
+    let mov_blocks = json!({
+        "h_mov": { "opcode": "event_whenflagclicked", "next": "lp_m", "topLevel": true },
+        "lp_m": { "opcode": "control_forever", "parent": "h_mov", "inputs": { "SUBSTACK": [2, "if_d"] } },
+        "if_d": { "opcode": "control_if", "parent": "lp_m", "next": "if_a", "inputs": { "CONDITION": [2, "k_d"], "SUBSTACK": [2, "mv_r"] } },
+        "k_d": { "opcode": "sensing_keypressed", "parent": "if_d", "inputs": { "KEY_OPTION": [1, [10, "d"]] } },
+        "mv_r": { "opcode": "motion_move_and_collide", "parent": "if_d", "inputs": { "DX": [2, "sp_r"], "DY": [1, [4, "0"]], "TARGET": [1, [10, "solid"]] } },
+        "sp_r": { "opcode": "rustiTime_speedWithDt", "parent": "mv_r", "inputs": { "PX_SEG": [1, [4, "180"]] } },
+        "if_a": { "opcode": "control_if", "parent": "if_d", "inputs": { "CONDITION": [2, "k_a"], "SUBSTACK": [2, "mv_l"] } },
+        "k_a": { "opcode": "sensing_keypressed", "parent": "if_a", "inputs": { "KEY_OPTION": [1, [10, "a"]] } },
+        "mv_l": { "opcode": "motion_move_and_collide", "parent": "if_a", "inputs": { "DX": [2, "neg_l"], "DY": [1, [4, "0"]], "TARGET": [1, [10, "solid"]] } },
+        "neg_l": { "opcode": "operator_subtract", "parent": "mv_l", "inputs": { "NUM1": [1, [4, "0"]], "NUM2": [2, "sp_l"] } },
+        "sp_l": { "opcode": "rustiTime_speedWithDt", "parent": "neg_l", "inputs": { "PX_SEG": [1, [4, "180"]] } }
+    });
+    std::fs::write(root.join("objects/Player/blocks.json"), serde_json::to_string(&mov_blocks).unwrap()).unwrap();
+
+    // Script 2: Colisiones (crystal, Meta, Trampa)
+    let col_blocks = json!({
+        "h_col": { "opcode": "event_whenflagclicked", "next": "lp_c", "topLevel": true },
+        "lp_c": { "opcode": "control_forever", "parent": "h_col", "inputs": { "SUBSTACK": [2, "if_cr"] } },
+        "if_cr": { "opcode": "control_if", "parent": "lp_c", "next": "if_meta", "inputs": { "CONDITION": [2, "eq_cr"], "SUBSTACK": [2, "clr_cr"] } },
+        "eq_cr": { "opcode": "operator_equals", "parent": "if_cr", "inputs": { "OPERAND1": [2, "gt_cr"], "OPERAND2": [1, [4, "2"]] } },
+        "gt_cr": { "opcode": "rustiTilemap_getTileAtXY", "parent": "eq_cr", "inputs": { "X": [2, "px_cr"], "Y": [2, "py_cr"], "LAYER": [1, [10, "ground"]] } },
+        "px_cr": { "opcode": "motion_xposition", "parent": "gt_cr" },
+        "py_cr": { "opcode": "motion_yposition", "parent": "gt_cr" },
+        "clr_cr": { "opcode": "rustiTilemap_clearTile", "parent": "if_cr", "next": "add_10", "inputs": { "COL": [1, [4, "5"]], "ROW": [1, [4, "5"]], "LAYER": [1, [10, "ground"]] } },
+        "add_10": { "opcode": "data_changevariableby", "parent": "clr_cr", "fields": { "VARIABLE": ["puntos", null] }, "inputs": { "VALUE": [1, [4, "10"]] } },
+        "if_meta": { "opcode": "control_if", "parent": "if_cr", "next": "if_tr", "inputs": { "CONDITION": [2, "t_meta"], "SUBSTACK": [2, "add_50"] } },
+        "t_meta": { "opcode": "sensing_touchingobject", "parent": "if_meta", "inputs": { "TOUCHINGOBJECTMENU": [1, [10, "Meta"]] } },
+        "add_50": { "opcode": "data_changevariableby", "parent": "if_meta", "next": "tp_m", "fields": { "VARIABLE": ["puntos", null] }, "inputs": { "VALUE": [1, [4, "50"]] } },
+        "tp_m": { "opcode": "motion_gotoxy", "parent": "add_50", "inputs": { "X": [1, [4, "-110"]], "Y": [1, [4, "0"]] } },
+        "if_tr": { "opcode": "control_if", "parent": "if_meta", "inputs": { "CONDITION": [2, "t_tr"], "SUBSTACK": [2, "rst_0"] } },
+        "t_tr": { "opcode": "sensing_touchingobject", "parent": "if_tr", "inputs": { "TOUCHINGOBJECTMENU": [1, [10, "Trampa"]] } },
+        "rst_0": { "opcode": "data_setvariableto", "parent": "if_tr", "next": "tp_t", "fields": { "VARIABLE": ["puntos", null] }, "inputs": { "VALUE": [1, [4, "0"]] } },
+        "tp_t": { "opcode": "motion_gotoxy", "parent": "rst_0", "inputs": { "X": [1, [4, "-110"]], "Y": [1, [4, "0"]] } }
+    });
+    std::fs::write(root.join("objects/Player/scripts/script_2.blocks.json"), serde_json::to_string(&col_blocks).unwrap()).unwrap();
+    TempDemo(root)
 }
 
 fn hb_box(w: f32, h: f32, ox: f32, oy: f32) -> HitboxConfig {
@@ -72,7 +170,8 @@ fn physics_boundary_plus_minus_1px_for_box_circle_capsule_with_offset_and_scale(
 
 #[test]
 fn visual_physical_parity_demo_test_v019() {
-    let eng = RustiEngine::load_from_folder(demo_v019_path()).expect("demo_test_v019 carga");
+    let demo = build_temp_v019_project("parity");
+    let eng = RustiEngine::load_from_folder(&demo.0).expect("self-contained v019 carga");
     for name in ["Player", "Meta", "Trampa"] {
         let idx = eng.project.objects.iter().position(|o| o.name == name).unwrap();
         let def = &eng.project.objects[idx];
@@ -117,7 +216,8 @@ fn visual_physical_parity_demo_test_v019() {
 
 #[test]
 fn full_simulation_demo_test_v019_both_scripts_active() {
-    let mut eng = RustiEngine::load_from_folder(demo_v019_path()).expect("demo_test_v019 carga");
+    let demo = build_temp_v019_project("sim");
+    let mut eng = RustiEngine::load_from_folder(&demo.0).expect("self-contained v019 carga");
     let stage_idx = eng.sprites.iter().position(|s| s.is_stage).unwrap();
     let player_idx = eng.sprites.iter().position(|s| s.name == "Player").unwrap();
     let meta_idx = eng.sprites.iter().position(|s| s.name == "Meta").unwrap();
@@ -205,7 +305,8 @@ fn player_hitbox_toggle_renders_all_active_hitboxes() {
     use eframe::egui;
     use rusti_player::renderer::RustiPlayerApp;
 
-    let eng = RustiEngine::load_from_folder(demo_v019_path()).unwrap();
+    let demo = build_temp_v019_project("hb");
+    let eng = RustiEngine::load_from_folder(&demo.0).unwrap();
     let mut app = RustiPlayerApp::new(eng, Some(60), false);
     let ctx = egui::Context::default();
 

@@ -133,7 +133,7 @@ struct CostumeMeta {
 /// Retrocompatible alias for costume metadata (`CostumeRef`).
 pub type CostumeDef = CostumeRef;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CostumeRef {
     pub name: String,
     pub data_format: String,

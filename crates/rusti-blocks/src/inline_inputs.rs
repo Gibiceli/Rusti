@@ -6,36 +6,19 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InlineKind {
-    Number,
-    Text,
-    Dropdown,
-    Connected,
-    EmptyBool,
-}
+pub enum InlineKind { Number, Text, Dropdown, Connected, EmptyBool }
 
 #[derive(Debug, Clone)]
 pub struct InputSlotHit {
-    pub rect: Rect,
-    pub block_id: String,
-    pub slot_name: String,
-    pub is_field: bool,
-    pub kind: InlineKind,
-    pub value: String,
-    pub opcode: String,
+    pub rect: Rect, pub block_id: String, pub slot_name: String,
+    pub is_field: bool, pub kind: InlineKind, pub value: String, pub opcode: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct ActiveInlineEdit {
-    pub block_id: String,
-    pub slot_name: String,
-    pub is_field: bool,
-    pub kind: InlineKind,
-    pub opcode: String,
-    pub buffer: String,
-    pub original: String,
-    pub anchor: Rect,
-    pub focus_requested: bool,
+    pub block_id: String, pub slot_name: String, pub is_field: bool,
+    pub kind: InlineKind, pub opcode: String, pub buffer: String,
+    pub original: String, pub search_query: String, pub anchor: Rect, pub focus_requested: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -52,10 +35,12 @@ impl InlineInputState {
         self.active = Some(ActiveInlineEdit {
             block_id: hit.block_id.clone(), slot_name: hit.slot_name.clone(),
             is_field: hit.is_field, kind: hit.kind, opcode: hit.opcode.clone(),
-            buffer: hit.value.clone(), original: hit.value.clone(), anchor: hit.rect, focus_requested: false,
+            buffer: hit.value.clone(), original: hit.value.clone(), search_query: String::new(),
+            anchor: hit.rect, focus_requested: false,
         });
     }
     pub fn cancel(&mut self) { self.active = None; }
+    #[allow(clippy::too_many_arguments)]
     pub fn show_active_editor(
         &mut self,
         ctx: &Context,
@@ -64,30 +49,45 @@ impl InlineInputState {
         object_names: &[String],
         current_object: &str,
         sound_names: &[String],
+        costume_names: &[String],
+        anim_names: &[String],
     ) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
-        if !blocks.contains_key(&edit.block_id) || (!is_key_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
+        let is_anim_picker = edit.kind == InlineKind::Dropdown
+            && crate::searchable_dropdown::is_searchable_anim_slot(&edit.opcode, &edit.slot_name);
+        if !blocks.contains_key(&edit.block_id) || (!is_key_picker && !is_anim_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
         let (mut committed, mut keep_open) = (None::<String>, true);
         match edit.kind {
             InlineKind::Dropdown if is_key_picker => {
                 if !edit.focus_requested { crate::key_picker::reset_capture_state(ctx); edit.focus_requested = true; }
                 (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
             }
+            InlineKind::Dropdown if is_anim_picker => {
+                let options = crate::searchable_dropdown::build_animation_dropdown_options(&edit.opcode, anim_names, &edit.original);
+                (committed, keep_open) = crate::searchable_dropdown::show_searchable_dropdown(
+                    ctx, edit.anchor, &edit.original, &options, &mut edit.search_query, &mut edit.focus_requested, true,
+                );
+            }
             InlineKind::Dropdown => {
-                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names, object_names, current_object, sound_names);
+                let options = dropdown_options(&edit.opcode, &edit.slot_name, &edit.original, var_names, object_names, current_object, sound_names, costume_names);
+                let manual = crate::object_drop::allows_manual_target_input(&edit.opcode, &edit.slot_name);
                 let area_resp = egui::Area::new(Id::new("rusti_inline_dropdown"))
                     .order(Order::Foreground)
                     .fixed_pos(Pos2::new(edit.anchor.min.x, edit.anchor.max.y + 2.0))
                     .show(ctx, |ui| {
                         Frame::popup(ui.style()).rounding(Rounding::same(5.0)).inner_margin(4.0).show(ui, |ui| {
-                            ui.set_min_width(edit.anchor.width().max(96.0));
+                            ui.set_min_width(edit.anchor.width().max(116.0));
+                            if manual {
+                                let ed = ui.add(TextEdit::singleline(&mut edit.buffer).desired_width(edit.anchor.width().max(110.0)).hint_text("Objeto o ID..."));
+                                if !edit.focus_requested { ed.request_focus(); edit.focus_requested = true; }
+                                if ui.input(|i| i.key_pressed(Key::Enter)) { committed = Some(edit.buffer.trim().to_string()); keep_open = false; }
+                                ui.separator();
+                            }
+                            if options.is_empty() && !manual { ui.label(egui::RichText::new("Sin disfraces").small().weak()); }
                             for opt in &options {
                                 let label = dropdown_display_label(&edit.slot_name, opt);
-                                if ui.selectable_label(opt == &edit.original, label).clicked() {
-                                    committed = Some(opt.clone());
-                                    keep_open = false;
-                                }
+                                if ui.selectable_label(opt == &edit.original, label).clicked() { committed = Some(opt.clone()); keep_open = false; }
                             }
                         });
                     });
@@ -239,6 +239,9 @@ pub fn resolve_input_preview(val: &Value, blocks: &HashMap<String, BlockDef>) ->
 }
 
 pub fn dropdown_display_label<'a>(slot: &str, value: &'a str) -> &'a str {
+    if slot == "ATTR" {
+        return crate::object_drop::object_attr_label(value);
+    }
     if crate::object_drop::is_object_target_slot(slot) {
         match value {
             "_edge_" => "borde",
@@ -250,15 +253,14 @@ pub fn dropdown_display_label<'a>(slot: &str, value: &'a str) -> &'a str {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn dropdown_options(
-    opcode: &str,
-    slot: &str,
-    current: &str,
-    var_names: &[String],
-    object_names: &[String],
-    current_object: &str,
-    sound_names: &[String],
+    opcode: &str, slot: &str, current: &str, var_names: &[String],
+    object_names: &[String], current_object: &str, sound_names: &[String], costume_names: &[String],
 ) -> Vec<String> {
+    if slot == "COSTUME" {
+        return crate::searchable_dropdown::build_costume_dropdown_options(costume_names, current);
+    }
     if slot == "SOUND" {
         let mut opts: Vec<String> = sound_names.to_vec();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
@@ -286,14 +288,20 @@ pub fn dropdown_options(
     }
     if slot == "TARGET" {
         let mut opts: Vec<String> = object_names.to_vec();
-        if !opts.iter().any(|o| o == "_mouse_") { opts.push("_mouse_".to_string()); }
+        if !crate::object_drop::allows_manual_target_input(opcode, slot) && !opts.iter().any(|o| o == "_mouse_") {
+            opts.push("_mouse_".to_string());
+        }
+        if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
+        return opts;
+    }
+    if opcode == "sensing_object_attr" && slot == "ATTR" {
+        let mut opts: Vec<String> = crate::object_drop::OBJECT_ATTR_OPTIONS.iter().map(|s| s.to_string()).collect();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
         return opts;
     }
     let mut opts: Vec<&str> = match (opcode, slot) {
         (_, "STOP_OPTION") => vec!["this script", "all", "other scripts in sprite"],
         ("operator_mathop", "OPERATOR") => vec!["abs", "floor", "ceiling", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "e ^", "10 ^"],
-        (_, "COSTUME") => vec!["dango"],
         (_, "VIS") => vec!["mostrar", "ocultar"],
         (_, "LAYER") => vec!["ground"],
         _ => vec![],
@@ -322,12 +330,17 @@ mod tests {
         assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
 
         let objs = vec!["Dango".into(), "Enemigo".into(), "Moneda".into()];
-        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[]);
+        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[], &[]);
         assert_eq!(opts, vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), "borde");
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), "ratón");
         assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo"), "Enemigo");
         let snds = vec!["ply_salto".into(), "bgm_tema".into()];
-        assert_eq!(dropdown_options("sound_play", "SOUND", "ply_salto", &[], &[], "", &snds), vec!["ply_salto", "bgm_tema"]);
+        assert_eq!(dropdown_options("sound_play", "SOUND", "ply_salto", &[], &[], "", &snds, &[]), vec!["ply_salto", "bgm_tema"]);
+        let csts = vec!["idle".into(), "run".into()];
+        assert_eq!(dropdown_options("looks_switchcostumeto", "COSTUME", "", &[], &[], "", &[], &csts), csts);
+        assert_eq!(dropdown_options("sensing_object_var", "TARGET", "", &[], &objs, "Dango", &[], &[]), objs);
+        assert_eq!(dropdown_options("sensing_object_attr", "ATTR", "x", &[], &[], "", &[], &[]).len(), 7);
+        assert_eq!(dropdown_display_label("ATTR", "costume"), "disfraz");
     }
 }

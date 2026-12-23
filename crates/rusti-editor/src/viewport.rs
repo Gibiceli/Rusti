@@ -51,43 +51,81 @@ impl StageViewport {
     }
 
     pub fn reload_project(&mut self, project: RustiProject) {
-        self.playing = false;
-        self.engine = RustiEngine::from_project(project);
-        self.textures.clear();
-        self.raw_images.clear();
-        SpriteGlCache::request_clear(&self.gl_cache);
-        SurfaceGlCache::request_clear(&self.surf_cache);
-        TextGlCache::request_clear(&self.text_cache);
-        self.svg_cache.clear();
-        self.textures_loaded = false;
-        self.perf.reset();
+        self.playing = false; self.engine = RustiEngine::from_project(project);
+        self.textures.clear(); self.raw_images.clear();
+        SpriteGlCache::request_clear(&self.gl_cache); SurfaceGlCache::request_clear(&self.surf_cache); TextGlCache::request_clear(&self.text_cache);
+        self.svg_cache.clear(); self.textures_loaded = false; self.perf.reset(); self.sync_all_previews_when_stopped();
     }
 
     pub fn start(&mut self) {
-        self.engine.reset();
-        self.engine.start_green_flag();
-        self.playing = true;
-        self.perf.reset();
-        self.last_tick = Instant::now();
+        self.engine.reset(); self.engine.start_green_flag(); self.playing = true; self.perf.reset(); self.last_tick = Instant::now();
     }
 
     pub fn stop(&mut self) {
-        self.playing = false;
-        self.engine.reset();
-        self.perf.reset();
+        self.playing = false; self.engine.reset(); self.perf.reset(); self.sync_all_previews_when_stopped();
+    }
+
+    /// Synchronizes templates, sprites, instances and stopped-mode atlas preview frame for object `si`.
+    pub fn sync_object_preview(&mut self, si: usize) {
+        let Some(obj) = self.engine.project.objects.get(si).cloned() else { return };
+        let ci = obj.current_costume.min(obj.costumes.len().saturating_sub(1));
+        if let Some(tpl) = self.engine.templates.get_mut(si) {
+            tpl.current_costume = ci; tpl.costumes = obj.costumes.clone(); tpl.animations = obj.animations.clone();
+            tpl.x = obj.x; tpl.y = obj.y; tpl.size_pct = obj.size; tpl.direction = obj.direction; tpl.visible = obj.visible;
+            tpl.hitbox = obj.hitbox.clone(); tpl.hitboxes = obj.hitboxes.clone(); tpl.tags = obj.tags.clone();
+        }
+        if let Some(sp) = self.engine.sprites.get_mut(si) {
+            sp.current_costume = ci; sp.hitbox = obj.hitbox.clone();
+            sp.x = obj.x; sp.y = obj.y; sp.size = obj.size; sp.direction = obj.direction; sp.visible = obj.visible;
+        }
+        if let Some(tex) = self.textures.get(&(si, ci)) {
+            let [tw, th] = tex.size();
+            self.engine.set_costume_texture_metrics(si, ci, tw, th);
+        }
+        if !self.playing {
+            let atlas_preview = obj.animations.iter().find_map(|a| {
+                (a.costume_index == ci).then(|| a.frames.first()).flatten().and_then(|f| match f {
+                    rusti_player::animation::AnimFrameRef::Atlas(af) => Some((a.name.clone(), *af)),
+                    _ => None,
+                })
+            });
+            let ns = obj.costumes.get(ci).and_then(|c| c.nine_slice);
+            for inst in self.engine.pool.items.values_mut().filter(|i| i.template_idx == si) {
+                inst.x = obj.x; inst.y = obj.y; inst.size_pct = obj.size; inst.direction = obj.direction; inst.visible = obj.visible;
+                inst.hitbox = obj.hitbox.clone(); inst.hitboxes = obj.hitboxes.clone(); inst.tags = obj.tags.clone();
+                inst.current_costume = ci; inst.nine_slice = ns;
+                match &atlas_preview {
+                    Some((name, af)) => { inst.anim.current_anim = Some(name.clone()); inst.anim.active_atlas_frame = Some(*af); }
+                    None => { inst.anim.current_anim = None; inst.anim.active_atlas_frame = None; }
+                }
+            }
+        }
+    }
+
+    pub fn sync_all_previews_when_stopped(&mut self) {
+        if self.playing { return; }
+        for si in 0..self.engine.project.objects.len() {
+            self.sync_object_preview(si);
+        }
+    }
+
+    pub fn invalidate_textures(&mut self) {
+        self.textures.clear(); self.raw_images.clear();
+        SpriteGlCache::request_clear(&self.gl_cache);
+        self.svg_cache.clear(); self.textures_loaded = false;
     }
 
     pub fn reload_textures_now(&mut self, ctx: &egui::Context) {
-        self.textures.clear();
-        self.raw_images.clear();
-        SpriteGlCache::request_clear(&self.gl_cache);
-        self.svg_cache.clear();
-        self.textures_loaded = false;
+        self.invalidate_textures();
         self.ensure_textures(ctx);
     }
 
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
+        let was_loaded = self.textures_loaded;
         sync_costumes_with_dynamic_svg(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.svg_cache, &mut self.textures_loaded, "ed_tex");
+        if !was_loaded && self.textures_loaded && !self.playing {
+            self.sync_all_previews_when_stopped();
+        }
     }
 
     pub fn request_dynamic_svg_upgrade(&mut self, ctx: &egui::Context, key: (usize, usize), needed_px: f32) {
@@ -111,31 +149,18 @@ impl StageViewport {
         let sw = self.engine.stage_w.max(1.0);
         let sh = self.engine.stage_h.max(1.0);
         let aspect = sw / sh;
-        let (final_w, view_h) = if avail_w / max_h > aspect {
-            (max_h * aspect, max_h)
-        } else {
-            (avail_w, avail_w / aspect)
-        };
+        let (final_w, view_h) = if avail_w / max_h > aspect { (max_h * aspect, max_h) } else { (avail_w, avail_w / aspect) };
         let box_h = view_h.max(if aspect < 1.0 { max_h } else { view_h });
         let base_scale = final_w / sw;
-
         let (outer_rect, _) = ui.allocate_exact_size(Vec2::new(avail_w, box_h), egui::Sense::click());
         let stage_rect = Rect::from_center_size(outer_rect.center(), Vec2::new(final_w, view_h));
         let center = stage_rect.center();
-
         let (raw_dt, vm_ms) = if self.playing {
-            let now = Instant::now();
-            let dt = now.duration_since(self.last_tick).as_secs_f32();
-            self.last_tick = now;
+            let now = Instant::now(); let dt = now.duration_since(self.last_tick).as_secs_f32(); self.last_tick = now;
             self.sync_input(&ctx, stage_rect, base_scale);
-            let t0 = Instant::now();
-            self.engine.step(dt);
-            let ms = t0.elapsed().as_secs_f32() * 1000.0;
-            ctx.request_repaint();
-            (dt, ms)
-        } else {
-            (0.0, 0.0)
-        };
+            let t0 = Instant::now(); self.engine.step(dt); let ms = t0.elapsed().as_secs_f32() * 1000.0;
+            ctx.request_repaint(); (dt, ms)
+        } else { (0.0, 0.0) };
         let cam_scale = self.engine.camera.scale;
         tick_dynamic_svgs(&ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, cam_scale, base_scale, "ed_tex", None);
 
@@ -177,23 +202,8 @@ impl StageViewport {
         self.perf.set_frame(raw_dt, vm_ms, render_ms, self.engine.pool.items.len(), batch_stats.draw_calls, batch_stats.triangles);
 
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(format!(
-                    "{} · {:.0}×{:.0} · {} · Cam ({:.0}, {:.0})",
-                    if self.playing { "En vivo" } else { "Vista previa" },
-                    self.engine.stage_w,
-                    self.engine.stage_h,
-                    self.perf.format_viewport_summary(self.playing),
-                    self.engine.camera.x,
-                    self.engine.camera.y
-                ))
-                .monospace()
-                .small()
-                .weak(),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.checkbox(&mut self.show_all_hitboxes, "Ver hitboxes");
-            });
+            ui.label(RichText::new(format!("{} · {:.0}×{:.0} · {} · Cam ({:.0}, {:.0})", if self.playing { "En vivo" } else { "Vista previa" }, self.engine.stage_w, self.engine.stage_h, self.perf.format_viewport_summary(self.playing), self.engine.camera.x, self.engine.camera.y)).monospace().small().weak());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.checkbox(&mut self.show_all_hitboxes, "Ver hitboxes"); });
         });
     }
 
@@ -224,29 +234,18 @@ impl StageViewport {
     }
 
     fn draw_tilemap(&self, painter: &egui::Painter, center: Pos2, base_scale: f32) {
-        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else {
-            return;
-        };
+        let Some(map) = self.engine.tilemaps.get(self.engine.active_tilemap) else { return; };
         let ts = map.tile_size * self.engine.camera.scale * base_scale;
         for layer in &map.layers {
-            if !layer.visible {
-                continue;
-            }
+            if !layer.visible { continue; }
             for r in 0..map.rows {
                 for c in 0..map.cols {
                     let tid = layer.data.get(r * map.cols + c).copied().unwrap_or(0);
-                    if tid == 0 {
-                        continue;
-                    }
-                    let col = map
-                        .palette_entry(tid)
-                        .and_then(|p| p.color.as_deref())
-                        .and_then(parse_hex_color)
-                        .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a))
-                        .unwrap_or(Color32::from_rgb(92, 141, 118));
+                    if tid == 0 { continue; }
+                    let col = map.palette_entry(tid).and_then(|p| p.color.as_deref()).and_then(parse_hex_color)
+                        .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)).unwrap_or(Color32::from_rgb(92, 141, 118));
                     let (wx, wy) = physics::tile_to_world(c as isize, r as isize, map);
-                    let pos = self.world_to_screen(wx, wy, center, base_scale);
-                    painter.rect_filled(Rect::from_center_size(pos, Vec2::splat(ts + 0.5)), 0.0, col);
+                    painter.rect_filled(Rect::from_center_size(self.world_to_screen(wx, wy, center, base_scale), Vec2::splat(ts + 0.5)), 0.0, col);
                 }
             }
         }

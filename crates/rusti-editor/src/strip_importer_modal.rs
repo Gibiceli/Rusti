@@ -1,18 +1,15 @@
 use crate::anim_editor::loop_mode_label;
-use crate::costume_persist::save_object_animations;
 use crate::editor_icons::{STUDIO_BG, STUDIO_BORDER, STUDIO_GUIDE_AMBER, STUDIO_GUIDE_CYAN, STUDIO_MUTED, STUDIO_TEXT};
-use crate::object_io::find_object_dir;
 use eframe::egui::{
     self, Align2, Color32, ColorImage, FontId, Pos2, Rect, RichText, Rounding, Stroke,
     TextureHandle, TextureOptions, Ui, Vec2,
 };
 use rusti_player::animation::{AnimLoopMode, AnimationDef};
 use rusti_player::atlas_xml::{
-    build_strip_frames, group_subtextures_to_animations, import_sparrow_xml_to_object,
-    import_sprite_strip_to_object, parse_sparrow_xml,
+    build_strip_frames, group_subtextures_to_animations, parse_sparrow_xml, DEFAULT_SPARROW_FPS,
 };
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GridCutLine { pub x: u32, pub y: u32, pub w: u32, pub h: u32, pub index: usize }
@@ -32,6 +29,16 @@ pub fn compute_strip_preview_rects(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImportTab { SparrowXml, SpriteStrip }
+
+#[derive(Debug, Clone)]
+pub enum ImportRequest {
+    SparrowXml { xml_path: PathBuf, img_override: Option<PathBuf>, fps: f32, loop_mode: AnimLoopMode },
+    SpriteStrip {
+        image_path: PathBuf, name: String, frame_w: u32, frame_h: u32,
+        cols: u32, rows: u32, margin: u32, spacing: u32,
+        frame_count: Option<usize>, fps: f32, loop_mode: AnimLoopMode,
+    },
+}
 
 pub struct StripImporterModal {
     pub open: bool,
@@ -66,7 +73,7 @@ impl Default for StripImporterModal {
         Self {
             open: false, tab: ImportTab::SparrowXml,
             xml_path: None, xml_img_override: None, xml_preview_anims: Vec::new(), xml_error: None,
-            xml_fps: 12.0, xml_loop_mode: AnimLoopMode::Loop,
+            xml_fps: DEFAULT_SPARROW_FPS, xml_loop_mode: AnimLoopMode::Loop,
             strip_path: None, strip_tex: None, strip_tex_size: (0, 0), strip_loaded_path: None, strip_error: None,
             strip_name: "walk".to_string(), frame_w: 64, frame_h: 64, cols: 0, rows: 0,
             margin: 0, spacing: 0, frame_count: 0, strip_fps: 12.0, strip_loop_mode: AnimLoopMode::Loop,
@@ -92,6 +99,7 @@ impl StripImporterModal {
         };
         match parse_sparrow_xml(&xml) {
             Ok(atlas) => {
+                if let Some(fps) = atlas.fps { self.xml_fps = fps; }
                 self.xml_preview_anims = group_subtextures_to_animations(&atlas.subtextures, 0, self.xml_fps);
                 if self.xml_preview_anims.is_empty() { self.xml_error = Some("El XML no contiene <SubTexture>.".into()); }
             }
@@ -117,10 +125,10 @@ impl StripImporterModal {
         self.strip_tex = Some(ctx.load_texture("studio_strip_preview", ci, TextureOptions::NEAREST));
     }
 
-    /// Shows the modal window; returns `Some(Ok(msg))` or `Some(Err(err))` when an import is executed.
-    pub fn show(&mut self, ctx: &egui::Context, project_root: &Path, object_name: &str) -> Option<Result<String, String>> {
+    /// Shows the modal window; returns `Some(ImportRequest)` when confirmed (stays pure, zero disk writes).
+    pub fn show(&mut self, ctx: &egui::Context) -> Option<ImportRequest> {
         if !self.open { return None; }
-        let mut result: Option<Result<String, String>> = None;
+        let mut req: Option<ImportRequest> = None;
         let mut keep_open = self.open;
         egui::Window::new("Importar XML / SpriteStrip")
             .open(&mut keep_open)
@@ -134,16 +142,16 @@ impl StripImporterModal {
                 });
                 ui.separator();
                 match self.tab {
-                    ImportTab::SparrowXml => result = self.show_xml_tab(ui, project_root, object_name),
-                    ImportTab::SpriteStrip => result = self.show_strip_tab(ctx, ui, project_root, object_name),
+                    ImportTab::SparrowXml => req = self.show_xml_tab(ui),
+                    ImportTab::SpriteStrip => req = self.show_strip_tab(ctx, ui),
                 }
             });
-        self.open = keep_open && !matches!(result, Some(Ok(_)));
+        self.open = keep_open && req.is_none();
         if !self.open { self.strip_tex = None; self.strip_loaded_path = None; }
-        result
+        req
     }
 
-    fn show_xml_tab(&mut self, ui: &mut Ui, project_root: &Path, object_name: &str) -> Option<Result<String, String>> {
+    fn show_xml_tab(&mut self, ui: &mut Ui) -> Option<ImportRequest> {
         let mut out = None;
         ui.horizontal(|ui| {
             if ui.button("Elegir archivo .xml...").clicked() {
@@ -198,21 +206,11 @@ impl StripImporterModal {
             let ready = self.xml_path.is_some() && !self.xml_preview_anims.is_empty();
             if ui.add_enabled(ready, egui::Button::new("Importar Atlas XML")).clicked() {
                 if let Some(ref xp) = self.xml_path {
-                    out = Some(match find_object_dir(&project_root.join("objects"), object_name) {
-                        Some(dir) => import_sparrow_xml_to_object(&dir, xp, self.xml_img_override.as_deref(), self.xml_fps).and_then(|imported| {
-                            let mode = self.xml_loop_mode;
-                            let mut proj_anims: Vec<AnimationDef> = fs::read_to_string(dir.join("object.json")).ok()
-                                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-                                .and_then(|v| v.get("animations").cloned())
-                                .and_then(|v| serde_json::from_value(v).ok())
-                                .unwrap_or_default();
-                            for a in &mut proj_anims {
-                                if imported.iter().any(|imp| imp.name.eq_ignore_ascii_case(&a.name)) { a.loop_mode = mode; }
-                            }
-                            save_object_animations(project_root, object_name, &proj_anims)?;
-                            Ok(format!("Atlas importado: {} animación(es)", imported.len()))
-                        }),
-                        None => Err(format!("No se encontró carpeta para '{}'", object_name)),
+                    out = Some(ImportRequest::SparrowXml {
+                        xml_path: xp.clone(),
+                        img_override: self.xml_img_override.clone(),
+                        fps: self.xml_fps,
+                        loop_mode: self.xml_loop_mode,
                     });
                 }
             }
@@ -220,7 +218,7 @@ impl StripImporterModal {
         out
     }
 
-    fn show_strip_tab(&mut self, ctx: &egui::Context, ui: &mut Ui, project_root: &Path, object_name: &str) -> Option<Result<String, String>> {
+    fn show_strip_tab(&mut self, ctx: &egui::Context, ui: &mut Ui) -> Option<ImportRequest> {
         let mut out = None;
         self.ensure_strip_preview_texture(ctx);
         ui.horizontal(|ui| {
@@ -281,10 +279,11 @@ impl StripImporterModal {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.add_enabled(self.strip_path.is_some() && !cuts.is_empty(), egui::Button::new("Importar SpriteStrip")).clicked() {
                     if let Some(ref sp) = self.strip_path {
-                        out = Some(match find_object_dir(&project_root.join("objects"), object_name) {
-                            Some(dir) => import_sprite_strip_to_object(&dir, sp, &self.strip_name, self.frame_w, self.frame_h, self.cols, self.rows, self.margin, self.spacing, count_opt, self.strip_fps, self.strip_loop_mode)
-                                .map(|a| format!("SpriteStrip importado: '{}' ({} frames)", a.name, a.frames.len())),
-                            None => Err(format!("No se encontró carpeta para '{}'", object_name)),
+                        out = Some(ImportRequest::SpriteStrip {
+                            image_path: sp.clone(), name: self.strip_name.clone(),
+                            frame_w: self.frame_w, frame_h: self.frame_h, cols: self.cols, rows: self.rows,
+                            margin: self.margin, spacing: self.spacing, frame_count: count_opt,
+                            fps: self.strip_fps, loop_mode: self.strip_loop_mode,
                         });
                     }
                 }

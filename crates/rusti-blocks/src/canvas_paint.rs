@@ -95,12 +95,8 @@ pub fn finish_frame_interactions(
     let mut modified = false;
     let var_names: Vec<String> = canvas.available_variables.iter().map(|v| v.name.clone()).collect();
     if canvas.inline_inputs.show_active_editor(
-        ctx,
-        blocks,
-        &var_names,
-        &canvas.available_objects,
-        &canvas.current_object_name,
-        &canvas.available_sounds,
+        ctx, blocks, &var_names, &canvas.available_objects, &canvas.current_object_name,
+        &canvas.available_sounds, &canvas.available_costumes, &canvas.available_animations,
     ) {
         canvas.layout_cache.invalidate();
         modified = true;
@@ -132,6 +128,7 @@ pub fn finish_frame_interactions(
             if let Some(pos) = pointer_pos.filter(|p| canvas_rect.contains(*p)) {
                 if let Some(spec) = catalog.get_block(&opcode) {
                     let new_id = palette::instantiate_block(spec, blocks);
+                    crate::searchable_dropdown::apply_context_defaults(&new_id, blocks, &canvas.available_costumes, &canvas.available_animations);
                     let wp = viewport_nav::screen_to_world(canvas_rect.min, canvas.pan, canvas.zoom, pos);
                     if let Some(ed) = expr_drop {
                         reporters::apply_expr_drop(
@@ -169,6 +166,9 @@ pub fn finish_frame_interactions(
         ctx, &mut canvas.quick_add, catalog, blocks,
         &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
     ) {
+        if let Some(ref new_id) = canvas.selected_block_id {
+            crate::searchable_dropdown::apply_context_defaults(new_id, blocks, &canvas.available_costumes, &canvas.available_animations);
+        }
         canvas.layout_cache.invalidate();
         modified = true;
     }

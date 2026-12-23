@@ -1,4 +1,6 @@
+#[cfg(test)]
 use crate::exporter_fs::copy_project_dir_filtered;
+#[cfg(test)]
 use crate::object_io::{read_manifest, write_manifest};
 use eframe::egui::{self, Color32, RichText};
 use serde_json::json;
@@ -9,7 +11,7 @@ use std::path::{Path, PathBuf};
 pub enum PendingLeaveAction {
     CloseWindow,
     OpenFolder(PathBuf),
-    NewProject(PathBuf),
+    NewProject(crate::work_session::NewProjectSpec),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,15 +43,14 @@ pub fn parse_cli_args(args: &[String]) -> (Option<PathBuf>, bool) {
     (folder, windowed)
 }
 
+#[cfg(test)]
 pub fn unsaved_temp_path(pid: u32) -> PathBuf {
     std::env::temp_dir().join(format!("rusti_unsaved_{}", pid))
 }
 
-/// Crea un proyecto temporal limpio ("Sin título") dentro de `TEMP`/`TMP`.
-pub fn create_unsaved_temp_project(pid: u32) -> Result<PathBuf, String> {
-    let dir = unsaved_temp_path(pid);
+pub fn write_untitled_project_in_dir(dir: &Path) -> Result<(), String> {
     if dir.exists() {
-        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(dir);
     }
     let stage_costumes = dir.join("objects/Stage/costumes");
     fs::create_dir_all(&stage_costumes).map_err(|e| format!("Error creando sesión temporal: {}", e))?;
@@ -80,10 +81,19 @@ pub fn create_unsaved_temp_project(pid: u32) -> Result<PathBuf, String> {
     });
     fs::write(dir.join("project.rusti.json"), serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Crea un proyecto temporal limpio ("Sin título") dentro de `TEMP`/`TMP`.
+#[cfg(test)]
+pub fn create_unsaved_temp_project(pid: u32) -> Result<PathBuf, String> {
+    let dir = unsaved_temp_path(pid);
+    write_untitled_project_in_dir(&dir)?;
     Ok(dir)
 }
 
 /// Copia la sesión temporal a `dest_dir`, actualiza `name` al nombre de carpeta y elimina el temporal.
+#[cfg(test)]
 pub fn save_unsaved_project_to(temp_dir: &Path, dest_dir: &Path) -> Result<String, String> {
     if temp_dir == dest_dir {
         return Err("Elige una carpeta distinta al directorio temporal".to_string());
@@ -104,6 +114,7 @@ pub fn save_unsaved_project_to(temp_dir: &Path, dest_dir: &Path) -> Result<Strin
     Ok(display_name)
 }
 
+#[cfg(test)]
 pub fn cleanup_temp_project(temp_dir: &Path) {
     if temp_dir.exists() {
         let _ = fs::remove_dir_all(temp_dir);
@@ -120,11 +131,11 @@ pub fn show_unsaved_leave_modal(ctx: &egui::Context, pending: &Option<PendingLea
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| {
-            ui.label("Tienes un proyecto temporal sin guardar. ¿Qué deseas hacer?");
+            ui.label("Tienes cambios sin guardar. ¿Qué deseas hacer?");
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if ui.button(RichText::new("Guardar").strong()).clicked() { choice = Some(LeaveChoice::Save); }
-                if ui.button(RichText::new("Descartar").color(Color32::from_rgb(235, 105, 105))).clicked() {
+                if ui.button(RichText::new("Descartar cambios").color(Color32::from_rgb(235, 105, 105))).clicked() {
                     choice = Some(LeaveChoice::Discard);
                 }
                 if ui.button("Cancelar").clicked() { choice = Some(LeaveChoice::Cancel); }

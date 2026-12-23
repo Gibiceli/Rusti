@@ -100,7 +100,7 @@ impl Default for StudioCanvasState {
 }
 
 pub struct CanvasFrameContext<'a> {
-    pub obj: &'a SpriteDef, pub tex: Option<&'a TextureHandle>,
+    pub obj: &'a SpriteDef, pub display_costume_idx: usize, pub tex: Option<&'a TextureHandle>,
     pub active_atlas: Option<AtlasFrame>,
     pub onion_tex: Option<&'a TextureHandle>, pub onion_atlas: Option<AtlasFrame>,
 }
@@ -119,13 +119,14 @@ fn pick_slice_drag(sr: Rect, ns: NineSlice, z: f32, ptr: Option<Pos2>) -> Option
 impl StudioCanvasState {
     pub fn show(&mut self, ui: &mut Ui, frame: CanvasFrameContext<'_>) -> CanvasEditOutput {
         let mut out = CanvasEditOutput::default();
-        let cref = frame.obj.costumes.get(frame.obj.current_costume);
+        let cref = frame.obj.costumes.get(frame.display_costume_idx);
         let tsz = frame.tex.map(|t| { let v = t.size_vec2(); (v.x, v.y) });
         let (bw, bh, bpx, bpy) = cref.map(|c| costume_world_metrics(c, tsz)).unwrap_or((64.0, 64.0, 32.0, 32.0));
         let (w, h, px, py) = if let Some(af) = frame.active_atlas {
             let p = compute_atlas_frame_quad_params(tsz.map(|s| s.0).unwrap_or(bw), tsz.map(|s| s.1).unwrap_or(bh), af);
             let (lw, lh) = p.logical_size;
-            (lw, lh, lw * (bpx / bw.max(1.0)).clamp(0.0, 1.0), lh * (bpy / bh.max(1.0)).clamp(0.0, 1.0))
+            let (fpx, fpy) = crate::costume_pivot::base_pivot_to_frame_pivot(bpx, bpy, bw, bh, lw, lh);
+            (lw, lh, fpx, fpy)
         } else { (bw, bh, bpx, bpy) };
 
         let (rect, resp) = ui.allocate_exact_size(ui.available_size().max(Vec2::new(200.0, 180.0)), Sense::click_and_drag());
@@ -155,14 +156,32 @@ impl StudioCanvasState {
         let painter = ui.painter_at(rect);
         draw_dark_checkerboard(&painter, rect);
         let cur_slice = cref.and_then(|c| c.nine_slice);
+        let in_sprite = ptr.is_some_and(|p| sprite_rect.contains(p));
+        let primary_pressed = ui.input(|i| i.pointer.button_pressed(PointerButton::Primary));
         if resp.drag_started_by(PointerButton::Middle) || (space_pan && resp.drag_started_by(PointerButton::Primary)) {
             self.active_drag = Some(CanvasDrag::Pan);
+        } else if !space_pan && self.tool == StudioTool::Pivot && ((resp.hovered() && in_sprite && primary_pressed) || resp.drag_started_by(PointerButton::Primary)) {
+            self.active_drag = Some(CanvasDrag::Pivot);
+            if let Some(p) = ptr {
+                let sx = snap_value_and_guides((p.x - sprite_tl.x) / z, w, self.grid_step, z, self.snap_enabled);
+                let sy = snap_value_and_guides((p.y - sprite_tl.y) / z, h, self.grid_step, z, self.snap_enabled);
+                if sx.snapped { self.guides_x.push((sx.guide_value.unwrap(), sx.is_grid)); }
+                if sy.snapped { self.guides_y.push((sy.guide_value.unwrap(), sy.is_grid)); }
+                out.pivot_changed = Some((sx.value, sy.value));
+            }
         } else if resp.drag_started_by(PointerButton::Primary) {
             self.active_drag = match self.tool {
                 StudioTool::ViewPan => Some(CanvasDrag::Pan),
                 StudioTool::Pivot => Some(CanvasDrag::Pivot),
                 StudioTool::NineSlice => cur_slice.and_then(|ns| pick_slice_drag(sprite_rect, ns, z, ptr)),
             };
+        } else if !space_pan && self.tool == StudioTool::Pivot && resp.clicked_by(PointerButton::Primary) && in_sprite {
+            if let Some(p) = ptr {
+                let sx = snap_value_and_guides((p.x - sprite_tl.x) / z, w, self.grid_step, z, self.snap_enabled);
+                let sy = snap_value_and_guides((p.y - sprite_tl.y) / z, h, self.grid_step, z, self.snap_enabled);
+                out.pivot_changed = Some((sx.value, sy.value));
+                out.pivot_committed = true;
+            }
         }
         self.guides_x.clear(); self.guides_y.clear();
         if let Some(drag) = self.active_drag {
@@ -207,6 +226,8 @@ impl StudioCanvasState {
             }
         } else if space_pan || (self.tool == StudioTool::ViewPan && resp.hovered()) {
             ui.ctx().set_cursor_icon(CursorIcon::Grab);
+        } else if self.tool == StudioTool::Pivot && resp.hovered() && in_sprite {
+            ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
         }
 
         if self.layers.onion_skin {

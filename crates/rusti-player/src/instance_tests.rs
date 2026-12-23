@@ -264,13 +264,23 @@ fn vm_blocks_tags_depth_step_and_touching_same_template() {
 
 #[test]
 fn loads_demo_test_v019_cleanly() {
-    let demo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/demo_test_v019");
-    if demo.is_dir() {
-        let mut eng = RustiEngine::load_from_folder(&demo).unwrap();
-        assert!(!eng.sprites.is_empty());
-        eng.start_green_flag();
-        eng.step(1.0 / 60.0);
-        assert_eq!(eng.snapshot_json()["ticks"], 1);
-    }
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let root = std::env::temp_dir().join(format!("rusti_inst_load_{}", nanos));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("objects/Stage")).unwrap();
+    std::fs::create_dir_all(root.join("objects/Player/scripts")).unwrap();
+    std::fs::write(root.join("project.rusti.json"), r#"{"format":"rusti-project","name":"SelfContainedV019","objectsOrder":["Stage","Player"],"settings":{"stageWidth":480,"stageHeight":360}}"#).unwrap();
+    std::fs::write(root.join("objects/Stage/object.json"), r#"{"name":"Stage","isStage":true,"variables":{"v_pts":["puntos",0]}}"#).unwrap();
+    std::fs::write(root.join("objects/Stage/blocks.json"), "{}").unwrap();
+    std::fs::write(root.join("objects/Player/object.json"), r#"{"name":"Player","isStage":false,"spawnOnStart":true,"nodes":[{"id":"s1","kind":"script","name":"Mov","file":"blocks.json"},{"id":"s2","kind":"script","name":"Col","file":"scripts/s2.blocks.json"}]}"#).unwrap();
+    std::fs::write(root.join("objects/Player/blocks.json"), r#"{"h":{"opcode":"event_whenflagclicked","next":"x","topLevel":true},"x":{"opcode":"motion_changexby","parent":"h","inputs":{"DX":[1,[4,"2"]]}}}"#).unwrap();
+    std::fs::write(root.join("objects/Player/scripts/s2.blocks.json"), "{}").unwrap();
+
+    let mut eng = RustiEngine::load_from_folder(&root).unwrap();
+    assert!(!eng.sprites.is_empty());
+    eng.start_green_flag();
+    eng.step(1.0 / 60.0);
+    assert_eq!(eng.snapshot_json()["ticks"], 1);
+    let _ = std::fs::remove_dir_all(&root);
 }
 

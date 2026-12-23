@@ -10,9 +10,12 @@ pub struct SparrowSubTexture {
     pub frame: AtlasFrame,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+pub const DEFAULT_SPARROW_FPS: f32 = 24.0;
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct SparrowAtlas {
     pub image_path: Option<String>,
+    pub fps: Option<f32>,
     pub subtextures: Vec<SparrowSubTexture>,
 }
 
@@ -71,10 +74,16 @@ fn parse_opt_u32(attrs: &[(String, String)], key: &str) -> Result<Option<u32>, S
     }
 }
 
+fn parse_opt_fps(attrs: &[(String, String)]) -> Option<f32> {
+    attrs.iter().find(|(k, _)| k.eq_ignore_ascii_case("fps") || k.eq_ignore_ascii_case("framerate"))
+        .and_then(|(_, v)| v.trim().parse::<f32>().ok())
+        .filter(|v| v.is_finite() && *v > 0.0)
+}
+
 /// Parses a Sparrow/Starling `<TextureAtlas>` XML document in pure Rust without external crates.
 pub fn parse_sparrow_xml(xml: &str) -> Result<SparrowAtlas, String> {
     let (mut pos, mut seen_atlas, mut atlas_closed) = (0usize, false, false);
-    let (mut image_path, mut subtextures, bytes) = (None, Vec::new(), xml.as_bytes());
+    let (mut image_path, mut atlas_fps, mut subtextures, bytes) = (None, None, Vec::new(), xml.as_bytes());
     while let Some(rel) = xml[pos..].find('<') {
         let start = pos + rel;
         if xml[start..].starts_with("<!--") {
@@ -120,6 +129,7 @@ pub fn parse_sparrow_xml(xml: &str) -> Result<SparrowAtlas, String> {
                 if seen_atlas { return Err("Múltiples etiquetas <TextureAtlas>".into()); }
                 seen_atlas = true;
                 image_path = find_attr(&attrs, "imagePath").map(str::to_string);
+                atlas_fps = parse_opt_fps(&attrs);
                 if self_closing { atlas_closed = true; }
             }
             "SubTexture" => {
@@ -147,7 +157,7 @@ pub fn parse_sparrow_xml(xml: &str) -> Result<SparrowAtlas, String> {
     }
     if !seen_atlas { return Err("No se encontró la etiqueta <TextureAtlas>".into()); }
     if !atlas_closed { return Err("Falta etiqueta de cierre </TextureAtlas>".into()); }
-    Ok(SparrowAtlas { image_path, subtextures })
+    Ok(SparrowAtlas { image_path, fps: atlas_fps, subtextures })
 }
 
 /// Splits `"run_0002"` -> `("run", Some(2))` or `"idle0000"` -> `("idle", Some(0))`.
@@ -166,7 +176,7 @@ pub fn group_subtextures_to_animations(
     costume_index: usize,
     default_fps: f32,
 ) -> Vec<AnimationDef> {
-    let fps = if default_fps.is_finite() && default_fps > 0.0 { default_fps } else { 24.0 };
+    let fps = if default_fps.is_finite() && default_fps > 0.0 { default_fps } else { DEFAULT_SPARROW_FPS };
     let mut groups: BTreeMap<String, Vec<(Option<u32>, usize, AtlasFrame)>> = BTreeMap::new();
     for (ord, st) in subtextures.iter().enumerate() {
         let (prefix, num) = split_anim_prefix_and_index(&st.name);
@@ -267,7 +277,9 @@ pub fn import_sparrow_xml_to_object(
         else if let Some(ref ip) = atlas.image_path { xml_path.parent().unwrap_or_else(|| Path::new(".")).join(ip) }
         else { xml_path.with_extension("png") };
     if !img_path.is_file() { return Err(format!("No se encontró la imagen del atlas '{}'", img_path.display())); }
-    register_costume_and_anims(object_dir, &img_path, |ci| Ok(group_subtextures_to_animations(&atlas.subtextures, ci, default_fps)))
+    let eff_fps = atlas.fps.unwrap_or(default_fps);
+    let eff_fps = if eff_fps.is_finite() && eff_fps > 0.0 { eff_fps } else { DEFAULT_SPARROW_FPS };
+    register_costume_and_anims(object_dir, &img_path, |ci| Ok(group_subtextures_to_animations(&atlas.subtextures, ci, eff_fps)))
 }
 
 /// Imports a SpriteStrip image into `object_dir`, generating a named animation in `object.json`.

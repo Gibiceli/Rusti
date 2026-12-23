@@ -20,7 +20,7 @@ pub fn resolve_standalone_project_dir(
             return (dir.to_path_buf(), true);
         }
     }
-    (PathBuf::from("examples/demo_rusti_folder"), false)
+    (PathBuf::from("."), false)
 }
 
 /// Resuelve `vsync` dando prioridad a los flags CLI (`--vsync` / `--no-vsync`) sobre `project.settings.vsync`.
@@ -181,7 +181,7 @@ mod tests {
         // 4. Sin ninguno, fallback al demo y modo normal.
         fs::remove_file(root.join("project.rusti.json")).unwrap();
         let (p4, s4) = resolve_standalone_project_dir(None, Some(&root));
-        assert_eq!(p4, PathBuf::from("examples/demo_rusti_folder"));
+        assert_eq!(p4, PathBuf::from("."));
         assert!(!s4);
 
         let _ = fs::remove_dir_all(&root);
