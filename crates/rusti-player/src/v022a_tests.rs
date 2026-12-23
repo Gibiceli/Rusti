@@ -22,7 +22,7 @@ fn make_engine() -> RustiEngine {
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
-        costumes: Vec::new(), animations: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(),
         blocks: HashMap::new(),
         nodes: Vec::new(),
     };

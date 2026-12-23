@@ -7,6 +7,35 @@ use serde_json::json;
 use std::collections::HashMap;
 
 pub const ANY_ANIM_OPTION: &str = "cualquiera";
+pub const PRIMARY_SENSOR_OPTION: &str = "principal";
+
+/// Returns `true` for legacy costume blocks hidden on `.rml` or brand-new empty objects.
+pub fn is_legacy_costume_opcode(opcode: &str) -> bool {
+    matches!(opcode, "looks_switchcostumeto" | "looks_nextcostume")
+}
+
+/// Returns `true` when `(opcode, slot)` should open a searchable sensor hitbox dropdown popup.
+pub fn is_sensor_name_slot(opcode: &str, slot: &str) -> bool {
+    slot == "NAME" && matches!(opcode, "hitbox_enable" | "hitbox_disable" | "hitbox_touching")
+}
+
+/// Builds deduplicated sensor name suggestions plus `"principal"` (and current custom value).
+pub fn build_sensor_dropdown_options(sensor_names: &[String], current: &str) -> Vec<String> {
+    let mut opts = Vec::new();
+    let mut push_unique = |val: &str| {
+        if !val.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(val)) {
+            opts.push(val.to_string());
+        }
+    };
+    for name in sensor_names {
+        push_unique(name);
+    }
+    push_unique(PRIMARY_SENSOR_OPTION);
+    if !current.is_empty() {
+        push_unique(current);
+    }
+    opts
+}
 
 /// Returns `true` when `(opcode, slot)` should open a searchable animation dropdown popup.
 pub fn is_searchable_anim_slot(opcode: &str, slot: &str) -> bool {
@@ -100,6 +129,30 @@ pub fn apply_context_defaults(
             }
         }
     }
+}
+
+/// Unified searchable popup dispatch for animation categories and sensor hitbox names.
+#[allow(clippy::too_many_arguments)]
+pub fn try_show_contextual_dropdown(
+    ctx: &Context,
+    opcode: &str,
+    slot: &str,
+    anchor: Rect,
+    original: &str,
+    anim_names: &[String],
+    sensor_names: &[String],
+    query: &mut String,
+    focus_requested: &mut bool,
+) -> Option<(Option<String>, bool)> {
+    if is_searchable_anim_slot(opcode, slot) {
+        let options = build_animation_dropdown_options(opcode, anim_names, original);
+        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+    }
+    if is_sensor_name_slot(opcode, slot) {
+        let options = build_sensor_dropdown_options(sensor_names, original);
+        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+    }
+    None
 }
 
 /// Shows a searchable dropdown popup anchored below `anchor`.
@@ -249,6 +302,15 @@ mod tests {
         let pid = instantiate_block(play_spec, &mut blocks);
         apply_context_defaults(&pid, &mut blocks, &costumes, &anims);
         assert_eq!(blocks[&pid].inputs["ANIM"], json!([1, [10, "BF idle shaking"]]));
+
+        let s_opts = build_sensor_dropdown_options(&["espada".into(), "escudo".into(), "ESPADA".into()], "");
+        assert_eq!(s_opts, vec!["espada", "escudo", "principal"]);
+        assert!(is_sensor_name_slot("hitbox_enable", "NAME"));
+        assert!(is_sensor_name_slot("hitbox_disable", "NAME"));
+        assert!(is_sensor_name_slot("hitbox_touching", "NAME"));
+        assert!(is_legacy_costume_opcode("looks_switchcostumeto") && is_legacy_costume_opcode("looks_nextcostume"));
+        assert!(!is_legacy_costume_opcode("looks_set_alpha"));
+        assert_eq!(cat.get_block("hitbox_touching").unwrap().inputs[0].kind, "menu");
     }
 }
 

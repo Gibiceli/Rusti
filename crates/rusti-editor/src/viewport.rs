@@ -71,6 +71,7 @@ impl StageViewport {
         let ci = obj.current_costume.min(obj.costumes.len().saturating_sub(1));
         if let Some(tpl) = self.engine.templates.get_mut(si) {
             tpl.current_costume = ci; tpl.costumes = obj.costumes.clone(); tpl.animations = obj.animations.clone();
+            tpl.uses_rml = obj.rml_sprite.is_some(); tpl.category_defs = obj.category_defs.clone();
             tpl.x = obj.x; tpl.y = obj.y; tpl.size_pct = obj.size; tpl.direction = obj.direction; tpl.visible = obj.visible;
             tpl.hitbox = obj.hitbox.clone(); tpl.hitboxes = obj.hitboxes.clone(); tpl.tags = obj.tags.clone();
         }
@@ -90,13 +91,25 @@ impl StageViewport {
                 })
             });
             let ns = obj.costumes.get(ci).and_then(|c| c.nine_slice);
+            let rml_init_cat = obj.rml_sprite.as_ref().and_then(|_| {
+                obj.category_defs.iter().find(|c| c.name.eq_ignore_ascii_case("default")).or_else(|| obj.category_defs.first())
+            });
             for inst in self.engine.pool.items.values_mut().filter(|i| i.template_idx == si) {
                 inst.x = obj.x; inst.y = obj.y; inst.size_pct = obj.size; inst.direction = obj.direction; inst.visible = obj.visible;
                 inst.hitbox = obj.hitbox.clone(); inst.hitboxes = obj.hitboxes.clone(); inst.tags = obj.tags.clone();
                 inst.current_costume = ci; inst.nine_slice = ns;
-                match &atlas_preview {
-                    Some((name, af)) => { inst.anim.current_anim = Some(name.clone()); inst.anim.active_atlas_frame = Some(*af); }
-                    None => { inst.anim.current_anim = None; inst.anim.active_atlas_frame = None; }
+                if let Some(cd) = rml_init_cat {
+                    inst.active_pivot = Some(cd.pivot);
+                    inst.hitbox = cd.hitbox.clone();
+                    inst.hitboxes = cd.sensors.clone();
+                    inst.anim.current_anim = Some(cd.name.clone());
+                    inst.anim.active_atlas_frame = None;
+                } else {
+                    inst.active_pivot = None;
+                    match &atlas_preview {
+                        Some((name, af)) => { inst.anim.current_anim = Some(name.clone()); inst.anim.active_atlas_frame = Some(*af); }
+                        None => { inst.anim.current_anim = None; inst.anim.active_atlas_frame = None; }
+                    }
                 }
             }
         }
@@ -109,15 +122,17 @@ impl StageViewport {
         }
     }
 
-    pub fn invalidate_textures(&mut self) {
-        self.textures.clear(); self.raw_images.clear();
-        SpriteGlCache::request_clear(&self.gl_cache);
-        self.svg_cache.clear(); self.textures_loaded = false;
-    }
-
-    pub fn reload_textures_now(&mut self, ctx: &egui::Context) {
-        self.invalidate_textures();
-        self.ensure_textures(ctx);
+    /// Invalidates and reloads textures, raw images, SVG cache, metrics and GL textures for ONLY object `si`.
+    pub fn reload_object_textures_now(&mut self, ctx: &egui::Context, si: usize) {
+        if !self.textures_loaded {
+            self.ensure_textures(ctx);
+            return;
+        }
+        rusti_player::svg_dynamic::gui_sync::reload_object_costumes_with_dynamic_svg(
+            ctx, &mut self.engine, si, &mut self.textures, &mut self.raw_images,
+            &self.gl_cache, &mut self.svg_cache, "ed_tex",
+        );
+        self.sync_object_preview(si);
     }
 
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {

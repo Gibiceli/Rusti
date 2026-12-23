@@ -1,5 +1,3 @@
-#[cfg(test)]
-use crate::exporter_fs::copy_project_dir_filtered;
 use crate::nodes_io;
 use crate::object_io::find_object_dir;
 use crate::project_create::update_project_resolution;
@@ -8,7 +6,7 @@ use rusti_player::{NodeDef, NodeKind};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// Tracks all in-memory edits so nothing overwrites the project folder on disk until manual Save (`Ctrl+S`).
 #[derive(Default)]
@@ -17,13 +15,6 @@ pub struct ProjectDirtyState {
     pub dirty_objects: HashSet<String>,
     pub dirty_scripts: HashMap<(String, String), (HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>)>,
     pub dirty_settings: Option<(u32, u32)>,
-    staging_dir: Option<PathBuf>,
-    staging_seq: u64,
-    pub staged_files: Vec<(PathBuf, String, String)>,
-    pub deleted_costume_files: Vec<(String, String)>,
-    preview_dir: Option<PathBuf>,
-    #[cfg(test)]
-    preview_seq: u64,
 }
 
 impl ProjectDirtyState {
@@ -59,54 +50,8 @@ impl ProjectDirtyState {
         self.dirty_settings = Some((width, height));
     }
 
-    pub fn ensure_staging_dir(&mut self) -> Result<PathBuf, String> {
-        if let Some(ref d) = self.staging_dir {
-            if d.is_dir() { return Ok(d.clone()); }
-        }
-        self.staging_seq += 1;
-        let dir = std::env::temp_dir().join(format!("rusti_staging_{}_{}", std::process::id(), self.staging_seq));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).map_err(|e| format!("Error creando staging temporal: {}", e))?;
-        self.staging_dir = Some(dir.clone());
-        Ok(dir)
-    }
-
-    pub fn stage_file(&mut self, obj_name: &str, rel_path: &str, src: &Path) -> Result<PathBuf, String> {
-        let base = self.ensure_staging_dir()?;
-        let dst = base.join("objects").join(sanitize_key(obj_name)).join(rel_path);
-        if let Some(p) = dst.parent() {
-            fs::create_dir_all(p).map_err(|e| format!("Error creando carpeta staging: {}", e))?;
-        }
-        if src != dst {
-            fs::copy(src, &dst).map_err(|e| format!("Error copiando archivo a staging: {}", e))?;
-        }
-        self.staged_files.retain(|(_, o, r)| !(o == obj_name && r == rel_path));
-        self.staged_files.push((dst.clone(), obj_name.to_string(), rel_path.to_string()));
-        self.deleted_costume_files.retain(|(o, r)| !(o == obj_name && r == rel_path));
-        self.mark_object_dirty(obj_name);
-        Ok(dst)
-    }
-
-    pub fn record_deleted_costume_file(&mut self, obj_name: &str, rel_path: &str) {
-        if rel_path.is_empty() { return; }
-        self.staged_files.retain(|(_, o, r)| !(o == obj_name && r == rel_path));
-        if !self.deleted_costume_files.iter().any(|(o, r)| o == obj_name && r == rel_path) {
-            self.deleted_costume_files.push((obj_name.to_string(), rel_path.to_string()));
-        }
-    }
-
-    /// Writes all pending staged assets and JSON edits into `dest_root` without clearing dirty flags.
+    /// Writes all pending JSON and `.rml` edits into `dest_root` without clearing dirty flags.
     pub fn flush_to_dir(&self, dest_root: &Path, objects: &[SpriteDef]) -> Result<(), String> {
-        let objects_root = dest_root.join("objects");
-        for (staged_src, obj_name, rel_path) in &self.staged_files {
-            if !staged_src.is_file() { continue; }
-            let Some(obj_dir) = find_object_dir(&objects_root, obj_name) else { continue };
-            let dst = obj_dir.join(rel_path);
-            if let Some(p) = dst.parent() {
-                fs::create_dir_all(p).map_err(|e| format!("Error creando carpeta {}: {}", p.display(), e))?;
-            }
-            fs::copy(staged_src, &dst).map_err(|e| format!("Error guardando '{}': {}", rel_path, e))?;
-        }
         for obj_name in &self.dirty_objects {
             if let Some(sprite) = objects.iter().find(|o| &o.name == obj_name) {
                 persist_object_full_to_disk(dest_root, sprite)?;
@@ -118,23 +63,11 @@ impl ProjectDirtyState {
         if let Some((w, h)) = self.dirty_settings {
             update_project_resolution(dest_root, w, h)?;
         }
-        for (obj_name, rel_file) in &self.deleted_costume_files {
-            let still_used = objects
-                .iter()
-                .find(|o| &o.name == obj_name)
-                .is_some_and(|o| o.costumes.iter().any(|c| c.file == *rel_file));
-            if !still_used {
-                if let Some(obj_dir) = find_object_dir(&objects_root, obj_name) {
-                    let p = obj_dir.join(rel_file);
-                    if p.is_file() { let _ = fs::remove_file(p); }
-                }
-            }
-        }
         Ok(())
     }
 
-    /// Flushes in-memory edits & staged assets into `work_root` while keeping `dirty = true`.
-    /// Used before any disk operation on `work_dir` (e.g., `+ Nodo -> Hitbox`) and before F5 preview.
+    /// Flushes in-memory edits into `work_root` while keeping `dirty = true`.
+    /// Used before any disk operation on `work_dir` and before F5 preview.
     pub fn flush_to_dir_and_keep_dirty(&mut self, work_root: &Path, objects: &mut [SpriteDef]) -> Result<(), String> {
         let was_dirty = self.dirty;
         self.flush_to_dir(work_root, objects)?;
@@ -153,51 +86,12 @@ impl ProjectDirtyState {
         Ok(())
     }
 
-    /// Commits all in-memory edits to `project_root`, updates costume `full_path`s, and clears dirty state.
-    #[cfg(test)]
-    pub fn commit_save(&mut self, project_root: &Path, objects: &mut [SpriteDef]) -> Result<(), String> {
-        self.flush_to_dir_and_keep_dirty(project_root, objects)?;
-        self.dirty = false;
-        Ok(())
-    }
-
-    /// Creates a temp preview copy in `TEMP/rusti_preview_*` with dirty changes applied (original untouched).
-    #[cfg(test)]
-    pub fn prepare_preview_copy(&mut self, project_root: &Path, objects: &[SpriteDef]) -> Result<PathBuf, String> {
-        if let Some(old) = self.preview_dir.take() {
-            let _ = fs::remove_dir_all(old);
-        }
-        self.preview_seq += 1;
-        let dest = std::env::temp_dir().join(format!("rusti_preview_{}_{}", std::process::id(), self.preview_seq));
-        let _ = fs::remove_dir_all(&dest);
-        copy_project_dir_filtered(project_root, &dest)?;
-        self.flush_to_dir(&dest, objects)?;
-        self.preview_dir = Some(dest.clone());
-        Ok(dest)
-    }
-
     pub fn clear_and_cleanup(&mut self) {
         self.dirty = false;
         self.dirty_objects.clear();
         self.dirty_scripts.clear();
         self.dirty_settings = None;
-        self.staged_files.clear();
-        self.deleted_costume_files.clear();
-        if let Some(d) = self.staging_dir.take() { let _ = fs::remove_dir_all(d); }
-        if let Some(p) = self.preview_dir.take() { let _ = fs::remove_dir_all(p); }
     }
-}
-
-impl Drop for ProjectDirtyState {
-    fn drop(&mut self) {
-        if let Some(d) = self.staging_dir.take() { let _ = fs::remove_dir_all(d); }
-        if let Some(p) = self.preview_dir.take() { let _ = fs::remove_dir_all(p); }
-    }
-}
-
-fn sanitize_key(s: &str) -> String {
-    let clean: String = s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
-    if clean.is_empty() { "obj".into() } else { clean }
 }
 
 fn serialize_costume_preserving_extras(c: &CostumeRef, prev: Option<&Value>) -> Value {
@@ -220,8 +114,8 @@ fn serialize_costume_preserving_extras(c: &CostumeRef, prev: Option<&Value>) -> 
     Value::Object(map)
 }
 
-/// Persists all editable object metadata (`x/y/size/dir/visible/hitbox/costumes/animations/nodes`)
-/// into `objects/<Name>/object.json` while preserving any extra unknown fields.
+/// Persists all editable object metadata into `objects/<Name>/object.json` (and `sprite.rml` when present)
+/// while preserving any extra unknown fields.
 pub fn persist_object_full_to_disk(project_root: &Path, sprite: &SpriteDef) -> Result<(), String> {
     let target_dir = find_object_dir(&project_root.join("objects"), &sprite.name)
         .ok_or_else(|| format!("No se encontró carpeta para '{}'", sprite.name))?;
@@ -243,24 +137,34 @@ pub fn persist_object_full_to_disk(project_root: &Path, sprite: &SpriteDef) -> R
     if !sprite.hitboxes.is_empty() || map.contains_key("hitboxes") {
         map.insert("hitboxes".into(), serde_json::to_value(&sprite.hitboxes).map_err(|e| e.to_string())?);
     }
-    let old_costumes: Vec<Value> = map.get("costumes").and_then(Value::as_array).cloned().unwrap_or_default();
-    let new_costumes: Vec<Value> = sprite.costumes.iter().map(|c| {
-        let prev = old_costumes.iter().find(|v| v.get("file").and_then(Value::as_str) == Some(c.file.as_str()))
-            .or_else(|| old_costumes.iter().find(|v| v.get("name").and_then(Value::as_str) == Some(c.name.as_str())));
-        serialize_costume_preserving_extras(c, prev)
-    }).collect();
-    map.insert("costumes".into(), Value::Array(new_costumes));
-    if !sprite.animations.is_empty() || map.contains_key("animations") {
-        map.insert("animations".into(), serde_json::to_value(&sprite.animations).map_err(|e| e.to_string())?);
+    if let Some(ref rml) = sprite.rml_sprite {
+        let rml_text = rusti_player::rml::serialize_rml(rml);
+        fs::write(target_dir.join("sprite.rml"), rml_text)
+            .map_err(|e| format!("Error guardando sprite.rml: {}", e))?;
+        map.insert("costumes".into(), json!([]));
+        map.insert("animations".into(), json!([]));
+    } else {
+        let old_costumes: Vec<Value> = map.get("costumes").and_then(Value::as_array).cloned().unwrap_or_default();
+        let new_costumes: Vec<Value> = sprite.costumes.iter().map(|c| {
+            let prev = old_costumes.iter().find(|v| v.get("file").and_then(Value::as_str) == Some(c.file.as_str()))
+                .or_else(|| old_costumes.iter().find(|v| v.get("name").and_then(Value::as_str) == Some(c.name.as_str())));
+            serialize_costume_preserving_extras(c, prev)
+        }).collect();
+        map.insert("costumes".into(), Value::Array(new_costumes));
+        if !sprite.animations.is_empty() || map.contains_key("animations") {
+            map.insert("animations".into(), serde_json::to_value(&sprite.animations).map_err(|e| e.to_string())?);
+        }
     }
     if map.contains_key("nodes") || !sprite.nodes.is_empty() {
         let mut nodes: Vec<NodeDef> = sprite.nodes.clone();
-        let extra_ids: HashSet<&str> = sprite.hitboxes.iter().filter_map(|h| h.node_id.as_deref()).collect();
-        let has_primary_hb = nodes.iter().any(|n| n.kind == NodeKind::Hitbox && !extra_ids.contains(n.id.as_str()));
-        if sprite.hitbox.shape != "none" && !has_primary_hb && !sprite.is_stage {
-            nodes.push(NodeDef { id: "hitbox_main".into(), kind: NodeKind::Hitbox, name: "Hitbox".into(), file: None });
-        } else if sprite.hitbox.shape == "none" && has_primary_hb {
-            nodes.retain(|n| n.kind != NodeKind::Hitbox || extra_ids.contains(n.id.as_str()));
+        if sprite.rml_sprite.is_none() {
+            let extra_ids: HashSet<&str> = sprite.hitboxes.iter().filter_map(|h| h.node_id.as_deref()).collect();
+            let has_primary_hb = nodes.iter().any(|n| n.kind == NodeKind::Hitbox && !extra_ids.contains(n.id.as_str()));
+            if sprite.hitbox.shape != "none" && !has_primary_hb && !sprite.is_stage {
+                nodes.push(NodeDef { id: "hitbox_main".into(), kind: NodeKind::Hitbox, name: "Hitbox".into(), file: None });
+            } else if sprite.hitbox.shape == "none" && has_primary_hb {
+                nodes.retain(|n| n.kind != NodeKind::Hitbox || extra_ids.contains(n.id.as_str()));
+            }
         }
         map.insert("nodes".into(), serde_json::to_value(&nodes).map_err(|e| e.to_string())?);
     }

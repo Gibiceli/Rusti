@@ -1,3 +1,4 @@
+use crate::sprite_studio_canvas::{clamp_studio_zoom, compute_fit_zoom, draw_dark_checkerboard};
 use crate::theme::ACCENT_SAGE;
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Painter, PointerButton, Pos2, Rect, RichText,
@@ -22,16 +23,13 @@ enum HitboxDrag {
 }
 
 pub struct HitboxEditorState {
-    pub zoom: f32,
-    pub pan: Vec2,
-    active_drag: Option<HitboxDrag>,
-    snap_axes: (bool, bool),
-    last_object: String,
+    pub zoom: f32, pub pan: Vec2, fit_requested: bool,
+    active_drag: Option<HitboxDrag>, snap_axes: (bool, bool), last_object: String,
 }
 
 impl Default for HitboxEditorState {
     fn default() -> Self {
-        Self { zoom: 2.0, pan: Vec2::ZERO, active_drag: None, snap_axes: (false, false), last_object: String::new() }
+        Self { zoom: 1.0, pan: Vec2::ZERO, fit_requested: true, active_drag: None, snap_axes: (false, false), last_object: String::new() }
     }
 }
 
@@ -80,9 +78,8 @@ impl HitboxEditorState {
         let mut res = HitboxEditResult::default();
         if self.last_object != obj.name {
             self.last_object = obj.name.clone();
-            self.pan = Vec2::ZERO;
-            self.active_drag = None;
-            self.snap_axes = (false, false);
+            self.pan = Vec2::ZERO; self.fit_requested = true;
+            self.active_drag = None; self.snap_axes = (false, false);
         }
         let (ww, wh, px, py) = compute_sprite_world_metrics(obj, tex);
 
@@ -96,21 +93,25 @@ impl HitboxEditorState {
                 res.committed = true;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Reset").clicked() { self.zoom = 1.0; self.pan = Vec2::ZERO; }
-                if ui.small_button("+").clicked() { self.zoom = (self.zoom * 1.25).clamp(1.0, 8.0); }
+                if ui.small_button("Encajar").clicked() { self.fit_requested = true; }
+                if ui.small_button("+").clicked() { self.zoom = clamp_studio_zoom(self.zoom * 1.25); }
                 ui.monospace(format!("{:.0}%", self.zoom * 100.0));
-                if ui.small_button("-").clicked() { self.zoom = (self.zoom / 1.25).clamp(1.0, 8.0); }
+                if ui.small_button("-").clicked() { self.zoom = clamp_studio_zoom(self.zoom / 1.25); }
             });
         });
         ui.separator();
 
         let avail = ui.available_size() - Vec2::new(0.0, 22.0);
         let (rect, resp) = ui.allocate_exact_size(avail.max(Vec2::new(220.0, 180.0)), Sense::click_and_drag());
+        if self.fit_requested {
+            self.zoom = compute_fit_zoom(rect.width(), rect.height(), ww, wh);
+            self.pan = Vec2::ZERO; self.fit_requested = false;
+        }
         let painter = ui.painter_at(rect);
         if resp.hovered() {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             if scroll.abs() > 0.5 {
-                self.zoom = (self.zoom * if scroll > 0.0 { 1.15 } else { 1.0 / 1.15 }).clamp(1.0, 8.0);
+                self.zoom = clamp_studio_zoom(self.zoom * if scroll > 0.0 { 1.15 } else { 1.0 / 1.15 });
             }
         }
         if resp.dragged_by(PointerButton::Middle) || resp.dragged_by(PointerButton::Secondary) {
@@ -118,7 +119,7 @@ impl HitboxEditorState {
             ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
         }
 
-        draw_checkerboard(&painter, rect);
+        draw_dark_checkerboard(&painter, rect);
         let origin = rect.center() + self.pan;
         let sprite_rect = Rect::from_min_size(Pos2::new(origin.x - px * self.zoom, origin.y - py * self.zoom), Vec2::new(ww * self.zoom, wh * self.zoom));
         if let Some(tex) = tex {
@@ -139,7 +140,7 @@ impl HitboxEditorState {
             self.interact_and_paint_hitbox(ui, &painter, rect, &resp, origin, obj, &mut res);
         }
         painter.rect_stroke(rect, Rounding::same(6.0), Stroke::new(1.2_f32, ui.visuals().widgets.noninteractive.bg_stroke.color));
-        ui.label(RichText::new("Rueda: zoom (100%–800%) · Clic central/derecho: pan · Arrastra interior (imán a ejes, Alt desactiva) o asas").small().weak());
+        ui.label(RichText::new("Rueda: zoom (10%–800%) · Clic central/derecho: pan · Arrastra interior (imán a ejes, Alt desactiva) o asas").small().weak());
         res
     }
 
@@ -284,18 +285,6 @@ fn handle_cursor(kind: HandleKind) -> CursorIcon {
     }
 }
 
-fn draw_checkerboard(painter: &Painter, rect: Rect) {
-    let (dark, light, step) = (Color32::from_rgb(22, 28, 25), Color32::from_rgb(30, 38, 34), 16.0_f32);
-    painter.rect_filled(rect, Rounding::same(6.0), dark);
-    for r in 0..(rect.height() / step).ceil() as usize {
-        for c in 0..(rect.width() / step).ceil() as usize {
-            if (r + c) % 2 == 0 {
-                painter.rect_filled(Rect::from_min_size(Pos2::new(rect.min.x + c as f32 * step, rect.min.y + r as f32 * step), Vec2::splat(step)), 0.0, light);
-            }
-        }
-    }
-}
-
 fn draw_pivot_axes(painter: &Painter, rect: Rect, origin: Pos2, (snap_x, snap_y): (bool, bool)) {
     let y_stroke = if snap_y { Stroke::new(2.2_f32, Color32::from_rgb(255, 198, 92)) } else { Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(230, 96, 96, 95)) };
     let x_stroke = if snap_x { Stroke::new(2.2_f32, Color32::from_rgb(122, 240, 178)) } else { Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(112, 198, 148, 95)) };
@@ -336,10 +325,14 @@ mod tests {
             spawn_on_start: true, tags: vec![],
             x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true,
             layer_order: 1, current_costume: 0, rotation_style: "all around".into(),
-            hitbox: Default::default(), hitboxes: vec![], costumes: vec![], animations: vec![], blocks: Default::default(), variables: Default::default(), nodes: vec![],
+            hitbox: Default::default(), hitboxes: vec![], costumes: vec![], animations: vec![],
+            rml_sprite: None, category_defs: vec![], blocks: Default::default(), variables: Default::default(), nodes: vec![],
         };
         obj.hitbox.shape = "none".into();
         auto_fit_hitbox(&mut obj, 64.0, 48.0);
         assert_eq!((obj.hitbox.shape.as_str(), obj.hitbox.width, obj.hitbox.height, obj.hitbox.offset_x, obj.hitbox.offset_y), ("box", 64.0, 48.0, 0.0, 0.0));
+        assert_eq!((crate::sprite_studio_canvas::MIN_STUDIO_ZOOM, crate::sprite_studio_canvas::MAX_STUDIO_ZOOM), (0.10, 8.0));
+        assert_eq!(clamp_studio_zoom(0.01), 0.10);
+        assert_eq!(clamp_studio_zoom(20.0), 8.0);
     }
 }

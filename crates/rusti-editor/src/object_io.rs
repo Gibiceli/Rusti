@@ -2,14 +2,6 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const PLACEHOLDER_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect x="6" y="6" width="52" height="52" rx="12" fill="#4f9d7b" stroke="#1f3a2e" stroke-width="3"/>
-  <circle cx="24" cy="28" r="4" fill="#ffffff"/>
-  <circle cx="40" cy="28" r="4" fill="#ffffff"/>
-  <path d="M22 40 Q32 48 42 40" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
-</svg>
-"##;
-
 pub fn sanitize_name(raw: &str) -> String {
     let trimmed = raw.trim();
     let cleaned: String = trimmed

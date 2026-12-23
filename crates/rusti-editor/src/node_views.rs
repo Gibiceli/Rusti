@@ -24,14 +24,24 @@ pub fn show_empty_object_view(ui: &mut Ui, obj: &SpriteDef) -> Option<ObjectActi
                         kind: NodeKind::Script,
                     });
                 }
-                if ui.add_enabled(!has_costume, egui::Button::new("+ Disfraz")).clicked() {
+                let sprite_btn = ui
+                    .add_enabled(!has_costume, egui::Button::new("+ Sprite"))
+                    .on_disabled_hover_text("Este objeto ya tiene su nodo Sprite único");
+                if sprite_btn.clicked() {
                     action = Some(ObjectAction::AddNode {
                         object_name: obj.name.clone(),
                         kind: NodeKind::Costume,
                     });
                 }
+                let hb_enabled = !obj.is_stage && !has_hitbox && !has_costume;
+                let hb_tip = if has_costume {
+                    "Las hitboxes de este objeto se editan en Sprite → Hitbox"
+                } else {
+                    "Stage no admite Hitbox"
+                };
                 if ui
-                    .add_enabled(!obj.is_stage && !has_hitbox, egui::Button::new("+ Hitbox"))
+                    .add_enabled(hb_enabled, egui::Button::new("+ Hitbox"))
+                    .on_disabled_hover_text(hb_tip)
                     .clicked()
                 {
                     action = Some(ObjectAction::AddNode {

@@ -96,7 +96,7 @@ pub fn finish_frame_interactions(
     let var_names: Vec<String> = canvas.available_variables.iter().map(|v| v.name.clone()).collect();
     if canvas.inline_inputs.show_active_editor(
         ctx, blocks, &var_names, &canvas.available_objects, &canvas.current_object_name,
-        &canvas.available_sounds, &canvas.available_costumes, &canvas.available_animations,
+        &canvas.available_sounds, &canvas.available_costumes, &canvas.available_animations, &canvas.available_sensors,
     ) {
         canvas.layout_cache.invalidate();
         modified = true;
@@ -165,6 +165,7 @@ pub fn finish_frame_interactions(
     if quick_add::show_quick_add_popup(
         ctx, &mut canvas.quick_add, catalog, blocks,
         &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
+        canvas.uses_rml_sprites,
     ) {
         if let Some(ref new_id) = canvas.selected_block_id {
             crate::searchable_dropdown::apply_context_defaults(new_id, blocks, &canvas.available_costumes, &canvas.available_animations);

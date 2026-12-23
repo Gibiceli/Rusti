@@ -1,11 +1,12 @@
-mod anim_editor; mod costume_manager; mod costume_persist; mod costume_pivot; mod costume_studio_ui; mod costume_visual_draw; mod costume_visual_editor; mod custom_blocks_io; mod edit_menu; mod editor_icons; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
+mod custom_blocks_io; mod edit_menu; mod editor_icons; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
 mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
-mod session_actions; mod strip_importer_modal; mod studio_history; mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
+mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
+mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
-#[cfg(test)] mod studio_tests;
+#[cfg(test)] mod v043_editor_tests;
 
 use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};
@@ -32,7 +33,7 @@ pub(crate) struct RustiEditorApp {
     pub dirty_state: ProjectDirtyState, pub pending_leave: Option<unsaved_session::PendingLeaveAction>,
     pub allow_close: bool, pub show_scene_in_studio: bool,
     pub viewport: StageViewport, pub catalog: BlockCatalog,
-    pub blocks_canvas: BlocksCanvas, pub costume_studio: costume_studio_ui::CostumeStudioState,
+    pub blocks_canvas: BlocksCanvas, pub sprite_studio: sprite_studio::SpriteStudioState,
     pub hitbox_editor: hitbox_editor::HitboxEditorState,
     pub sound_editor: sound_editor::SoundEditorState, pub sound_tree: sound_tree::SoundTreeState,
     pub selected_sound_key: Option<String>,
@@ -70,7 +71,7 @@ impl RustiEditorApp {
             project_path, work_session,
             dirty_state: ProjectDirtyState::default(), pending_leave: None, allow_close: false,
             show_scene_in_studio: false, viewport, catalog,
-            blocks_canvas: BlocksCanvas::default(), costume_studio: costume_studio_ui::CostumeStudioState::default(),
+            blocks_canvas: BlocksCanvas::default(), sprite_studio: sprite_studio::SpriteStudioState::default(),
             hitbox_editor: hitbox_editor::HitboxEditorState::default(),
             sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
             selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
@@ -98,17 +99,18 @@ impl RustiEditorApp {
         self.blocks_canvas.inspect_bubble = None; self.blocks_canvas.active_drag = None;
         self.blocks_canvas.context_menu = None; self.blocks_canvas.z_order.clear();
         self.blocks_canvas.dropped_positions.clear(); self.blocks_canvas.layout_cache.invalidate();
-        let Some(obj) = self.viewport.engine.project.objects.get(self.selected_idx) else {
+        if self.selected_idx >= self.viewport.engine.project.objects.len() {
             self.selected_node_id = None; self.active_script_file = None; self.active_script_blocks.clear();
             self.blocks_canvas.available_variables.clear(); self.blocks_canvas.available_objects.clear();
             self.blocks_canvas.available_costumes.clear(); self.blocks_canvas.available_animations.clear();
+            self.blocks_canvas.available_sensors.clear(); self.blocks_canvas.uses_rml_sprites = false;
             self.blocks_canvas.current_object_name.clear(); return;
-        };
+        }
         self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
         self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
         self.blocks_canvas.available_sounds = sound_io::collect_sound_keys(&self.viewport.engine.project.sounds);
-        self.blocks_canvas.available_costumes = obj.costumes.iter().map(|c| c.name.clone()).collect();
-        self.blocks_canvas.available_animations = obj.animations.iter().map(|a| a.name.clone()).collect();
+        self.sync_blocks_sprite_context(self.selected_idx);
+        let obj = &self.viewport.engine.project.objects[self.selected_idx];
         self.blocks_canvas.available_custom_blocks = custom_blocks_io::collect_custom_blocks_for_object(obj);
         self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
         self.blocks_canvas.current_object_name = obj.name.clone();
@@ -153,7 +155,7 @@ impl RustiEditorApp {
             Ok(proj) => {
                 if project_changed {
                     self.history.clear_all(); self.pending_edits.clear(); self.script_cameras.clear();
-                    self.active_script_cam_key = None; self.dirty_state.clear_and_cleanup();
+                    self.active_script_cam_key = None; self.dirty_state.clear_and_cleanup(); self.sprite_studio.tex_cache.clear();
                 }
                 self.selected_idx = prev_name.and_then(|n| proj.objects.iter().position(|o| o.name == n))
                     .or_else(|| proj.objects.iter().position(|o| !o.is_stage)).unwrap_or(0);
@@ -178,7 +180,7 @@ impl RustiEditorApp {
                 self.selected_idx = object_idx; self.selected_node_id = Some(node_id); self.selected_sound_key = None;
                 let kind = self.current_selected_node().map(|n| n.kind);
                 if kind == Some(NodeKind::Hitbox) { self.scroll_to_hitbox = true; }
-                if kind == Some(NodeKind::Costume) { self.costume_studio.anim.exit_anim_preview(); }
+                if kind == Some(NodeKind::Costume) { self.sprite_studio.reset_for_object_switch(); }
                 self.sync_active_script(false); return;
             }
             _ => {}
@@ -286,7 +288,7 @@ impl eframe::App for RustiEditorApp {
             let obj_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
             match (&obj_name, &selected_node) {
                 (Some(name), Some(node)) if node.kind == NodeKind::Script => { self.handle_script_canvas_frame(ui, name, node, drag_obj, drop_obj); }
-                (Some(_), Some(node)) if node.kind == NodeKind::Costume => { self.handle_costume_studio_frame(ui, self.selected_idx, &node.name); }
+                (Some(_), Some(node)) if node.kind == NodeKind::Costume => { self.handle_sprite_studio_frame(ui, self.selected_idx, &node.name); }
                 (Some(_), Some(node)) if node.kind == NodeKind::Hitbox => {
                     let si = self.selected_idx; let ci = self.viewport.engine.project.objects[si].current_costume;
                     let tex = self.viewport.costume_texture(si, ci).cloned();

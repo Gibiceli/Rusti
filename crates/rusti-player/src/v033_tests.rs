@@ -27,7 +27,7 @@ fn make_sprite(name: &str, costumes: Vec<CostumeRef>, blocks_json: Value) -> Spr
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
-        costumes, animations: Vec::new(),
+        costumes, animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(),
         blocks: parse_blocks(&blocks_json),
         nodes: Vec::new(),
     }

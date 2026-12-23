@@ -53,15 +53,16 @@ impl RustiEditorApp {
             self.status = "Sin cambios pendientes por guardar".to_string();
             return true;
         }
-        let had_staged = !self.dirty_state.staged_files.is_empty();
         if let Err(e) = self.flush_memory_to_work_dir() {
             self.status = e;
             return false;
         }
         match self.work_session.save_to_current() {
             Ok(()) => {
+                if let Some(ref s) = self.work_session.saved_path {
+                    let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(s, &self.viewport.engine.project.objects);
+                }
                 self.dirty_state.dirty = false;
-                if had_staged { self.viewport.reload_textures_now(ctx); }
                 self.viewport.sync_all_previews_when_stopped();
                 if let Some(ref s) = self.work_session.saved_path {
                     self.last_sig = compute_folder_signature(s);
@@ -84,16 +85,15 @@ impl RustiEditorApp {
         else {
             return false;
         };
-        let had_staged = !self.dirty_state.staged_files.is_empty();
         if let Err(e) = self.flush_memory_to_work_dir() {
             self.status = e;
             return false;
         }
         match self.work_session.save_as(&target) {
             Ok(name) => {
+                let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(&target, &self.viewport.engine.project.objects);
                 self.dirty_state.dirty = false;
                 self.viewport.engine.project.name = name.clone();
-                if had_staged { self.viewport.reload_textures_now(ctx); }
                 self.viewport.sync_all_previews_when_stopped();
                 self.last_sig = compute_folder_signature(&target);
                 self.status = format!("✓ Guardado como: {}", name);

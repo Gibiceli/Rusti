@@ -54,7 +54,7 @@ fn make_anim_engine(blocks: Value) -> RustiEngine {
             loop_mode: AnimLoopMode::Loop,
             frames: vec![AnimFrameRef::Costume(0), AnimFrameRef::Costume(1), AnimFrameRef::Costume(2)],
         }],
-        blocks: make_blocks(blocks),
+        rml_sprite: None, category_defs: Vec::new(), blocks: make_blocks(blocks),
         nodes: Vec::new(),
     };
     let proj = RustiProject {

@@ -27,7 +27,7 @@ fn make_sprite(name: &str, is_stage: bool, vars: HashMap<String, Value>, blocks:
         current_costume: 0,
         rotation_style: "all around".to_string(),
         variables: vars,
-        costumes: Vec::new(), animations: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(),
         blocks: parse_blocks(&blocks),
         nodes: Vec::new(),
     }

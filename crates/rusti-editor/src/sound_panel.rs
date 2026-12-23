@@ -118,7 +118,6 @@ impl RustiEditorApp {
         if !self.dirty_state.dirty_objects.is_empty()
             || !self.dirty_state.dirty_scripts.is_empty()
             || self.dirty_state.dirty_settings.is_some()
-            || !self.dirty_state.staged_files.is_empty()
         {
             if let Err(e) = self.flush_memory_to_work_dir() {
                 self.status = e;

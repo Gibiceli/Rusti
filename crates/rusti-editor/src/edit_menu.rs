@@ -1,6 +1,6 @@
 use crate::history::{encode_script_snapshot, HistoryScope};
 use crate::RustiEditorApp;
-use eframe::egui::{self, Button, Key, Pos2, Ui};
+use eframe::egui::{self, Button, Key, Modifiers, Pos2, Ui};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
 use rusti_player::project::BlockDef;
 use rusti_player::NodeKind;
@@ -161,11 +161,11 @@ impl RustiEditorApp {
         ui.menu_button("✏ Edición", |ui| {
             ui.set_min_width(235.0);
             if ui.add_enabled(can_undo, Button::new(&undo_lbl).shortcut_text("Ctrl+Z")).clicked() {
-                self.perform_undo_or_redo(true);
+                self.perform_undo_or_redo(ui.ctx(), true);
                 ui.close_menu();
             }
             if ui.add_enabled(can_redo, Button::new(&redo_lbl).shortcut_text("Ctrl+Y")).clicked() {
-                self.perform_undo_or_redo(false);
+                self.perform_undo_or_redo(ui.ctx(), false);
                 ui.close_menu();
             }
             if is_script_panel {
@@ -196,29 +196,33 @@ impl RustiEditorApp {
             self.save_project_interactive(ctx);
             return;
         }
-        if ctx.wants_keyboard_input() || self.blocks_canvas.inline_inputs.is_editing() {
+        if ctx.wants_keyboard_input()
+            || self.blocks_canvas.inline_inputs.is_editing()
+            || self.sprite_studio.pending_delete_cat.is_some()
+        {
             return;
         }
         let is_script = self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Script);
         let (mut do_undo, mut do_redo, mut do_dup, mut do_del) = (false, false, false, false);
-        ctx.input(|i| {
-            let cmd = i.modifiers.ctrl || i.modifiers.command;
-            if cmd && i.modifiers.shift && i.key_pressed(Key::Z) {
+        ctx.input_mut(|i| {
+            let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;
+            let ctrl_shift = Modifiers::CTRL | Modifiers::SHIFT;
+            if i.consume_key(cmd_shift, Key::Z) || i.consume_key(ctrl_shift, Key::Z) {
                 do_redo = true;
-            } else if cmd && !i.modifiers.shift && i.key_pressed(Key::Y) {
+            } else if i.consume_key(Modifiers::COMMAND, Key::Y) || i.consume_key(Modifiers::CTRL, Key::Y) {
                 do_redo = true;
-            } else if cmd && !i.modifiers.shift && i.key_pressed(Key::Z) {
+            } else if i.consume_key(Modifiers::COMMAND, Key::Z) || i.consume_key(Modifiers::CTRL, Key::Z) {
                 do_undo = true;
-            } else if is_script && cmd && !i.modifiers.shift && i.key_pressed(Key::D) {
+            } else if is_script && (i.consume_key(Modifiers::COMMAND, Key::D) || i.consume_key(Modifiers::CTRL, Key::D)) {
                 do_dup = true;
-            } else if is_script && !cmd && i.key_pressed(Key::Delete) {
+            } else if is_script && i.consume_key(Modifiers::NONE, Key::Delete) {
                 do_del = true;
             }
         });
         if do_undo {
-            self.perform_undo_or_redo(true);
+            self.perform_undo_or_redo(ctx, true);
         } else if do_redo {
-            self.perform_undo_or_redo(false);
+            self.perform_undo_or_redo(ctx, false);
         } else if do_dup {
             self.perform_script_selection_op(true);
         } else if do_del {

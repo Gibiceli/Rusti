@@ -89,7 +89,7 @@ mod tests {
                 tags: Vec::new(), hitbox: Default::default(), hitboxes: Vec::new(),
                 x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true, layer_order: 1,
                 current_costume: 0, rotation_style: "all around".into(), variables: Default::default(),
-                costumes: Vec::new(), animations: Vec::new(),
+                costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(),
                 blocks: rusti_player::project::parse_blocks(&blocks), nodes: Vec::new(),
             }],
             tilemaps: Vec::new(),

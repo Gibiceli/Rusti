@@ -9,6 +9,7 @@ use std::path::Path;
 #[serde(rename_all = "lowercase")]
 pub enum NodeKind {
     Script,
+    #[serde(alias = "sprite")]
     Costume,
     Hitbox,
     Sound,
@@ -44,7 +45,7 @@ pub fn infer_legacy_nodes(has_costumes: bool, has_hitbox: bool) -> Vec<NodeDef> 
         nodes.push(NodeDef {
             id: "costume_main".to_string(),
             kind: NodeKind::Costume,
-            name: "Disfraz".to_string(),
+            name: "Sprite".to_string(),
             file: None,
         });
     }

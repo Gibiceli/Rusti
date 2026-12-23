@@ -5,7 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use crate::project_types::{
-    BlockDef, CostumeRef, HitboxConfig, NamedHitbox, ProjectSettings, RustiProject, SpriteDef,
+    BlockDef, CategoryCollisionDef, CostumeRef, HitboxConfig, NamedHitbox, ProjectSettings,
+    RustiProject, SpriteDef,
 };
 pub use crate::tilemap::{TileLayer, TilePaletteEntry, TilemapData};
 
@@ -117,57 +118,41 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
         }
     }
 
-    let mut costumes = Vec::new();
-    if let Some(arr) = obj.get("costumes").and_then(|v| v.as_array()) {
-        for c in arr {
-            let file = c.get("file").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let c_name = c.get("name").and_then(|v| v.as_str()).unwrap_or("costume").to_string();
-            let data_format = c
-                .get("dataFormat")
-                .and_then(|v| v.as_str())
-                .unwrap_or("svg")
-                .to_lowercase();
-            let bitmap_resolution = c
-                .get("bitmapResolution")
-                .and_then(|v| v.as_f64())
-                .unwrap_or(1.0)
-                .max(0.5) as f32;
-            let has_rotation_center =
-                c.get("rotationCenterX").is_some() && c.get("rotationCenterY").is_some();
-            let rotation_center_x =
-                c.get("rotationCenterX").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-            let rotation_center_y =
-                c.get("rotationCenterY").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-            let full_path = dir.join(&file);
-            let logical_size = crate::costume_metrics::probe_costume_logical_size(
-                &full_path,
-                &data_format,
-                bitmap_resolution,
-            );
-            let nine_slice = CostumeRef::parse_nine_slice(c);
-            let svg_scale = CostumeRef::parse_svg_scale(c);
-            costumes.push(CostumeRef {
-                name: c_name,
-                data_format,
-                full_path,
-                file,
-                rotation_center_x,
-                rotation_center_y,
-                has_rotation_center,
-                bitmap_resolution,
-                logical_size,
-                nine_slice,
-                svg_scale,
-            });
+    let rml_path = dir.join("sprite.rml");
+    let (mut hitbox, mut hitboxes) = (hitbox, hitboxes);
+    let (current_costume, costumes, animations, rml_sprite, category_defs) = if rml_path.is_file() {
+        let raw_rml = fs::read_to_string(&rml_path).map_err(|e| format!("No se pudo leer '{}': {}", rml_path.display(), e))?;
+        let parsed = crate::rml::parse_rml(&raw_rml).map_err(|e| format!("Error en '{}': {}", rml_path.display(), e))?;
+        let loaded = crate::rml_bridge::build_from_rml(dir, &parsed);
+        hitbox = loaded.initial_hitbox;
+        hitboxes = loaded.initial_hitboxes;
+        (loaded.initial_costume, loaded.costumes, loaded.animations, Some(parsed), loaded.category_defs)
+    } else {
+        let mut costumes = Vec::new();
+        if let Some(arr) = obj.get("costumes").and_then(|v| v.as_array()) {
+            for c in arr {
+                let file = c.get("file").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let c_name = c.get("name").and_then(|v| v.as_str()).unwrap_or("costume").to_string();
+                let data_format = c.get("dataFormat").and_then(|v| v.as_str()).unwrap_or("svg").to_lowercase();
+                let bitmap_resolution = c.get("bitmapResolution").and_then(|v| v.as_f64()).unwrap_or(1.0).max(0.5) as f32;
+                let has_rotation_center = c.get("rotationCenterX").is_some() && c.get("rotationCenterY").is_some();
+                let rotation_center_x = c.get("rotationCenterX").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                let rotation_center_y = c.get("rotationCenterY").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+                let full_path = dir.join(&file);
+                let logical_size = crate::costume_metrics::probe_costume_logical_size(&full_path, &data_format, bitmap_resolution);
+                costumes.push(CostumeRef {
+                    name: c_name, data_format, full_path, file, rotation_center_x, rotation_center_y,
+                    has_rotation_center, bitmap_resolution, logical_size,
+                    nine_slice: CostumeRef::parse_nine_slice(c), svg_scale: CostumeRef::parse_svg_scale(c),
+                });
+            }
         }
-    }
-
-    let animations: Vec<crate::animation::AnimationDef> = obj
-        .get("animations")
-        .and_then(|v| serde_json::from_value(v.clone()).ok())
-        .unwrap_or_default();
-
-    let nodes = parse_nodes_or_infer(&obj, !costumes.is_empty(), hitbox.shape != "none");
+        let animations: Vec<crate::animation::AnimationDef> = obj.get("animations")
+            .and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+        (current_costume, costumes, animations, None, Vec::new())
+    };
+    let has_rml = rml_sprite.is_some();
+    let nodes = parse_nodes_or_infer(&obj, has_rml || !costumes.is_empty(), !has_rml && hitbox.shape != "none");
 
     let blocks_path = dir.join("blocks.json");
     let mut blocks = if blocks_path.is_file() {
@@ -179,26 +164,9 @@ fn parse_sprite(dir: &Path) -> Result<SpriteDef, String> {
     load_and_merge_extra_scripts(dir, &nodes, &mut blocks)?;
 
     Ok(SpriteDef {
-        name,
-        is_stage,
-        folder,
-        spawn_on_start,
-        tags,
-        hitbox,
-        hitboxes,
-        x,
-        y,
-        size,
-        direction,
-        visible,
-        layer_order,
-        current_costume,
-        rotation_style,
-        variables,
-        costumes,
-        animations,
-        blocks,
-        nodes,
+        name, is_stage, folder, spawn_on_start, tags, hitbox, hitboxes, x, y, size, direction,
+        visible, layer_order, current_costume, rotation_style, variables, costumes, animations,
+        rml_sprite, category_defs, blocks, nodes,
     })
 }
 

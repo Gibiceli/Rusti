@@ -26,7 +26,7 @@ fn make_visual_engine(blocks_json: serde_json::Value) -> RustiEngine {
         tags: Vec::new(), hitbox: crate::HitboxConfig::default(), hitboxes: Vec::new(),
         x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true, layer_order: 1,
         current_costume: 0, rotation_style: "all around".into(), variables: HashMap::new(),
-        costumes: Vec::new(), animations: Vec::new(), blocks, nodes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(), blocks, nodes: Vec::new(),
     };
     RustiEngine::from_project(crate::RustiProject {
         name: "TestVisuals".into(), root_path: Path::new(".").to_path_buf(),

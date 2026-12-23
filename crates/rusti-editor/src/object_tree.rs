@@ -308,7 +308,8 @@ mod tests {
             spawn_on_start: true, tags: vec![],
             x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true,
             layer_order: 0, current_costume: 0, rotation_style: "all around".into(),
-            hitbox: Default::default(), hitboxes: vec![], costumes: vec![], animations: vec![], blocks: Default::default(),
+            hitbox: Default::default(), hitboxes: vec![], costumes: vec![], animations: vec![],
+            rml_sprite: None, category_defs: vec![], blocks: Default::default(),
             variables: Default::default(),
             nodes: vec![NodeDef {
                 id: "s1".into(), kind: NodeKind::Script, name: "MovimientoMuyLargo_".repeat(8), file: Some("blocks.json".into()),

@@ -4,9 +4,9 @@ use crate::history::{
 };
 use crate::inspector::InspectorEditResult;
 use crate::object_io::find_object_dir;
-use crate::studio_history::CostumeStudioSnapshot;
+use crate::sprite_rml_io::{sync_object_from_rml_in_memory, write_rml_to_dir};
 use crate::RustiEditorApp;
-use eframe::egui::{TextureHandle, Ui};
+use eframe::egui::{self, TextureHandle, Ui};
 use rusti_player::project::HitboxConfig;
 use rusti_player::{NodeDef, NodeKind};
 use std::path::PathBuf;
@@ -44,7 +44,7 @@ impl RustiEditorApp {
                     .unwrap_or_else(|| "Script".to_string()),
                 HistoryScope::Hitbox(name) => format!("Hitbox ({})", name),
                 HistoryScope::Inspector(name) => format!("Inspector ({})", name),
-                HistoryScope::Costume(name) => format!("Disfraz ({})", name),
+                HistoryScope::Costume(name) => format!("Sprite ({})", name),
             };
             return Some((ov.clone(), label));
         }
@@ -182,7 +182,7 @@ impl RustiEditorApp {
         }
     }
 
-    pub fn perform_undo_or_redo(&mut self, is_undo: bool) {
+    pub fn perform_undo_or_redo(&mut self, ctx: &egui::Context, is_undo: bool) {
         let Some((scope, label)) = self.active_history_scope_and_label() else { return };
         let verb = if is_undo { "Deshecho" } else { "Rehecho" };
         match &scope {
@@ -205,6 +205,7 @@ impl RustiEditorApp {
                 self.blocks_canvas.layout_cache.invalidate();
                 self.refresh_selected_merged_blocks();
                 self.status = format!("{}: {} (sin guardar)", verb, label);
+                ctx.request_repaint();
             }
             HistoryScope::Hitbox(obj_name) => {
                 let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
@@ -215,6 +216,7 @@ impl RustiEditorApp {
                 self.dirty_state.mark_object_dirty(obj_name);
                 self.viewport.sync_object_preview(idx);
                 self.status = format!("{}: {} (sin guardar)", verb, label);
+                ctx.request_repaint();
             }
             HistoryScope::Inspector(obj_name) => {
                 let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
@@ -225,22 +227,26 @@ impl RustiEditorApp {
                 self.dirty_state.mark_object_dirty(obj_name);
                 self.viewport.sync_object_preview(idx);
                 self.status = format!("{}: {} (sin guardar)", verb, label);
+                ctx.request_repaint();
             }
             HistoryScope::Costume(obj_name) => {
                 let Some(idx) = self.viewport.engine.project.objects.iter().position(|o| &o.name == obj_name) else { return };
-                let cur_snap = CostumeStudioSnapshot::from_sprite(&self.viewport.engine.project.objects[idx]);
-                let target = if is_undo { self.history.undo(&scope, HistorySnapshot::Costume(cur_snap)) } else { self.history.redo(&scope, HistorySnapshot::Costume(cur_snap)) };
-                let Some(HistorySnapshot::Costume(snap)) = target else { return };
-                let scale_changed = self.viewport.engine.project.objects[idx].costumes.iter().map(|c| c.svg_scale).collect::<Vec<_>>()
-                    != snap.costumes.iter().map(|c| c.svg_scale).collect::<Vec<_>>();
-                snap.apply_to(&mut self.viewport.engine.project.objects[idx]);
+                let Some(cur_rml) = self.viewport.engine.project.objects[idx].rml_sprite.clone() else { return };
+                let target = if is_undo { self.history.undo(&scope, HistorySnapshot::SpriteRml(cur_rml.clone())) } else { self.history.redo(&scope, HistorySnapshot::SpriteRml(cur_rml.clone())) };
+                let Some(HistorySnapshot::SpriteRml(rml)) = target else { return };
+                let need_tex = cur_rml.all_frame_paths() != rml.all_frame_paths()
+                    || cur_rml.settings.svg_scale != rml.settings.svg_scale
+                    || cur_rml.settings.smooth != rml.settings.smooth;
+                self.viewport.engine.project.objects[idx].rml_sprite = Some(rml.clone());
+                sync_object_from_rml_in_memory(&self.project_path, &mut self.viewport.engine.project.objects[idx]);
+                let _ = write_rml_to_dir(&self.project_path, &self.viewport.engine.project.objects[idx]);
                 self.dirty_state.mark_object_dirty(obj_name);
-                if scale_changed { self.viewport.invalidate_textures(); }
-                self.viewport.sync_object_preview(idx);
-                let o = &self.viewport.engine.project.objects[idx];
-                self.blocks_canvas.available_costumes = o.costumes.iter().map(|c| c.name.clone()).collect();
-                self.blocks_canvas.available_animations = o.animations.iter().map(|a| a.name.clone()).collect();
+                if need_tex { self.viewport.reload_object_textures_now(ctx, idx); }
+                else { self.viewport.sync_object_preview(idx); }
+                self.sprite_studio.sync_after_history(obj_name, &rml);
+                self.sync_blocks_sprite_context(idx);
                 self.status = format!("{}: {} (sin guardar)", verb, label);
+                ctx.request_repaint();
             }
         }
     }
