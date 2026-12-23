@@ -22,3 +22,9 @@ toml = "0.8"
 thiserror = "2.0"
 uuid = { version = "1.11", features = ["v4", "serde"] }
 
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
