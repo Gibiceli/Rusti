@@ -48,8 +48,9 @@ fn push_instance_to_batch(
     if sp.anim.active_atlas_frame.is_none() && (sp.nine_slice.is_some() || m.has_nine_slice) {
         let cref = assets.project.objects.get(sp.template_idx).and_then(|d| d.costumes.get(sp.current_costume));
         if let Some(slice) = resolve_instance_nineslice(sp, cref).filter(|s| s.is_active()) {
+            let (piv_x, piv_y) = sp.active_pivot.unwrap_or((m.pivot_x, m.pivot_y));
             let verts = build_nineslice_instance_verts(
-                m.world_w, m.world_h, m.pivot_x, m.pivot_y, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
+                m.world_w, m.world_h, piv_x, piv_y, sp.size_pct, sp.scale_x, sp.scale_y, flip_x_lr,
                 slice, screen_pos.x, screen_pos.y, angle_rad, view.cam_scale, view.base_scale,
             );
             batch.push_verts_4f(
@@ -248,7 +249,8 @@ pub fn render_scene_batched(
             push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
         }
         let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
-        if surf_pass.is_none() && batch_list.is_empty() { return stats; }
+        let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear());
+        if surf_pass.is_none() && batch_list.is_empty() && !has_gl_pending { return stats; }
         if assets.gl_cache.lock().is_ok_and(|c| c.failed) {
             if !batch_list.is_empty() { emit_egui_fallback(painter, &batch_list, &scratch.font_keys, assets); }
             return stats;
@@ -276,14 +278,14 @@ pub fn render_scene_batched(
             if let Some(ref pass) = surf_pass {
                 execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache);
             }
-            let Ok(batch_list) = batch_arc.lock() else { return };
-            if batch_list.is_empty() { return; }
             let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else {
                 return;
             };
             sc.flush_pending_clear(gl);
             tc.flush_pending_clear(gl);
             surfs.flush_pending_clear(gl);
+            let Ok(batch_list) = batch_arc.lock() else { return };
+            if batch_list.is_empty() { return; }
             let vp = info.viewport;
             let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
             if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {

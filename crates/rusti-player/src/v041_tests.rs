@@ -35,7 +35,7 @@ fn make_sprite(name: &str, costumes: Vec<CostumeRef>, animations: Vec<AnimationD
         rotation_style: "all around".to_string(),
         variables: HashMap::new(),
         costumes,
-        animations,
+        animations, rml_sprite: None, category_defs: Vec::new(),
         blocks: parse_blocks(&blocks),
         nodes: Vec::new(),
     }

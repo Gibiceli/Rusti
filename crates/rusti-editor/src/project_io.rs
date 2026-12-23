@@ -54,6 +54,7 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
         for d in dirs {
             let name = d.file_name().and_then(|n| n.to_str()).unwrap_or("");
             hash_file(&d.join("object.json"), &format!("{}/obj", name));
+            hash_file(&d.join("sprite.rml"), &format!("{}/rml", name));
             hash_file(&d.join("blocks.json"), &format!("{}/blk", name));
             let sdir = d.join("scripts");
             if let Ok(sentries) = fs::read_dir(&sdir) {

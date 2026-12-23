@@ -161,7 +161,7 @@ fn ui_generated_blocks_execute_directly_in_rusti_engine() {
         tags: Vec::new(), hitbox: HitboxConfig::default(), hitboxes: Vec::new(),
         x: 0.0, y: 0.0, size: 100.0, direction: 90.0, visible: true, layer_order: 1,
         current_costume: 0, rotation_style: "all around".into(),
-        variables: HashMap::new(), costumes: Vec::new(), animations: Vec::new(), blocks, nodes: Vec::new(),
+        variables: HashMap::new(), costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(), blocks, nodes: Vec::new(),
     };
     let mut eng = RustiEngine::from_project(RustiProject {
         name: "TestProcUI".into(), root_path: Path::new(".").to_path_buf(),

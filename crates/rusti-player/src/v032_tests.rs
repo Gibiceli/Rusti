@@ -38,7 +38,7 @@ fn make_engine(blocks: Value) -> RustiEngine {
         hitboxes: Vec::new(), x: 0.0, y: 0.0, size: 100.0, direction: 90.0,
         visible: true, layer_order: 5, current_costume: 0,
         rotation_style: "all around".to_string(), variables: HashMap::new(),
-        costumes: Vec::new(), animations: Vec::new(), blocks: make_blocks(blocks), nodes: Vec::new(),
+        costumes: Vec::new(), animations: Vec::new(), rml_sprite: None, category_defs: Vec::new(), blocks: make_blocks(blocks), nodes: Vec::new(),
     };
     let proj = RustiProject {
         name: "v032".to_string(), root_path: Path::new(".").to_path_buf(),

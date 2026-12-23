@@ -1,6 +1,6 @@
 use crate::animation::{AnimState, AnimationDef};
 use crate::bytecode::VarStore;
-use crate::project::{BlockDef, CostumeRef, HitboxConfig, NamedHitbox, SpriteDef};
+use crate::project::{BlockDef, CategoryCollisionDef, CostumeRef, HitboxConfig, NamedHitbox, SpriteDef};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -12,6 +12,7 @@ pub struct ObjectTemplate {
     pub visible: bool, pub depth: i32, pub current_costume: usize, pub rotation_style: String,
     pub tags: Vec<String>, pub variables: HashMap<String, Value>,
     pub costumes: Vec<CostumeRef>, pub animations: Vec<AnimationDef>, pub blocks: HashMap<String, BlockDef>,
+    pub uses_rml: bool, pub category_defs: Vec<CategoryCollisionDef>,
 }
 
 impl ObjectTemplate {
@@ -25,6 +26,7 @@ impl ObjectTemplate {
             current_costume: def.current_costume, rotation_style: def.rotation_style.clone(),
             tags: def.tags.clone(), variables: def.variables.clone(),
             costumes: def.costumes.clone(), animations: def.animations.clone(), blocks: def.blocks.clone(),
+            uses_rml: def.rml_sprite.is_some(), category_defs: def.category_defs.clone(),
         }
     }
 }
@@ -33,6 +35,7 @@ impl ObjectTemplate {
 pub struct Instance {
     pub id: u64, pub template_idx: usize, pub template_name: String, pub is_stage: bool,
     pub hitbox: HitboxConfig, pub hitbox_enabled: bool, pub hitboxes: Vec<NamedHitbox>,
+    pub active_pivot: Option<(f32, f32)>,
     pub x: f32, pub y: f32, pub direction: f32, pub size_pct: f32, pub visible: bool, pub depth: i32,
     pub alpha: f32, pub scale_x: f32, pub scale_y: f32, pub blend_mode: crate::draw_2d::BlendMode,
     pub tint: [f32; 3], pub flash_color: [f32; 3], pub flash_amount: f32, pub flash_timer: f32, pub flash_duration: f32,
@@ -45,10 +48,10 @@ pub struct Instance {
 
 impl Instance {
     pub fn from_template(id: u64, tpl: &ObjectTemplate, x: f32, y: f32) -> Self {
-        Self {
+        let mut inst = Self {
             id, template_idx: tpl.template_idx, template_name: tpl.name.clone(),
             is_stage: tpl.is_stage, hitbox: tpl.hitbox.clone(), hitbox_enabled: true,
-            hitboxes: tpl.hitboxes.clone(), x, y, direction: tpl.direction,
+            hitboxes: tpl.hitboxes.clone(), active_pivot: None, x, y, direction: tpl.direction,
             size_pct: tpl.size_pct, visible: tpl.visible, depth: tpl.depth,
             alpha: 1.0, scale_x: 1.0, scale_y: 1.0, blend_mode: crate::draw_2d::BlendMode::Normal, tint: [1.0, 1.0, 1.0],
             flash_color: [1.0, 1.0, 1.0], flash_amount: 0.0, flash_timer: 0.0, flash_duration: 0.0,
@@ -58,7 +61,25 @@ impl Instance {
             inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
             last_event_data: Value::Null, last_event_return: Value::Null,
             last_move_collided: false, last_raycast: None,
+        };
+        if tpl.uses_rml {
+            if let Some(cd) = tpl.category_defs.iter().find(|c| c.name.eq_ignore_ascii_case("default")).or_else(|| tpl.category_defs.first()) {
+                inst.active_pivot = Some(cd.pivot);
+                inst.hitbox = cd.hitbox.clone();
+                inst.hitboxes = cd.sensors.clone();
+                inst.anim.current_anim = Some(cd.name.clone());
+                if let Some(anim) = tpl.animations.iter().find(|a| a.name.eq_ignore_ascii_case(&cd.name)) {
+                    if let Some(crate::animation::AnimFrameRef::Costume(ci)) = anim.frames.first() {
+                        inst.current_costume = *ci;
+                    }
+                }
+            } else {
+                inst.hitbox = HitboxConfig::default();
+                inst.hitboxes.clear();
+                inst.current_costume = 0;
+            }
         }
+        inst
     }
 
     pub fn add_tag(&mut self, tag: &str) {

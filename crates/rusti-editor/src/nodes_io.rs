@@ -1,4 +1,4 @@
-use crate::object_io::{find_object_dir, PLACEHOLDER_SVG};
+use crate::object_io::find_object_dir;
 use rusti_player::nodes::{parse_nodes_or_infer, NodeDef, NodeKind};
 use rusti_player::project::{parse_blocks, BlockDef};
 use serde_json::{json, Value};
@@ -151,39 +151,31 @@ pub fn add_node(project_root: &Path, object_name: &str, kind: NodeKind) -> Resul
         }
         NodeKind::Costume => {
             if nodes.iter().any(|n| n.kind == NodeKind::Costume) {
-                return Err("Este objeto ya tiene un nodo Disfraz".to_string());
+                return Err("Este objeto ya tiene su nodo Sprite único".to_string());
             }
-            let costumes_dir = dir.join("costumes");
-            fs::create_dir_all(&costumes_dir)
-                .map_err(|e| format!("Error creando costumes/: {}", e))?;
-            let needs_costume = val
-                .get("costumes")
-                .and_then(|v| v.as_array())
-                .map(|a| a.is_empty())
-                .unwrap_or(true);
-            if needs_costume {
-                fs::write(costumes_dir.join("costume1.svg"), PLACEHOLDER_SVG)
-                    .map_err(|e| format!("Error creando costume1.svg: {}", e))?;
-                if let Some(map) = val.as_object_mut() {
-                    map.insert(
-                        "costumes".to_string(),
-                        json!([{
-                            "name": "costume1", "dataFormat": "svg", "file": "costumes/costume1.svg",
-                            "bitmapResolution": 1, "rotationCenterX": 32, "rotationCenterY": 32
-                        }]),
-                    );
-                    map.insert("currentCostume".to_string(), json!(0));
-                }
+            let rml_path = dir.join("sprite.rml");
+            if !rml_path.is_file() {
+                let empty = rusti_player::rml::serialize_rml(&rusti_player::rml::RmlSprite::empty());
+                fs::write(&rml_path, empty)
+                    .map_err(|e| format!("Error creando sprite.rml: {}", e))?;
+            }
+            if let Some(map) = val.as_object_mut() {
+                map.insert("costumes".to_string(), json!([]));
+                map.insert("animations".to_string(), json!([]));
+                map.insert("currentCostume".to_string(), json!(0));
             }
             NodeDef {
                 id: unique_node_id(&nodes, "costume_main"),
                 kind: NodeKind::Costume,
-                name: unique_node_name(&nodes, "Disfraz"),
+                name: unique_node_name(&nodes, "Sprite"),
                 file: None,
             }
         }
         NodeKind::Hitbox => {
             if is_stage { return Err("Stage no admite Hitbox".to_string()); }
+            if nodes.iter().any(|n| n.kind == NodeKind::Costume) {
+                return Err("Las hitboxes de este objeto se editan en Sprite → Hitbox".to_string());
+            }
             let has_any = nodes.iter().any(|n| n.kind == NodeKind::Hitbox);
             if !has_any {
                 if let Some(map) = val.as_object_mut() {
@@ -312,8 +304,11 @@ pub fn delete_node(project_root: &Path, object_name: &str, node_id: &str) -> Res
             }
         }
         NodeKind::Costume => {
+            let rml_path = dir.join("sprite.rml");
+            if rml_path.is_file() { let _ = fs::remove_file(rml_path); }
             if let Some(map) = val.as_object_mut() {
                 map.insert("costumes".to_string(), json!([]));
+                map.insert("animations".to_string(), json!([]));
                 map.insert("currentCostume".to_string(), json!(0));
             }
         }

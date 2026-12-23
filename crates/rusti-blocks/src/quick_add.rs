@@ -47,6 +47,15 @@ impl QuickAddState {
 /// Filtra `catalog.blocks` para Quick Add: excluye `hidden: true`,
 /// busca por subcadena en etiqueta, opcode y nombre de categoría, y ordena por relevancia.
 pub fn filter_catalog_blocks<'a>(catalog: &'a BlockCatalog, query: &str) -> Vec<&'a BlockSpec> {
+    filter_catalog_blocks_with_context(catalog, query, false)
+}
+
+/// Filtra `catalog.blocks` aplicando también el contexto `.rml` (oculta bloques de disfraz legacy).
+pub fn filter_catalog_blocks_with_context<'a>(
+    catalog: &'a BlockCatalog,
+    query: &str,
+    hide_legacy_costume: bool,
+) -> Vec<&'a BlockSpec> {
     let q = query.trim().to_lowercase();
     let tokens: Vec<&str> = q.split_whitespace().collect();
     let cat_names: HashMap<&str, String> = catalog
@@ -58,7 +67,7 @@ pub fn filter_catalog_blocks<'a>(catalog: &'a BlockCatalog, query: &str) -> Vec<
     let mut ranked: Vec<(u8, &BlockSpec)> = catalog
         .blocks
         .iter()
-        .filter(|b| !b.hidden)
+        .filter(|b| !b.hidden && !(hide_legacy_costume && crate::searchable_dropdown::is_legacy_costume_opcode(&b.opcode)))
         .filter_map(|b| {
             if tokens.is_empty() {
                 return Some((2, b));
@@ -100,6 +109,7 @@ pub fn poll_quick_add_shortcut(ctx: &Context, inline_editing: bool, already_open
 
 /// Renderiza el popup flotante de Quick Add con vistas previas reales de bloques Scratch.
 /// Devuelve `true` si se insertó un nuevo bloque.
+#[allow(clippy::too_many_arguments)]
 pub fn show_quick_add_popup(
     ctx: &Context,
     state: &mut QuickAddState,
@@ -108,12 +118,13 @@ pub fn show_quick_add_popup(
     dropped_positions: &mut HashMap<String, Pos2>,
     z_order: &mut Vec<String>,
     selected_block_id: &mut Option<String>,
+    hide_legacy_costume: bool,
 ) -> bool {
     if !state.open {
         return false;
     }
 
-    let matches = filter_catalog_blocks(catalog, &state.query);
+    let matches = filter_catalog_blocks_with_context(catalog, &state.query, hide_legacy_costume);
     let max_items = matches.len().min(24);
     if max_items == 0 {
         state.selected_idx = 0;
@@ -295,4 +306,21 @@ fn clamp_to_viewport(ctx: &Context, pos: Pos2, size: Vec2) -> Pos2 {
     let max_x = (screen.max.x - size.x - 12.0).max(screen.min.x + 8.0);
     let max_y = (screen.max.y - size.y - 12.0).max(screen.min.y + 8.0);
     Pos2::new(pos.x.clamp(screen.min.x + 8.0, max_x), pos.y.clamp(screen.min.y + 8.0, max_y))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quick_add_filters_legacy_costume_blocks_in_rml_context() {
+        let cat = BlockCatalog::load_embedded().unwrap();
+        let legacy = filter_catalog_blocks_with_context(&cat, "disfraz", false);
+        assert!(legacy.iter().any(|b| b.opcode == "looks_switchcostumeto"));
+        let rml = filter_catalog_blocks_with_context(&cat, "disfraz", true);
+        assert!(!rml.iter().any(|b| b.opcode == "looks_switchcostumeto"));
+        assert!(!rml.iter().any(|b| b.opcode == "looks_nextcostume"));
+        let anim = filter_catalog_blocks_with_context(&cat, "anim_play", true);
+        assert!(anim.iter().any(|b| b.opcode == "anim_play"));
+    }
 }

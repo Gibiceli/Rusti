@@ -17,6 +17,29 @@ pub const PALETTE_WIDTH: f32 = 264.0;
 /// Devuelve el `Rect` ocupado por el panel (usado también como zona de papelera)
 /// y una solicitud opcional de globo de inspección si se hizo clic en un reporter/booleano.
 #[allow(clippy::too_many_arguments)]
+/// Filters palette specs by category, hiding legacy costume blocks when using `.rml`.
+pub fn filter_palette_specs<'a>(
+    catalog: &'a BlockCatalog,
+    selected_category: &str,
+    hide_legacy_costume: bool,
+) -> Vec<&'a BlockSpec> {
+    catalog
+        .blocks_in_category(selected_category)
+        .into_iter()
+        .filter(|s| {
+            !(hide_legacy_costume && crate::searchable_dropdown::is_legacy_costume_opcode(&s.opcode))
+                && (selected_category != "myblocks"
+                    || !matches!(
+                        s.opcode.as_str(),
+                        "procedures_definition"
+                            | "procedures_call"
+                            | "argument_reporter_string_number"
+                            | "argument_reporter_boolean"
+                    ))
+        })
+        .collect()
+}
+
 pub fn show_palette_panel(
     ui: &mut Ui,
     catalog: &BlockCatalog,
@@ -30,22 +53,10 @@ pub fn show_palette_panel(
     custom_blocks: &[crate::custom_blocks::CustomBlockDef],
     active_blocks: &HashMap<String, BlockDef>,
     is_stage: bool,
+    hide_legacy_costume: bool,
     dragging_var_name: &mut Option<String>,
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
-    let specs: Vec<&BlockSpec> = catalog
-        .blocks_in_category(selected_category)
-        .into_iter()
-        .filter(|s| {
-            selected_category != "myblocks"
-                || !matches!(
-                    s.opcode.as_str(),
-                    "procedures_definition"
-                        | "procedures_call"
-                        | "argument_reporter_string_number"
-                        | "argument_reporter_boolean"
-                )
-        })
-        .collect();
+    let specs = filter_palette_specs(catalog, selected_category, hide_legacy_costume);
     let preview_zoom = 0.86;
     let font = FontId::proportional(10.6);
     let pill_font = FontId::proportional(9.8);
@@ -307,5 +318,18 @@ mod tests {
         let id3 = instantiate_block(forever_spec, &mut blocks);
         assert_eq!(blocks[&id3].opcode, "control_forever");
         assert!(blocks[&id3].inputs.is_empty());
+    }
+
+    #[test]
+    fn hides_legacy_costume_blocks_when_rml_context_enabled() {
+        let cat = BlockCatalog::load_embedded().unwrap();
+        let legacy = filter_palette_specs(&cat, "looks", false);
+        assert!(legacy.iter().any(|b| b.opcode == "looks_switchcostumeto"));
+        assert!(legacy.iter().any(|b| b.opcode == "looks_nextcostume"));
+        let rml = filter_palette_specs(&cat, "looks", true);
+        assert!(!rml.iter().any(|b| b.opcode == "looks_switchcostumeto"));
+        assert!(!rml.iter().any(|b| b.opcode == "looks_nextcostume"));
+        assert!(rml.iter().any(|b| b.opcode == "looks_set_alpha"));
+        assert!(rml.iter().any(|b| b.opcode == "anim_play"));
     }
 }

@@ -48,6 +48,10 @@ impl DynamicSvgCache {
         self.upgrades_performed = 0;
     }
 
+    pub fn remove_object(&mut self, template_idx: usize) {
+        self.entries.retain(|(si, _), _| *si != template_idx);
+    }
+
     pub fn is_auto(&self, key: (usize, usize)) -> bool {
         self.entries.get(&key).is_some_and(|e| e.fixed_scale.is_none())
     }
@@ -208,29 +212,46 @@ pub mod gui_sync {
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 
+    fn load_one_costume(
+        ctx: &egui::Context,
+        tex_name: String,
+        opts: TextureOptions,
+        key: (usize, usize),
+        c: &crate::project_types::CostumeRef,
+        svg_cache: &mut DynamicSvgCache,
+    ) -> ((usize, usize, usize, usize), TextureHandle, Arc<RawSpriteImage>) {
+        let is_svg = c.data_format.eq_ignore_ascii_case("svg");
+        let img = if is_svg && c.svg_scale.is_none() {
+            let init_bucket = select_svg_bucket(c.logical_size.map(|(w, h)| w.max(h)).unwrap_or(64.0));
+            svg_cache.register_costume_file(key, c, init_bucket);
+            let src = svg_cache.entries.get(&key).map(|e| e.svg_text.as_str()).unwrap_or("");
+            crate::costume::rasterize_svg(src, init_bucket as usize)
+                .unwrap_or_else(|| crate::costume::RasterImage::fallback_lofi(64, 64, [92, 141, 118, 255]))
+        } else {
+            let loaded = load_costume_image_scaled(&c.full_path, &c.data_format, c.svg_scale);
+            if is_svg { svg_cache.register_costume_file(key, c, loaded.width.max(loaded.height) as u32); }
+            loaded
+        };
+        let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
+        let tex = ctx.load_texture(tex_name, color_img, opts);
+        let dims = (key.0, key.1, img.width, img.height);
+        (dims, tex, Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }))
+    }
+
     /// Initial texture loader that registers all SVG costumes in `svg_cache`.
     /// SVGs with `svg_scale: None` (`Auto`) start at their initial bucket (≥ `256 px`).
     #[allow(clippy::too_many_arguments)]
     pub fn sync_costumes_with_dynamic_svg(
-        ctx: &egui::Context,
-        engine: &mut RustiEngine,
+        ctx: &egui::Context, engine: &mut RustiEngine,
         textures: &mut HashMap<(usize, usize), TextureHandle>,
         raw_images: &mut HashMap<(usize, usize), Arc<RawSpriteImage>>,
-        svg_cache: &mut DynamicSvgCache,
-        textures_loaded: &mut bool,
-        tex_prefix: &str,
+        svg_cache: &mut DynamicSvgCache, textures_loaded: &mut bool, tex_prefix: &str,
     ) {
         if *textures_loaded {
-            let missing: Vec<((usize, usize), usize, usize)> = raw_images
-                .iter()
-                .filter(|((si, ci), _)| {
-                    !engine.costume_metrics.get(*si).and_then(|v| v.get(*ci)).is_some_and(|m| m.has_texture)
-                })
-                .map(|(k, img)| (*k, img.width, img.height))
-                .collect();
-            for ((si, ci), w, h) in missing {
-                engine.set_costume_texture_metrics(si, ci, w, h);
-            }
+            let missing: Vec<((usize, usize), usize, usize)> = raw_images.iter()
+                .filter(|((si, ci), _)| !engine.costume_metrics.get(*si).and_then(|v| v.get(*ci)).is_some_and(|m| m.has_texture))
+                .map(|(k, img)| (*k, img.width, img.height)).collect();
+            for ((si, ci), w, h) in missing { engine.set_costume_texture_metrics(si, ci, w, h); }
             return;
         }
         *textures_loaded = true;
@@ -239,34 +260,41 @@ pub mod gui_sync {
         let mut updates = Vec::new();
         for (si, def) in engine.project.objects.iter().enumerate() {
             for (ci, c) in def.costumes.iter().enumerate() {
-                if def.is_stage && !c.full_path.is_file() {
-                    continue;
-                }
-                let is_svg = c.data_format.eq_ignore_ascii_case("svg");
-                let img = if is_svg && c.svg_scale.is_none() {
-                    let logical_max = c.logical_size.map(|(w, h)| w.max(h)).unwrap_or(64.0);
-                    let init_bucket = select_svg_bucket(logical_max);
-                    svg_cache.register_costume_file((si, ci), c, init_bucket);
-                    let svg_src = svg_cache.entries.get(&(si, ci)).map(|e| e.svg_text.as_str()).unwrap_or("");
-                    crate::costume::rasterize_svg(svg_src, init_bucket as usize)
-                        .unwrap_or_else(|| crate::costume::RasterImage::fallback_lofi(64, 64, [92, 141, 118, 255]))
-                } else {
-                    let loaded = load_costume_image_scaled(&c.full_path, &c.data_format, c.svg_scale);
-                    if is_svg {
-                        svg_cache.register_costume_file((si, ci), c, loaded.width.max(loaded.height) as u32);
-                    }
-                    loaded
-                };
-                updates.push((si, ci, img.width, img.height));
-                let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
-                let tex = ctx.load_texture(format!("{}_{}_{}_{}", tex_prefix, def.name, ci, c.name), color_img, opts);
-                textures.insert((si, ci), tex);
-                raw_images.insert((si, ci), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
+                if def.is_stage && !c.full_path.is_file() { continue; }
+                let (d, tex, raw) = load_one_costume(ctx, format!("{}_{}_{}_{}", tex_prefix, def.name, ci, c.name), opts, (si, ci), c, svg_cache);
+                updates.push(d); textures.insert((si, ci), tex); raw_images.insert((si, ci), raw);
             }
         }
-        for (si, ci, w, h) in updates {
-            engine.set_costume_texture_metrics(si, ci, w, h);
+        for (si, ci, w, h) in updates { engine.set_costume_texture_metrics(si, ci, w, h); }
+    }
+
+    /// Invalidates and reloads textures, raw images, SVG cache and metrics for a single object `si`,
+    /// freeing only that object's previous OpenGL textures via `SpriteGlCache::request_delete_object`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn reload_object_costumes_with_dynamic_svg(
+        ctx: &egui::Context, engine: &mut RustiEngine, si: usize,
+        textures: &mut HashMap<(usize, usize), TextureHandle>,
+        raw_images: &mut HashMap<(usize, usize), Arc<RawSpriteImage>>,
+        gl_cache: &Arc<Mutex<SpriteGlCache>>, svg_cache: &mut DynamicSvgCache, tex_prefix: &str,
+    ) {
+        textures.retain(|(t, _), _| *t != si);
+        raw_images.retain(|(t, _), _| *t != si);
+        svg_cache.remove_object(si);
+        SpriteGlCache::request_delete_object(gl_cache, si);
+        if let (Some(tpl), Some(obj)) = (engine.templates.get_mut(si), engine.project.objects.get(si)) {
+            tpl.costumes = obj.costumes.clone();
         }
+        engine.reset_object_costume_metrics(si);
+        let Some(def) = engine.project.objects.get(si) else { return };
+        let opts = if engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
+        let mut updates = Vec::with_capacity(def.costumes.len());
+        for (ci, c) in def.costumes.iter().enumerate() {
+            if def.is_stage && !c.full_path.is_file() { continue; }
+            let name = format!("{}_{}_{}_{}_{}", tex_prefix, def.name, ci, c.file, c.name);
+            let (d, tex, raw) = load_one_costume(ctx, name, opts, (si, ci), c, svg_cache);
+            updates.push(d); textures.insert((si, ci), tex); raw_images.insert((si, ci), raw);
+        }
+        for (si, ci, w, h) in updates { engine.set_costume_texture_metrics(si, ci, w, h); }
     }
 
     /// Checks on-screen SVG demand and executes at most 1 bucket upgrade per frame.

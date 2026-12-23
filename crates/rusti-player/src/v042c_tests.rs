@@ -28,7 +28,7 @@ fn make_sprite(name: &str, x: f32, y: f32, vars: HashMap<String, Value>, blocks:
             name: "correr".into(), costume_index: 0, fps: 12.0, loop_mode: AnimLoopMode::Loop,
             frames: vec![AnimFrameRef::Costume(0), AnimFrameRef::Costume(0)],
         }],
-        blocks: crate::project::parse_blocks(&blocks),
+        rml_sprite: None, category_defs: Vec::new(), blocks: crate::project::parse_blocks(&blocks),
         nodes: Vec::new(),
     }
 }

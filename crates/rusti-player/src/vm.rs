@@ -166,6 +166,13 @@ impl RustiEngine {
         }
     }
 
+    /// Rebuilds `costume_metrics[tpl_idx]` from scratch so re-indexed `.rml` costumes never inherit stale sizes.
+    pub fn reset_object_costume_metrics(&mut self, tpl_idx: usize) {
+        if let (Some(tpl), Some(slot)) = (self.templates.get(tpl_idx), self.costume_metrics.get_mut(tpl_idx)) {
+            *slot = tpl.costumes.iter().map(|c| CostumeMetrics::from_costume(c, None, false)).collect();
+        }
+    }
+
     fn spawn_initial_instances(&mut self) {
         self.pool.clear();
         self.stage_id = None;

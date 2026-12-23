@@ -200,7 +200,7 @@ mod tests {
         ).unwrap();
         fs::write(
             dir.join("objects/Hero/object.json"),
-            r#"{"name":"Hero","isStage":false,"x":10,"y":20,"costumes":[{"name":"c1","dataFormat":"svg","file":"costumes/c1.svg","rotationCenterX":16,"rotationCenterY":16}]}"#,
+            r#"{"name":"Hero","isStage":false,"x":10,"y":20,"costumes":[{"name":"c1","dataFormat":"svg","file":"costumes/c1.svg","rotationCenterX":16,"rotationCenterY":16}],"nodes":[{"id":"script_main","kind":"script","name":"Script","file":"blocks.json"}]}"#,
         ).unwrap();
         fs::write(dir.join("objects/Hero/blocks.json"), "{}").unwrap();
         fs::write(dir.join("objects/Hero/costumes/c1.svg"), "<svg/>").unwrap();

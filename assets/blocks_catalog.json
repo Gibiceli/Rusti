@@ -2116,7 +2116,7 @@
       "inputs": [
         {
           "name": "NAME",
-          "kind": "string",
+          "kind": "menu",
           "default": "espada"
         }
       ]
@@ -2129,7 +2129,7 @@
       "inputs": [
         {
           "name": "NAME",
-          "kind": "string",
+          "kind": "menu",
           "default": "espada"
         }
       ]
@@ -2142,7 +2142,7 @@
       "inputs": [
         {
           "name": "NAME",
-          "kind": "string",
+          "kind": "menu",
           "default": "espada"
         },
         {

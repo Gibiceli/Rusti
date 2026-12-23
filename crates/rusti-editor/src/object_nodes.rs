@@ -80,15 +80,27 @@ pub fn show_add_node_menu(ui: &mut Ui, obj: &SpriteDef, action: &mut Option<Obje
         });
         ui.close_menu();
     }
-    if ui.add_enabled(!has_costume, egui::Button::new("+ Disfraz")).clicked() {
+    let sprite_btn = ui
+        .add_enabled(!has_costume, egui::Button::new("+ Sprite"))
+        .on_disabled_hover_text("Este objeto ya tiene su nodo Sprite único");
+    if sprite_btn.clicked() {
         *action = Some(ObjectAction::AddNode {
             object_name: obj.name.clone(),
             kind: NodeKind::Costume,
         });
         ui.close_menu();
     }
+    let hb_enabled = !obj.is_stage && !has_hitbox && !has_costume;
+    let hb_tip = if has_costume {
+        "Las hitboxes de este objeto se editan en Sprite → Hitbox"
+    } else if obj.is_stage {
+        "Stage no admite Hitbox"
+    } else {
+        "Este objeto ya tiene una Hitbox"
+    };
     if ui
-        .add_enabled(!obj.is_stage && !has_hitbox, egui::Button::new("+ Hitbox"))
+        .add_enabled(hb_enabled, egui::Button::new("+ Hitbox"))
+        .on_disabled_hover_text(hb_tip)
         .clicked()
     {
         *action = Some(ObjectAction::AddNode {
@@ -248,7 +260,7 @@ pub fn show_node_modal(
             NodeModal::ConfirmDeleteNode { object_name, node_id, node_name, kind } => {
                 let extra = match kind {
                     NodeKind::Hitbox => " (la hitbox pasará a 'none')",
-                    NodeKind::Costume => " (se vaciarán los disfraces)",
+                    NodeKind::Costume => " (se eliminará sprite.rml)",
                     NodeKind::Script => " (se eliminarán sus bloques)",
                     NodeKind::Sound => " (solo quita la referencia en el objeto)",
                 };

@@ -44,6 +44,8 @@ pub struct BlocksCanvas {
     pub available_sounds: Vec<String>,
     pub available_costumes: Vec<String>,
     pub available_animations: Vec<String>,
+    pub available_sensors: Vec<String>,
+    pub uses_rml_sprites: bool,
     pub available_custom_blocks: Vec<CustomBlockDef>,
     pub available_objects: Vec<String>,
     pub current_object_name: String,
@@ -71,6 +73,7 @@ impl Default for BlocksCanvas {
             inspect_bubble: None, pending_inspect: None,
             available_variables: Vec::new(), available_events: Vec::new(), available_sounds: Vec::new(),
             available_costumes: Vec::new(), available_animations: Vec::new(),
+            available_sensors: Vec::new(), uses_rml_sprites: false,
             available_custom_blocks: Vec::new(), available_objects: Vec::new(),
             current_object_name: String::new(), external_drag_object: None, external_drop_object: None,
             is_stage_context: false, variables_ui: VariablesUiState::default(), events_ui: EventsUiState::default(),
@@ -110,7 +113,7 @@ impl BlocksCanvas {
 
         ui.horizontal_top(|ui| {
             let (pr, req) = ui.allocate_ui(Vec2::new(palette::PALETTE_WIDTH, row_h), |ui| {
-                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode, &mut self.variables_ui, &self.available_variables, &mut self.events_ui, &self.available_events, &mut self.custom_blocks_ui, &merged_custom, blocks, self.is_stage_context, &mut self.dragging_var_name)
+                palette::show_palette_panel(ui, catalog, &self.selected_category, &mut self.dragging_opcode, &mut self.variables_ui, &self.available_variables, &mut self.events_ui, &self.available_events, &mut self.custom_blocks_ui, &merged_custom, blocks, self.is_stage_context, self.uses_rml_sprites, &mut self.dragging_var_name)
             }).inner;
             palette_rect = pr;
             if req.is_some() { self.pending_inspect = req; }

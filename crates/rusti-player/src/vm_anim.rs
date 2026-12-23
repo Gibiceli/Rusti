@@ -20,6 +20,25 @@ fn find_animation_def<'a>(
         .find(|a| a.name.eq_ignore_ascii_case(target))
 }
 
+fn apply_category_collision(
+    inst: &mut crate::instances::Instance,
+    templates: &[crate::instances::ObjectTemplate],
+    tpl_idx: usize,
+    name: &str,
+) {
+    let Some(cd) = templates
+        .get(tpl_idx)
+        .filter(|t| t.uses_rml)
+        .and_then(|t| t.category_defs.iter().find(|c| c.name.eq_ignore_ascii_case(name)))
+    else {
+        return;
+    };
+    inst.active_pivot = Some(cd.pivot);
+    inst.hitbox = cd.hitbox.clone();
+    inst.hitbox_enabled = true;
+    inst.hitboxes = cd.sensors.clone();
+}
+
 fn apply_frame(inst: &mut crate::instances::Instance, anim: &AnimationDef) {
     let Some(frame_ref) = anim.frames.get(inst.anim.frame_index) else {
         inst.anim.active_atlas_frame = None;
@@ -88,9 +107,9 @@ impl RustiEngine {
                 inst.anim.active_atlas_frame = None;
                 continue;
             };
-            if anim.frames.is_empty() {
+            if anim.frames.len() <= 1 {
                 inst.anim.playing = false;
-                inst.anim.active_atlas_frame = None;
+                if anim.frames.is_empty() { inst.anim.active_atlas_frame = None; }
                 continue;
             }
             let eff_fps = anim.fps.max(0.001) * inst.anim.speed.max(0.0);
@@ -162,7 +181,7 @@ impl RustiEngine {
         let Some(anim) = find_animation_def(&self.templates, tpl_idx, name) else { return false };
         let Some(inst) = self.pool.items.get_mut(&inst_id) else { return false };
         if !restart
-            && inst.anim.playing
+            && (inst.anim.playing || anim.frames.len() <= 1)
             && inst.anim.current_anim.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&anim.name))
         {
             return true;
@@ -170,11 +189,12 @@ impl RustiEngine {
         inst.anim.current_anim = Some(anim.name.clone());
         inst.anim.frame_index = 0;
         inst.anim.timer = 0.0;
-        inst.anim.playing = !anim.frames.is_empty();
+        inst.anim.playing = anim.frames.len() > 1;
         inst.anim.paused = false;
         inst.anim.finished = false;
         inst.anim.ping_pong_dir = 1;
         inst.anim.loop_mode_override = None;
+        apply_category_collision(inst, &self.templates, tpl_idx, &anim.name);
         apply_frame(inst, anim);
         true
     }
@@ -186,7 +206,7 @@ impl RustiEngine {
         let Some(anim) = find_animation_def(&self.templates, tpl_idx, name) else { return false };
         let Some(inst) = self.pool.items.get_mut(&inst_id) else { return false };
         let eff_mode = inst.anim.loop_mode_override.unwrap_or(anim.loop_mode);
-        if inst.anim.playing
+        if (inst.anim.playing || anim.frames.len() <= 1)
             && eff_mode == mode
             && inst.anim.current_anim.as_deref().is_some_and(|c| c.eq_ignore_ascii_case(&anim.name))
         {
@@ -195,11 +215,12 @@ impl RustiEngine {
         inst.anim.current_anim = Some(anim.name.clone());
         inst.anim.frame_index = 0;
         inst.anim.timer = 0.0;
-        inst.anim.playing = !anim.frames.is_empty();
+        inst.anim.playing = anim.frames.len() > 1;
         inst.anim.paused = false;
         inst.anim.finished = false;
         inst.anim.ping_pong_dir = 1;
         inst.anim.loop_mode_override = Some(mode);
+        apply_category_collision(inst, &self.templates, tpl_idx, &anim.name);
         apply_frame(inst, anim);
         true
     }

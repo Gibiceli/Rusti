@@ -116,6 +116,7 @@ pub struct SpriteGlCache {
     pub(crate) failed: bool,
     pending_clear: bool,
     pending_delete: Vec<(usize, usize)>,
+    pending_delete_objects: Vec<usize>,
 }
 
 impl SpriteGlCache {
@@ -123,10 +124,24 @@ impl SpriteGlCache {
         Arc::new(Mutex::new(Self::default()))
     }
 
+    pub fn has_pending_clear(&self) -> bool {
+        self.pending_clear || !self.pending_delete.is_empty() || !self.pending_delete_objects.is_empty()
+    }
+
     pub fn request_clear(cache: &Arc<Mutex<Self>>) {
         if let Ok(mut guard) = cache.lock() {
             guard.pending_clear = true;
             guard.pending_delete.clear();
+            guard.pending_delete_objects.clear();
+        }
+    }
+
+    /// Schedules deletion of all OpenGL textures belonging to one object (`template_idx`).
+    pub fn request_delete_object(cache: &Arc<Mutex<Self>>, template_idx: usize) {
+        if let Ok(mut guard) = cache.lock() {
+            if !guard.pending_delete_objects.contains(&template_idx) {
+                guard.pending_delete_objects.push(template_idx);
+            }
         }
     }
 
@@ -141,18 +156,22 @@ impl SpriteGlCache {
 
     pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
         if self.pending_clear {
-            for (_, tex) in self.textures.drain() {
-                gl.delete_texture(tex);
-            }
+            for (_, tex) in self.textures.drain() { gl.delete_texture(tex); }
             self.tex_smooth.clear();
             self.pending_delete.clear();
+            self.pending_delete_objects.clear();
             self.pending_clear = false;
             return;
         }
-        for key in self.pending_delete.drain(..) {
-            if let Some(tex) = self.textures.remove(&key) {
-                gl.delete_texture(tex);
+        for tpl_idx in self.pending_delete_objects.drain(..) {
+            let keys: Vec<(usize, usize)> = self.textures.keys().copied().filter(|k| k.0 == tpl_idx).collect();
+            for key in keys {
+                if let Some(tex) = self.textures.remove(&key) { gl.delete_texture(tex); }
+                self.tex_smooth.remove(&key);
             }
+        }
+        for key in self.pending_delete.drain(..) {
+            if let Some(tex) = self.textures.remove(&key) { gl.delete_texture(tex); }
             self.tex_smooth.remove(&key);
         }
     }

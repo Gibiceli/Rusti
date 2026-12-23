@@ -177,6 +177,15 @@ pub struct BlockDef {
     pub collapsed: bool,
 }
 
+/// Per-category collision, sensor, and unified pivot data loaded from `sprite.rml`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CategoryCollisionDef {
+    pub name: String,
+    pub pivot: (f32, f32),
+    pub hitbox: HitboxConfig,
+    pub sensors: Vec<NamedHitbox>,
+}
+
 #[derive(Debug, Clone)]
 pub struct SpriteDef {
     pub name: String,
@@ -197,6 +206,8 @@ pub struct SpriteDef {
     pub variables: HashMap<String, Value>,
     pub costumes: Vec<CostumeRef>,
     pub animations: Vec<AnimationDef>,
+    pub rml_sprite: Option<crate::rml::RmlSprite>,
+    pub category_defs: Vec<CategoryCollisionDef>,
     pub blocks: HashMap<String, BlockDef>,
     pub nodes: Vec<NodeDef>,
 }
