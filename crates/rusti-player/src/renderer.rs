@@ -268,17 +268,19 @@ impl RustiPlayerApp {
                 let rounding = if self.show_hud { 6.0 } else { 0.0 };
                 painter.rect_filled(stage_rect, rounding, Color32::from_rgb(31, 41, 37));
 
-                let (hw, hh) = (self.engine.stage_w * 0.5, self.engine.stage_h * 0.5);
+                let (rw, rh) = if self.engine.active_room().is_some() { (self.engine.room_width(), self.engine.room_height()) } else { (self.engine.stage_w, self.engine.stage_h) };
+                let (hw, hh) = (rw * 0.5, rh * 0.5);
                 let tl = self.world_to_screen(-hw, hh, stage_center, base_scale);
                 let br = self.world_to_screen(hw, -hh, stage_center, base_scale);
                 let room_bg = self.engine.active_room().and_then(|r| r.background_color)
                     .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a))
                     .unwrap_or(Color32::from_rgb(38, 50, 45));
+                if self.engine.active_room().is_some() { painter.rect_filled(stage_rect, rounding, room_bg); }
                 self.draw_rotated_quad(
                     &painter,
                     Pos2::new((tl.x + br.x) * 0.5, (tl.y + br.y) * 0.5),
-                    self.engine.stage_w * self.engine.camera.scale * base_scale,
-                    self.engine.stage_h * self.engine.camera.scale * base_scale,
+                    rw * self.engine.camera.scale * base_scale,
+                    rh * self.engine.camera.scale * base_scale,
                     self.engine.camera.dir.to_radians(),
                     room_bg,
                     Some(Stroke::new(1.5_f32, Color32::from_rgba_unmultiplied(92, 141, 118, 120))),
@@ -298,8 +300,10 @@ impl RustiPlayerApp {
                     gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
                 };
                 let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
+                    let vp_sz = (self.engine.stage_w, self.engine.stage_h);
+                    let rm_sz = (self.engine.room_width(), self.engine.room_height());
                     crate::renderer_room_gl::render_room_scene_batched(
-                        &painter, stage_rect, room, &self.engine.templates, &self.engine.tilemaps,
+                        &painter, stage_rect, room, vp_sz, rm_sz, &self.engine.templates, &self.engine.tilemaps,
                         &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
                         self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
                         view, gui_view, &assets, &self.room_bg_cache,

@@ -144,3 +144,45 @@ pub fn paint_background_layer(
     }
 }
 
+fn draw_dashed_segment(painter: &Painter, a: Pos2, b: Pos2, dash: f32, gap: f32, stroke: Stroke) {
+    let delta = b - a;
+    let len = delta.length();
+    if len <= 1.0 { return; }
+    let dir = delta / len;
+    let mut t = 0.0;
+    while t < len {
+        let t_end = (t + dash).min(len);
+        painter.line_segment([a + dir * t, a + dir * t_end], stroke);
+        t += dash + gap;
+    }
+}
+
+/// Draws a subtle dashed viewport frame showing the fixed camera size (`stageWidth × stageHeight`)
+/// centered at `(0, 0)` inside the room canvas (like GameMaker's room camera preview).
+pub fn draw_camera_viewport_guide(
+    painter: &Painter,
+    vp_w: u32,
+    vp_h: u32,
+    center: Pos2,
+    pan: Vec2,
+    zoom: f32,
+) {
+    let (hw, hh) = (vp_w as f32 * 0.5, vp_h as f32 * 0.5);
+    let r = Rect::from_min_max(
+        world_to_screen(-hw, hh, center, pan, zoom),
+        world_to_screen(hw, -hh, center, pan, zoom),
+    );
+    let stroke = Stroke::new(1.25_f32, Color32::from_rgba_unmultiplied(147, 197, 253, 145));
+    draw_dashed_segment(painter, r.left_top(), r.right_top(), 8.0, 5.0, stroke);
+    draw_dashed_segment(painter, r.right_top(), r.right_bottom(), 8.0, 5.0, stroke);
+    draw_dashed_segment(painter, r.right_bottom(), r.left_bottom(), 8.0, 5.0, stroke);
+    draw_dashed_segment(painter, r.left_bottom(), r.left_top(), 8.0, 5.0, stroke);
+    painter.text(
+        Pos2::new(r.left() + 6.0, r.top() + 5.0),
+        Align2::LEFT_TOP,
+        format!("Cámara {}×{}", vp_w, vp_h),
+        FontId::monospace(10.0),
+        Color32::from_rgba_unmultiplied(186, 218, 255, 190),
+    );
+}
+

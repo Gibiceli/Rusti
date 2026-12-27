@@ -110,6 +110,17 @@ pub fn show_room_inspector(
                     if ui.checkbox(&mut init_chk, "Escena inicial del juego").changed() && init_chk {
                         out.set_as_initial = Some(true);
                     }
+                    if ui.checkbox(&mut room.clamp_camera, "Limitar cámara a escena").changed() {
+                        commit_now(before_scene.clone(), room, &mut out);
+                    }
+                    ui.label(
+                        RichText::new(format!(
+                            "Pantalla: {}×{} px (Proyecto)",
+                            project.settings.stage_width, project.settings.stage_height
+                        ))
+                        .small()
+                        .color(TEXT_DIM),
+                    );
                 });
 
                 // 2. Capa seleccionada card

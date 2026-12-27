@@ -77,18 +77,18 @@ fn monotonic_ids_clean_bytecode_stop_and_sprites_mirror_on_room_load() {
     }));
     let npc = mk_sprite("Npc", false, HashMap::new(), json!({}));
     let rooms = vec![
-        RoomDef { name: "sala_1".into(), width: 480, height: 360, background_color: None, layers: vec![
+        RoomDef { name: "sala_1".into(), width: 480, height: 360, background_color: None, clamp_camera: false, layers: vec![
             RoomLayer { name: "T".into(), depth: -1, visible: true, kind: RoomLayerKind::Tilemap { tilemap: "tm1".into(), offset_x: 0.0, offset_y: 0.0 } },
             RoomLayer { name: "I".into(), depth: 0, visible: true, kind: RoomLayerKind::Instances { items: vec![
                 RoomInstanceDef { object: "Door".into(), x: 0.0, y: 0.0, scale_x: Some(f32::NAN), scale_y: Some(2.0), rotation: Some(45.0), visible: Some(false) },
             ] } },
         ] },
-        RoomDef { name: "sala_2".into(), width: 480, height: 360, background_color: None, layers: vec![
+        RoomDef { name: "sala_2".into(), width: 480, height: 360, background_color: None, clamp_camera: false, layers: vec![
             RoomLayer { name: "I".into(), depth: 0, visible: true, kind: RoomLayerKind::Instances { items: vec![
                 RoomInstanceDef { object: "Npc".into(), x: 10.0, y: 20.0, scale_x: None, scale_y: None, rotation: None, visible: None },
             ] } },
         ] },
-        RoomDef { name: "sala_3".into(), width: 480, height: 360, background_color: None, layers: Vec::new() },
+        RoomDef { name: "sala_3".into(), width: 480, height: 360, background_color: None, clamp_camera: false, layers: Vec::new() },
     ];
     let proj = RustiProject {
         name: "Flow".into(), root_path: PathBuf::from("."), settings: ProjectSettings::default(),
@@ -131,7 +131,7 @@ fn monotonic_ids_clean_bytecode_stop_and_sprites_mirror_on_room_load() {
 #[test]
 fn room_tilemap_offset_collision_and_background_batch_tiling_cap() {
     let tm = mk_tilemap("offset_tm", vec![1, 0, 0, 0]); // only cell (0,0) solid at world (-16, 16)
-    let room = RoomDef { name: "off".into(), width: 4096, height: 4096, background_color: None, layers: vec![
+    let room = RoomDef { name: "off".into(), width: 4096, height: 4096, background_color: None, clamp_camera: false, layers: vec![
         RoomLayer { name: "Bg".into(), depth: -10, visible: true, kind: RoomLayerKind::Background {
             color: None, image: Some("tiny.png".into()), parallax_x: 0.25, parallax_y: 0.5,
             tile_x: true, tile_y: true, offset_x: 0.0, offset_y: 0.0,
@@ -153,7 +153,7 @@ fn room_tilemap_offset_collision_and_background_batch_tiling_cap() {
     bg_sizes.insert("tiny.png".to_string(), (1.0, 1.0));
     let mut batch = BatchList::new();
     let view = RoomView { cam_x: 10_000.0, cam_y: -5_000.0, cam_dir_deg: 0.0, cam_scale: 1.0, center_x: 320.0, center_y: 240.0, base_scale: 1.0 };
-    let emitted = push_room_layer_to_batch(&mut batch, &room.layers[0], &room, &eng.templates, &eng.tilemaps, &eng.costume_metrics, Some(&bg_sizes), view);
+    let emitted = push_room_layer_to_batch(&mut batch, &room.layers[0], (room.width as f32, room.height as f32), (640.0, 480.0), &eng.templates, &eng.tilemaps, &eng.costume_metrics, Some(&bg_sizes), view);
     assert!(emitted > 0 && emitted <= 4096);
     assert_eq!(batch.batches[0].key, BatchTextureKey::Background("tiny.png".into()));
 }
@@ -201,5 +201,66 @@ fn rml_edge_cases_spaces_empty_category_bad_fps_quotes_and_flip_pivot() {
     // Horizontal flip (`scale_x = -1.0`) mirrors around `active_pivot` without NaN/inversion bugs.
     let q = crate::vm_visuals::compute_sprite_quad_fast(32.0, 40.0, 10.0, 20.0, 100.0, -1.0, 1.0, false, 100.0, 100.0, 0.0, 1.0, 1.0);
     assert!((q[0].0 - 110.0).abs() < 1e-4 && (q[1].0 - 78.0).abs() < 1e-4);
+}
+
+#[test]
+fn viewport_and_gui_stay_invariant_across_different_room_sizes() {
+    let settings = ProjectSettings { stage_width: 640, stage_height: 480, ..Default::default() };
+    let r_small = RoomDef { name: "sala_a".into(), width: 640, height: 480, background_color: None, clamp_camera: false, layers: Vec::new() };
+    let r_big = RoomDef { name: "sala_b".into(), width: 1600, height: 900, background_color: None, clamp_camera: false, layers: Vec::new() };
+    let proj = RustiProject {
+        name: "VpInv".into(), root_path: PathBuf::from("."), settings,
+        events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
+        rooms_order: vec!["sala_a".into(), "sala_b".into()],
+        initial_room: Some("sala_a".into()), rooms: vec![r_small, r_big],
+    };
+    let mut eng = RustiEngine::from_project(proj);
+    assert_eq!((eng.stage_w, eng.stage_h), (640.0, 480.0));
+    assert_eq!((eng.room_width(), eng.room_height()), (640.0, 480.0));
+    let gui_a = crate::draw_gui::gui_to_screen(-300.0, 200.0, (400.0, 300.0), 800.0 / eng.stage_w);
+
+    // Move camera far away before switching room -> transition must reset camera to (0, 0).
+    eng.camera.x = 555.0;
+    eng.camera.y = -222.0;
+    eng.goto_room("sala_b");
+    eng.step(1.0 / 60.0);
+
+    assert_eq!(eng.active_room_name(), Some("sala_b"));
+    assert_eq!((eng.stage_w, eng.stage_h), (640.0, 480.0));
+    assert_eq!((eng.room_width(), eng.room_height()), (1600.0, 900.0));
+    assert_eq!((eng.camera.x, eng.camera.y), (0.0, 0.0));
+    let gui_b = crate::draw_gui::gui_to_screen(-300.0, 200.0, (400.0, 300.0), 800.0 / eng.stage_w);
+    assert_eq!(gui_a, gui_b);
+}
+
+#[test]
+fn clamp_camera_keeps_viewport_inside_room_bounds() {
+    let settings = ProjectSettings { stage_width: 640, stage_height: 480, ..Default::default() };
+    let r = RoomDef { name: "wide".into(), width: 1280, height: 480, background_color: None, clamp_camera: true, layers: Vec::new() };
+    let proj = RustiProject {
+        name: "Clamp".into(), root_path: PathBuf::from("."), settings,
+        events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
+        rooms_order: vec!["wide".into()], initial_room: Some("wide".into()), rooms: vec![r],
+    };
+    let mut eng = RustiEngine::from_project(proj);
+    eng.camera.x = 999.0;
+    eng.camera.y = 250.0;
+    eng.step(1.0 / 60.0);
+    assert!((eng.camera.x - 320.0).abs() < 1e-3);
+    assert!((eng.camera.y - 0.0).abs() < 1e-3);
+
+    eng.camera.x = -999.0;
+    eng.camera.y = -250.0;
+    eng.step(1.0 / 60.0);
+    assert!((eng.camera.x - (-320.0)).abs() < 1e-3);
+    assert!((eng.camera.y - 0.0).abs() < 1e-3);
+
+    // Zoom 2x halves visible area (320x240), widening safe range to +-480 x +-120.
+    eng.camera.scale = 2.0;
+    eng.camera.x = 999.0;
+    eng.camera.y = 999.0;
+    eng.step(1.0 / 60.0);
+    assert!((eng.camera.x - 480.0).abs() < 1e-3);
+    assert!((eng.camera.y - 120.0).abs() < 1e-3);
 }
 

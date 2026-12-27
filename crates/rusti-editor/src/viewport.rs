@@ -213,8 +213,10 @@ impl StageViewport {
             gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
         };
         let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
+            let vp_sz = (self.engine.stage_w, self.engine.stage_h);
+            let rm_sz = (self.engine.room_width(), self.engine.room_height());
             rusti_player::renderer_room_gl::render_room_scene_batched(
-                &painter, stage_rect, room, &self.engine.templates, &self.engine.tilemaps,
+                &painter, stage_rect, room, vp_sz, rm_sz, &self.engine.templates, &self.engine.tilemaps,
                 &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
                 self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
                 view, gui_view, &assets, &self.room_bg_cache,

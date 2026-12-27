@@ -52,7 +52,7 @@ fn temp_dir(tag: &str) -> PathBuf {
 fn room_json_round_trip_four_layers_and_order() {
     let root = temp_dir("roundtrip");
     let room_a = RoomDef {
-        name: "sala_a".into(), width: 640, height: 480, background_color: Some([12, 24, 36, 255]),
+        name: "sala_a".into(), width: 640, height: 480, background_color: Some([12, 24, 36, 255]), clamp_camera: false,
         layers: vec![
             RoomLayer {
                 name: "Fondo".into(), depth: -10, visible: true,
@@ -82,7 +82,7 @@ fn room_json_round_trip_four_layers_and_order() {
             },
         ],
     };
-    let room_b = RoomDef { name: "sala_b".into(), width: 800, height: 600, background_color: None, layers: Vec::new() };
+    let room_b = RoomDef { name: "sala_b".into(), width: 800, height: 600, background_color: None, clamp_camera: false, layers: Vec::new() };
     save_room_to_folder(&root, &room_b).unwrap();
     save_room_to_folder(&root, &room_a).unwrap();
 
@@ -116,6 +116,7 @@ fn assets_layer_emits_50_quads_with_zero_instances_and_depth_order() {
         width: 640,
         height: 480,
         background_color: None,
+        clamp_camera: false,
         layers: vec![
             RoomLayer {
                 name: "Bg".into(),
@@ -179,7 +180,7 @@ fn assets_layer_emits_50_quads_with_zero_instances_and_depth_order() {
 
     let mut batch = BatchList::new();
     let view = RoomView { cam_x: 0.0, cam_y: 0.0, cam_dir_deg: 0.0, cam_scale: 1.0, center_x: 320.0, center_y: 240.0, base_scale: 1.0 };
-    let emitted = push_room_layer_to_batch(&mut batch, &room.layers[1], &room, &eng.templates, &eng.tilemaps, &eng.costume_metrics, None, view);
+    let emitted = push_room_layer_to_batch(&mut batch, &room.layers[1], (room.width as f32, room.height as f32), (640.0, 480.0), &eng.templates, &eng.tilemaps, &eng.costume_metrics, None, view);
     assert_eq!(emitted, 50);
     assert_eq!(batch.triangle_count(), 100); // 50 quads * 2 triangles
     assert_eq!(batch.draw_calls(), 1); // all share same texture key -> 1 draw call!
@@ -215,6 +216,7 @@ fn bytecode_room_goto_restart_missing_and_global_preservation() {
         width: 640,
         height: 480,
         background_color: None,
+        clamp_camera: false,
         layers: vec![
             RoomLayer { name: "M1".into(), depth: -1, visible: true, kind: RoomLayerKind::Tilemap { tilemap: "tm1".into(), offset_x: 0.0, offset_y: 0.0 } },
             RoomLayer { name: "Inst".into(), depth: 0, visible: true, kind: RoomLayerKind::Instances { items: vec![RoomInstanceDef { object: "Door".into(), x: 10.0, y: 20.0, scale_x: None, scale_y: None, rotation: None, visible: None }] } },
@@ -225,6 +227,7 @@ fn bytecode_room_goto_restart_missing_and_global_preservation() {
         width: 800,
         height: 600,
         background_color: None,
+        clamp_camera: false,
         layers: vec![
             RoomLayer { name: "M2".into(), depth: -1, visible: true, kind: RoomLayerKind::Tilemap { tilemap: "tm2".into(), offset_x: 0.0, offset_y: 0.0 } },
             RoomLayer { name: "Inst".into(), depth: 0, visible: true, kind: RoomLayerKind::Instances { items: vec![RoomInstanceDef { object: "Spawn2".into(), x: 50.0, y: 60.0, scale_x: None, scale_y: None, rotation: None, visible: None }] } },

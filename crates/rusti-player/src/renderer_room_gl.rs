@@ -24,6 +24,8 @@ pub fn render_room_scene_batched(
     painter: &egui::Painter,
     stage_rect: Rect,
     room: &RoomDef,
+    viewport_size: (f32, f32),
+    room_size: (f32, f32),
     templates: &[ObjectTemplate],
     tilemaps: &[TilemapData],
     surfaces: &mut SurfaceManager,
@@ -61,7 +63,8 @@ pub fn render_room_scene_batched(
                     push_room_layer_to_batch(
                         &mut batch_list,
                         &room.layers[li],
-                        room,
+                        room_size,
+                        viewport_size,
                         templates,
                         tilemaps,
                         assets.costume_metrics,

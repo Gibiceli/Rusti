@@ -118,7 +118,8 @@ pub fn build_room_draw_order(
 pub fn push_room_layer_to_batch(
     batch: &mut BatchList,
     layer: &RoomLayer,
-    room: &RoomDef,
+    room_size: (f32, f32),
+    viewport_size: (f32, f32),
     templates: &[ObjectTemplate],
     tilemaps: &[TilemapData],
     costume_metrics: &[Vec<CostumeMetrics>],
@@ -132,7 +133,7 @@ pub fn push_room_layer_to_batch(
         RoomLayerKind::Background { color, image, parallax_x, parallax_y, tile_x, tile_y, offset_x, offset_y } => {
             let mut emitted = 0usize;
             if let Some([r, g, b, a]) = *color {
-                let (hw, hh) = (room.width as f32 * 0.5, room.height as f32 * 0.5);
+                let (hw, hh) = (room_size.0 * 0.5, room_size.1 * 0.5);
                 let p0 = view.world_to_screen(-hw, hh);
                 let p1 = view.world_to_screen(hw, hh);
                 let p2 = view.world_to_screen(hw, -hh);
@@ -151,20 +152,28 @@ pub fn push_room_layer_to_batch(
                         let oy = if offset_y.is_finite() { *offset_y } else { 0.0 };
                         let bx = view.cam_x * (1.0 - px) + ox;
                         let by = view.cam_y * (1.0 - py) + oy;
-                        let (hw, hh) = (room.width as f32 * 0.5, room.height as f32 * 0.5);
+                        let inv_s = 1.0 / view.cam_scale.max(0.01);
+                        let vis_hw = (viewport_size.0 * 0.5 * inv_s).max(1.0);
+                        let vis_hh = (viewport_size.1 * 0.5 * inv_s).max(1.0);
+                        let (span_x, span_y) = if view.cam_dir_deg.abs() > 0.01 {
+                            let diag = (vis_hw * vis_hw + vis_hh * vis_hh).sqrt();
+                            (diag, diag)
+                        } else {
+                            (vis_hw, vis_hh)
+                        };
                         let (mut xs, mut ys) = (vec![bx], vec![by]);
                         if *tile_x {
                             xs.clear();
-                            let min_x = view.cam_x - hw;
-                            let max_x = view.cam_x + hw;
+                            let min_x = view.cam_x - span_x;
+                            let max_x = view.cam_x + span_x;
                             let anchor = min_x + (bx - min_x).rem_euclid(tw);
                             let k_max = (((max_x - anchor) / tw).ceil() as i32 + 1).clamp(-1, 128);
                             for k in -1..=k_max { xs.push(anchor + k as f32 * tw); }
                         }
                         if *tile_y {
                             ys.clear();
-                            let min_y = view.cam_y - hh;
-                            let max_y = view.cam_y + hh;
+                            let min_y = view.cam_y - span_y;
+                            let max_y = view.cam_y + span_y;
                             let anchor = min_y + (by - min_y).rem_euclid(th);
                             let k_max = (((max_y - anchor) / th).ceil() as i32 + 1).clamp(-1, 128);
                             for k in -1..=k_max { ys.push(anchor + k as f32 * th); }

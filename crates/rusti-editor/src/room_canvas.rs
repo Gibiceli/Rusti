@@ -1,7 +1,8 @@
 //! Central interactive room canvas with 1:1 `rusti-player` coordinate & depth parity.
 
 use crate::room_canvas_draw::{
-    draw_invisible_marker, draw_room_grid, hit_test_active_layer, paint_background_layer,
+    draw_camera_viewport_guide, draw_invisible_marker, draw_room_grid, hit_test_active_layer,
+    paint_background_layer,
 };
 use crate::room_editor::{RoomEditorState, RoomTool};
 use crate::room_io::layer_indices_back_to_front;
@@ -145,6 +146,7 @@ pub fn show_room_canvas(
         }
         if state.show_grid { draw_room_grid(&painter, room_rect, room.width as f32, room.height as f32, center, state.pan, state.zoom, state.grid_step); }
         painter.rect_stroke(room_rect, Rounding::ZERO, Stroke::new(1.5_f32, Color32::from_rgb(90, 108, 134)));
+        draw_camera_viewport_guide(&painter, project.settings.stage_width, project.settings.stage_height, center, state.pan, state.zoom);
 
         let active_is_placeable = room.layers.get(state.selected_layer).is_some_and(|l| matches!(l.kind, RoomLayerKind::Instances { .. } | RoomLayerKind::Assets { .. }));
         if state.tool == RoomTool::Place && active_is_placeable && !state.brush_object.is_empty() && !state.panning && !space {

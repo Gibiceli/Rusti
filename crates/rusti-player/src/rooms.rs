@@ -117,6 +117,8 @@ pub struct RoomDef {
     pub height: u32,
     #[serde(rename = "backgroundColor", default, skip_serializing_if = "Option::is_none")]
     pub background_color: Option<[u8; 4]>,
+    #[serde(rename = "clampCamera", alias = "clamp_camera", default)]
+    pub clamp_camera: bool,
     #[serde(default)]
     pub layers: Vec<RoomLayer>,
 }
@@ -128,6 +130,7 @@ impl Default for RoomDef {
             width: DEFAULT_STAGE_WIDTH,
             height: DEFAULT_STAGE_HEIGHT,
             background_color: None,
+            clamp_camera: false,
             layers: Vec::new(),
         }
     }

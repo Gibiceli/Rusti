@@ -90,6 +90,7 @@ pub fn default_room_def(name: String, width: u32, height: u32) -> RoomDef {
         width: width.clamp(160, 4096),
         height: height.clamp(160, 4096),
         background_color: Some([31, 41, 37, 255]),
+        clamp_camera: false,
         layers: vec![
             RoomLayer {
                 name: "Fondo".to_string(),

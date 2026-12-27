@@ -237,3 +237,28 @@ fn room_canvas_coords_match_player_room_view_1_to_1() {
     }
 }
 
+#[test]
+fn clamp_camera_persists_and_defaults_false_for_legacy_room_json() {
+    let legacy_raw = r#"{"name":"vieja","width":800,"height":480,"layers":[]}"#;
+    let legacy: rusti_player::rooms::RoomDef = serde_json::from_str(legacy_raw).unwrap();
+    assert!(!legacy.clamp_camera);
+
+    let dir = make_temp_project("clamp_persist");
+    let mut ws = WorkSession::open_saved(&dir).unwrap();
+    let mut proj = RustiProject::load_from_folder(&ws.work_dir).unwrap();
+    let name = room_io::create_room(&ws.work_dir, &mut proj, "nivel_largo").unwrap();
+    let r = proj.rooms.iter_mut().find(|r| r.name == name).unwrap();
+    assert!(!r.clamp_camera);
+    r.width = 1600;
+    r.clamp_camera = true;
+    let snap = r.clone();
+    room_io::save_room(&ws.work_dir, &snap).unwrap();
+
+    let reloaded = RustiProject::load_from_folder(&ws.work_dir).unwrap();
+    let loaded = reloaded.rooms.iter().find(|r| r.name == "nivel_largo").unwrap();
+    assert!(loaded.clamp_camera);
+    assert_eq!(loaded.width, 1600);
+    ws.cleanup();
+    let _ = fs::remove_dir_all(&dir);
+}
+

@@ -6,7 +6,50 @@ use crate::vm_helpers::{wrap_dir, CameraState};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+/// Clamps camera `(cam_x, cam_y)` to keep the visible viewport `(vp_w/scale, vp_h/scale)`
+/// inside `[-room_w/2..+room_w/2, -room_h/2..+room_h/2]`. Centers axes smaller than the viewport.
+pub fn clamp_camera_to_room_bounds(
+    cam_x: f32,
+    cam_y: f32,
+    cam_scale: f32,
+    vp_w: f32,
+    vp_h: f32,
+    room_w: f32,
+    room_h: f32,
+) -> (f32, f32) {
+    let scale = if cam_scale.is_finite() { cam_scale.max(0.01) } else { 1.0 };
+    let vis_w = vp_w.max(1.0) / scale;
+    let vis_h = vp_h.max(1.0) / scale;
+    let cx = if room_w > vis_w {
+        let lim = (room_w - vis_w) * 0.5;
+        cam_x.clamp(-lim, lim)
+    } else {
+        0.0
+    };
+    let cy = if room_h > vis_h {
+        let lim = (room_h - vis_h) * 0.5;
+        cam_y.clamp(-lim, lim)
+    } else {
+        0.0
+    };
+    (cx, cy)
+}
+
 impl RustiEngine {
+    pub fn clamp_camera_to_active_room(&mut self) {
+        let Some(room) = self.active_room() else { return };
+        if !room.clamp_camera {
+            return;
+        }
+        let (rw, rh) = (self.room_width(), self.room_height());
+        let (cx, cy) = clamp_camera_to_room_bounds(
+            self.camera.x, self.camera.y, self.camera.scale,
+            self.stage_w, self.stage_h, rw, rh,
+        );
+        self.camera.x = cx;
+        self.camera.y = cy;
+    }
+
     pub fn active_room(&self) -> Option<&RoomDef> {
         let idx = self.room_state.active_room_idx?;
         self.project.rooms.get(idx)
@@ -152,15 +195,14 @@ impl RustiEngine {
         self.surfaces.reset_target();
         self.camera = CameraState::default();
 
-        // Update logical room dimensions.
+        // Update logical room dimensions WITHOUT altering viewport `stage_w`/`stage_h`.
         let rw = room.width.clamp(160, 4096);
         let rh = room.height.clamp(160, 4096);
-        self.stage_w = rw as f32;
-        self.stage_h = rh as f32;
         self.room_state.active_room_name = Some(room.name.clone());
         self.room_state.active_room_idx = Some(room_idx);
         self.room_state.active_room_width = rw;
         self.room_state.active_room_height = rh;
+        self.clamp_camera_to_active_room();
 
         // Activate tilemaps referenced by the room's Tilemap layers.
         self.room_state.active_tilemap_indices.clear();
@@ -221,12 +263,14 @@ impl RustiEngine {
         self.sync_sprites_mirror();
     }
 
-    /// Applies any queued room transition cleanly at the end of a tick.
+    /// Applies any queued room transition cleanly at the end of a tick and clamps camera if enabled.
     pub(crate) fn flush_pending_room_goto(&mut self) {
-        let Some(target) = self.room_state.pending_room_goto.take() else { return };
-        if let Some(idx) = self.find_room_idx(&target) {
-            self.enter_room_now(idx, true);
+        if let Some(target) = self.room_state.pending_room_goto.take() {
+            if let Some(idx) = self.find_room_idx(&target) {
+                self.enter_room_now(idx, true);
+            }
         }
+        self.clamp_camera_to_active_room();
     }
 
     pub(crate) fn try_exec_room_command(
