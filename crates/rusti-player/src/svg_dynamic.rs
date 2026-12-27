@@ -256,9 +256,11 @@ pub mod gui_sync {
         }
         *textures_loaded = true;
         svg_cache.clear();
-        let opts = if engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
+        let runtime_smooth = engine.smooth_textures_runtime;
         let mut updates = Vec::new();
         for (si, def) in engine.project.objects.iter().enumerate() {
+            let sp_smooth = crate::vm_visuals::effective_sprite_smooth(&engine.project, si, runtime_smooth);
+            let opts = if sp_smooth { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
             for (ci, c) in def.costumes.iter().enumerate() {
                 if def.is_stage && !c.full_path.is_file() { continue; }
                 let (d, tex, raw) = load_one_costume(ctx, format!("{}_{}_{}_{}", tex_prefix, def.name, ci, c.name), opts, (si, ci), c, svg_cache);
@@ -286,7 +288,7 @@ pub mod gui_sync {
         }
         engine.reset_object_costume_metrics(si);
         let Some(def) = engine.project.objects.get(si) else { return };
-        let opts = if engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
+        let opts = if crate::vm_visuals::effective_sprite_smooth(&engine.project, si, engine.smooth_textures_runtime) { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
         let mut updates = Vec::with_capacity(def.costumes.len());
         for (ci, c) in def.costumes.iter().enumerate() {
             if def.is_stage && !c.full_path.is_file() { continue; }
@@ -320,7 +322,7 @@ pub mod gui_sync {
         let Some(((si, ci), bucket, img)) = svg_cache.upgrade_one(&demand) else {
             return false;
         };
-        let opts = if engine.smooth_textures { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
+        let opts = if crate::vm_visuals::effective_sprite_smooth(&engine.project, si, engine.smooth_textures_runtime) { TextureOptions::LINEAR } else { TextureOptions::NEAREST };
         let color_img = ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
         let name = format!("{}_{}_{}_b{}", tex_prefix, si, ci, bucket);
         let tex = ctx.load_texture(name, color_img, opts);

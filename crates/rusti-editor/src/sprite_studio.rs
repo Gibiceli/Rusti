@@ -17,6 +17,7 @@ pub enum SpriteViewMode {
     Main,
     Edit,
     Hitbox,
+    Draw,
 }
 
 pub struct SpriteStudioState {
@@ -37,6 +38,8 @@ pub struct SpriteStudioState {
     pub pivot_dragging: bool,
     pub hitbox_drag: Option<HitboxDrag>,
     pub tex_cache: SpriteStudioTexCache,
+    pub draw_editor: crate::img_editor::DrawEditorState,
+    pub ext_watch: crate::img_editor_io::ExternalFileWatch,
     last_obj: String,
     last_cat_key: (String, usize),
     pending_before: Option<(String, RmlSprite)>,
@@ -51,19 +54,25 @@ impl Default for SpriteStudioState {
             selected_sensor: None, renaming_cat: None, rename_buf: String::new(),
             pending_delete_cat: None, pivot_dragging: false, hitbox_drag: None,
             tex_cache: SpriteStudioTexCache::default(),
+            draw_editor: crate::img_editor::DrawEditorState::default(),
+            ext_watch: crate::img_editor_io::ExternalFileWatch::default(),
             last_obj: String::new(), last_cat_key: (String::new(), 0), pending_before: None,
         }
     }
 }
 
 impl SpriteStudioState {
+    pub fn flush_active_drawing_to_work_dir(&mut self) -> Result<Option<std::path::PathBuf>, String> {
+        if self.mode != SpriteViewMode::Draw { return Ok(None); }
+        self.draw_editor.flush_to_work_dir()
+    }
+
     pub fn reset_for_object_switch(&mut self) {
-        self.mode = SpriteViewMode::Main;
-        self.selected_cat = 0; self.selected_frame = 0;
+        self.mode = SpriteViewMode::Main; self.selected_cat = 0; self.selected_frame = 0;
         self.preview_playing = false; self.preview_timer = 0.0; self.preview_dir = 1;
         self.selected_sensor = None; self.renaming_cat = None; self.pending_delete_cat = None;
         self.pivot_dragging = false; self.hitbox_drag = None; self.pending_before = None;
-        self.canvas.request_fit();
+        self.draw_editor.clear(); self.ext_watch.clear(); self.canvas.request_fit();
     }
 
     pub fn request_delete_category(&mut self, idx: usize) { self.pending_delete_cat = Some(idx); }
@@ -241,6 +250,17 @@ impl RustiEditorApp {
         let now = Instant::now();
         let dt = now.duration_since(self.sprite_studio.last_tick).as_secs_f32();
         self.sprite_studio.last_tick = now;
+        if self.sprite_studio.mode != SpriteViewMode::Draw { self.poll_external_frame_reload(&ctx, si, &rml_snap); }
+        if self.sprite_studio.mode == SpriteViewMode::Draw {
+            let draw_out = self.sprite_studio.draw_editor.show(ui);
+            if let Some(saved) = draw_out.saved_path { self.finish_draw_save(&ctx, si, &saved); }
+            if let Some(msg) = draw_out.status { self.status = msg; }
+            if draw_out.close_to_edit {
+                self.sprite_studio.draw_editor.clear(); self.sprite_studio.mode = SpriteViewMode::Edit;
+                self.sprite_studio.canvas.request_fit();
+            }
+            return;
+        }
         if self.sprite_studio.mode == SpriteViewMode::Main && self.sprite_studio.preview_playing {
             self.sprite_studio.step_preview(&rml_snap, dt);
             ctx.request_repaint();
@@ -259,13 +279,14 @@ impl RustiEditorApp {
             (auto, ci_opt, rel, needed)
         };
         let active_svg = active_rel.as_deref().filter(|r| svg_auto && r.to_ascii_lowercase().ends_with(".svg")).map(|r| (r, needed_px));
-        let default_smooth = self.viewport.engine.smooth_textures;
+        let default_smooth = self.viewport.engine.smooth_textures_runtime;
         // Take tex_cache out temporarily so closure borrows it independently of `self.sprite_studio`.
         let mut tex_cache = std::mem::take(&mut self.sprite_studio.tex_cache);
         tex_cache.ensure_rml_frames(&ctx, &obj_dir, &rml_snap, default_smooth, active_svg);
         let mut obj_clone = self.viewport.engine.project.objects[si].clone();
         let tex_lookup = |rel: &str| tex_cache.get(rel);
 
+        let (mut open_draw, mut open_new, mut open_ext) = (false, false, false);
         let result = match self.sprite_studio.mode {
             SpriteViewMode::Main => {
                 let out: PreviewScreenOutcome = show_preview_screen(ui, &mut self.sprite_studio, &work_dir, &mut obj_clone, node_name, &mut self.show_scene_in_studio, tex_lookup);
@@ -276,6 +297,7 @@ impl RustiEditorApp {
             }
             SpriteViewMode::Edit => {
                 let out: EditScreenOutcome = show_edit_screen(ui, &mut self.sprite_studio, &work_dir, &mut obj_clone, node_name, &mut self.show_scene_in_studio, tex_lookup);
+                open_draw = out.open_draw; open_new = out.open_new_draw; open_ext = out.open_external;
                 if out.back_to_main {
                     self.sprite_studio.mode = SpriteViewMode::Main; self.sprite_studio.pivot_dragging = false; self.sprite_studio.pending_delete_cat = None; self.sprite_studio.canvas.request_fit();
                 }
@@ -288,6 +310,7 @@ impl RustiEditorApp {
                 }
                 (out.changed, false, out.commit, out.before_rml, out.status, None)
             }
+            SpriteViewMode::Draw => (false, false, false, None, None, None),
         };
         self.sprite_studio.tex_cache = tex_cache;
         let (changed, reload_tex, commit, before_rml, status, import_paths) = result;
@@ -304,6 +327,15 @@ impl RustiEditorApp {
         } else if changed || reload_tex || commit {
             if changed { self.viewport.engine.project.objects[si].rml_sprite = obj_clone.rml_sprite; }
             self.apply_rml_mutation(&ctx, si, changed, reload_tex, commit, before_rml, status);
+        }
+        if open_new { self.sprite_studio.draw_editor.new_modal.open = true; }
+        else if open_draw { self.open_draw_for_active_frame(&obj_name, &rml_snap); }
+        else if open_ext { self.open_external_for_active_frame(&obj_name, &rml_snap); }
+        if self.pending_leave.is_none() {
+            if let crate::img_editor_modals::NewDrawModalOutcome::Create(spec) =
+                crate::img_editor_modals::show_new_drawing_modal(&ctx, &mut self.sprite_studio.draw_editor.new_modal) {
+                self.create_and_open_new_drawing(&ctx, si, spec);
+            }
         }
         if svg_auto {
             if let Some(ci) = ci_opt {

@@ -8,6 +8,8 @@ license.workspace = true
 eframe = { version = "0.30", default-features = false, features = ["glow", "default_fonts"] }
 rusti-player = { path = "../rusti-player", default-features = false, features = ["audio", "gui"] }
 rusti-blocks = { path = "../rusti-blocks" }
+rusti-core = { path = "../rusti-core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rfd = "0.15"
 serde_json.workspace = true
 symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "ogg", "vorbis", "wav", "pcm"] }

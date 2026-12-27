@@ -1,6 +1,6 @@
 use crate::nodes_io;
 use crate::object_io::find_object_dir;
-use crate::project_create::update_project_resolution;
+use crate::project_create::update_project_settings;
 use rusti_player::project::{BlockDef, CostumeRef, SpriteDef};
 use rusti_player::{NodeDef, NodeKind};
 use serde_json::{json, Value};
@@ -14,7 +14,7 @@ pub struct ProjectDirtyState {
     pub dirty: bool,
     pub dirty_objects: HashSet<String>,
     pub dirty_scripts: HashMap<(String, String), (HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>)>,
-    pub dirty_settings: Option<(u32, u32)>,
+    pub dirty_settings: Option<(u32, u32, bool)>,
 }
 
 impl ProjectDirtyState {
@@ -45,9 +45,9 @@ impl ProjectDirtyState {
         self.dirty_scripts.get(&(obj_name.to_string(), rel_file.to_string()))
     }
 
-    pub fn mark_settings_dirty(&mut self, width: u32, height: u32) {
+    pub fn mark_settings_dirty(&mut self, width: u32, height: u32, smooth_textures: bool) {
         self.dirty = true;
-        self.dirty_settings = Some((width, height));
+        self.dirty_settings = Some((width, height, smooth_textures));
     }
 
     /// Writes all pending JSON and `.rml` edits into `dest_root` without clearing dirty flags.
@@ -60,8 +60,8 @@ impl ProjectDirtyState {
         for ((obj_name, rel_file), (blocks, positions)) in &self.dirty_scripts {
             nodes_io::save_script_with_positions(dest_root, obj_name, rel_file, blocks, positions)?;
         }
-        if let Some((w, h)) = self.dirty_settings {
-            update_project_resolution(dest_root, w, h)?;
+        if let Some((w, h, smooth)) = self.dirty_settings {
+            update_project_settings(dest_root, w, h, smooth)?;
         }
         Ok(())
     }

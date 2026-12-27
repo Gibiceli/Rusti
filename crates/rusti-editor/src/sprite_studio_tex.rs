@@ -70,6 +70,11 @@ impl SpriteStudioTexCache {
         self.auto_buckets.clear();
     }
 
+    pub fn invalidate_path(&mut self, path: &Path) {
+        self.textures.retain(|k, _| k.path != path);
+        self.auto_buckets.remove(path);
+    }
+
     pub fn ensure_rml_frames(
         &mut self,
         ctx: &egui::Context,

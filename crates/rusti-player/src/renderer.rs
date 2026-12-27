@@ -295,7 +295,7 @@ impl RustiPlayerApp {
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
                     textures: &self.textures, raw_images: &self.raw_images,
-                    gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
+                    gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
                 };
                 let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
                     crate::renderer_room_gl::render_room_scene_batched(

@@ -9,26 +9,42 @@ use rusti_player::rml::{RmlHitbox, RmlSensor, RmlSensorShape};
 
 pub const MIN_STUDIO_ZOOM: f32 = 0.10;
 pub const MAX_STUDIO_ZOOM: f32 = 8.0;
+pub const MAX_DRAW_ZOOM: f32 = 16.0;
 
 #[inline]
-pub fn clamp_studio_zoom(z: f32) -> f32 {
-    if z.is_finite() { z.clamp(MIN_STUDIO_ZOOM, MAX_STUDIO_ZOOM) } else { 1.0 }
+pub fn clamp_zoom_range(z: f32, max_z: f32) -> f32 {
+    if z.is_finite() { z.clamp(MIN_STUDIO_ZOOM, max_z) } else { 1.0 }
 }
 
 #[inline]
-pub fn zoom_in_step(z: f32) -> f32 { clamp_studio_zoom(z * 1.25) }
+pub fn clamp_studio_zoom(z: f32) -> f32 { clamp_zoom_range(z, MAX_STUDIO_ZOOM) }
 
 #[inline]
-pub fn zoom_out_step(z: f32) -> f32 { clamp_studio_zoom(z / 1.25) }
+pub fn zoom_in_step_max(z: f32, max_z: f32) -> f32 { clamp_zoom_range(z * 1.25, max_z) }
+
+#[inline]
+pub fn zoom_out_step_max(z: f32, max_z: f32) -> f32 { clamp_zoom_range(z / 1.25, max_z) }
+
+#[cfg(test)]
+#[inline]
+pub fn zoom_in_step(z: f32) -> f32 { zoom_in_step_max(z, MAX_STUDIO_ZOOM) }
+
+#[cfg(test)]
+#[inline]
+pub fn zoom_out_step(z: f32) -> f32 { zoom_out_step_max(z, MAX_STUDIO_ZOOM) }
 
 /// Computes auto-fit zoom leaving comfortable padding inside `(viewport_w, viewport_h)`,
-/// strictly clamped to `10%..800%` (`0.10..=8.0`). Works for `32×32` and `1000×1000` sprites alike.
-pub fn compute_fit_zoom(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32) -> f32 {
+/// clamped to `10%..max_z`. Works for `32×32` and `1000×1000` sprites alike.
+pub fn compute_fit_zoom_max(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32, max_z: f32) -> f32 {
     let vw = (viewport_w * 0.80).max(24.0);
     let vh = (viewport_h * 0.80).max(24.0);
     let fw = frame_w.max(1.0);
     let fh = frame_h.max(1.0);
-    clamp_studio_zoom((vw / fw).min(vh / fh))
+    clamp_zoom_range((vw / fw).min(vh / fh), max_z)
+}
+
+pub fn compute_fit_zoom(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32) -> f32 {
+    compute_fit_zoom_max(viewport_w, viewport_h, frame_w, frame_h, MAX_STUDIO_ZOOM)
 }
 
 /// Computes an aspect-ratio-preserving rect centered inside `box_rect`.
@@ -92,24 +108,32 @@ impl Default for SpriteStudioCanvas {
 impl SpriteStudioCanvas {
     pub fn request_fit(&mut self) { self.fit_requested = true; }
 
-    pub fn apply_fit_if_needed(&mut self, rect: Rect, frame_w: f32, frame_h: f32) {
+    pub fn apply_fit_if_needed_max(&mut self, rect: Rect, frame_w: f32, frame_h: f32, max_z: f32) {
         if self.fit_requested {
-            self.zoom = compute_fit_zoom(rect.width(), rect.height(), frame_w, frame_h);
+            self.zoom = compute_fit_zoom_max(rect.width(), rect.height(), frame_w, frame_h, max_z);
             self.pan = Vec2::ZERO;
             self.fit_requested = false;
         }
     }
 
+    pub fn apply_fit_if_needed(&mut self, rect: Rect, frame_w: f32, frame_h: f32) {
+        self.apply_fit_if_needed_max(rect, frame_w, frame_h, MAX_STUDIO_ZOOM);
+    }
+
     /// Handles mouse-wheel zoom anchored at cursor plus middle-button or `Space + drag` panning.
     /// Returns `true` when panning consumed the primary pointer interaction.
     pub fn handle_zoom_pan(&mut self, ui: &Ui, rect: Rect, resp: &Response) -> bool {
+        self.handle_zoom_pan_max(ui, rect, resp, MAX_STUDIO_ZOOM)
+    }
+
+    pub fn handle_zoom_pan_max(&mut self, ui: &Ui, rect: Rect, resp: &Response, max_zoom: f32) -> bool {
         let ptr = ui.ctx().pointer_interact_pos().or_else(|| ui.ctx().pointer_hover_pos());
         let space_held = !ui.ctx().wants_keyboard_input() && ui.input(|i| i.key_down(Key::Space));
         if resp.hovered() {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
             if scroll.abs() > 0.5 {
                 let factor = if scroll > 0.0 { 1.15 } else { 1.0 / 1.15 };
-                let new_z = clamp_studio_zoom(self.zoom * factor);
+                let new_z = clamp_zoom_range(self.zoom * factor, max_zoom);
                 if let Some(mp) = ptr {
                     let c = rect.center();
                     self.pan = mp - c - ((mp - c - self.pan) / self.zoom.max(MIN_STUDIO_ZOOM)) * new_z;

@@ -1,6 +1,6 @@
 //! Tests for v0.4.4a pure SVG document, operations, PixelCanvas, and CanvasHistory.
 
-use crate::pixel_doc::{BrushShape, PixelCanvas, MAX_PIXEL_CANVAS_DIM};
+use crate::pixel_doc::{blend_pixel_over, BrushShape, PixelCanvas, MAX_PIXEL_CANVAS_DIM};
 use crate::svg_doc::{PathCmd, Rgba8, SvgDocument, SvgShapeKind, SvgStyle, Transform2D};
 use crate::svg_ops::{
     add_layer, add_shape, delete_layer, delete_shape, duplicate_shape, move_shape_order,
@@ -175,61 +175,29 @@ fn pixel_canvas_brush_erase_line_flood_fill_and_resize() {
     let green = Rgba8::new(0, 255, 0, 255);
 
     c.paint_brush(8, 8, 2, red, BrushShape::Circle);
-    assert_eq!(c.get_pixel(8, 8), Some(red));
-    assert_eq!(c.get_pixel(10, 10), Some(Rgba8::TRANSPARENT));
+    assert_eq!((c.get_pixel(8, 8), c.get_pixel(10, 10)), (Some(red), Some(Rgba8::TRANSPARENT)));
     c.erase_brush(8, 8, 2, BrushShape::Square);
     assert_eq!(c.get_pixel(8, 8), Some(Rgba8::TRANSPARENT));
-
-    // Closed box from (2,2) to (8,8) using Bresenham lines.
-    c.draw_line(2, 2, 8, 2, 0, blue, BrushShape::Square);
-    c.draw_line(8, 2, 8, 8, 0, blue, BrushShape::Square);
-    c.draw_line(8, 8, 2, 8, 0, blue, BrushShape::Square);
-    c.draw_line(2, 8, 2, 2, 0, blue, BrushShape::Square);
-
-    // Interior is 5x5 = 25 pixels.
-    assert_eq!(c.flood_fill(5, 5, green), 25);
-    assert_eq!(c.get_pixel(5, 5), Some(green));
-    // Exterior must stay transparent.
-    assert_eq!(c.get_pixel(0, 0), Some(Rgba8::TRANSPARENT));
-    assert_eq!(c.get_pixel(10, 10), Some(Rgba8::TRANSPARENT));
-    // Same-color fill returns immediately with 0 changes.
-    assert_eq!(c.flood_fill(5, 5, green), 0);
-
+    for (a, b) in [((2, 2), (8, 2)), ((8, 2), (8, 8)), ((8, 8), (2, 8)), ((2, 8), (2, 2))] {
+        c.draw_line(a.0, a.1, b.0, b.1, 0, blue, BrushShape::Square);
+    }
+    assert_eq!((c.flood_fill(5, 5, green), c.get_pixel(5, 5)), (25, Some(green)));
+    assert_eq!((c.get_pixel(0, 0), c.get_pixel(10, 10), c.flood_fill(5, 5, green)), (Some(Rgba8::TRANSPARENT), Some(Rgba8::TRANSPARENT), 0));
     c.resize_canvas(32, 32);
-    assert_eq!(c.width, 32);
-    assert_eq!(c.height, 32);
-    assert_eq!(c.get_pixel(5, 5), Some(green));
-    assert_eq!(c.get_pixel(25, 25), Some(Rgba8::TRANSPARENT));
+    assert_eq!((c.width, c.height, c.get_pixel(5, 5), c.get_pixel(25, 25)), (32, 32, Some(green), Some(Rgba8::TRANSPARENT)));
 }
 
 #[test]
 fn canvas_history_undo_redo_dedup_and_cap() {
     let mut h = CanvasHistory::with_limit(80);
-    assert!(!h.can_undo());
-    assert!(!h.can_redo());
-
+    assert!(!h.can_undo() && !h.can_redo());
     let mut cur = 0usize;
-    assert!(h.push_if_changed(cur));
-    assert!(!h.push_if_changed(cur));
-    cur = 1;
-    assert!(h.push_if_changed(cur));
-    cur = 2;
-
-    let prev = h.undo(&cur).unwrap();
-    assert_eq!(prev, 1);
-    cur = prev;
-    assert!(h.can_redo());
-
-    let next = h.redo(&cur).unwrap();
-    assert_eq!(next, 2);
-    cur = next;
-    assert!(!h.can_redo());
-
-    for i in 10..120 {
-        h.push_if_changed(i);
-    }
-    assert_eq!(h.undo_len(), 80);
-    assert_eq!(cur, 2);
+    assert!(h.push_if_changed(cur) && !h.push_if_changed(cur));
+    cur = 1; assert!(h.push_if_changed(cur)); cur = 2;
+    let prev = h.undo(&cur).unwrap(); assert_eq!(prev, 1); cur = prev; assert!(h.can_redo());
+    let next = h.redo(&cur).unwrap(); assert_eq!(next, 2); cur = next; assert!(!h.can_redo());
+    for i in 10..120 { h.push_if_changed(i); }
+    assert_eq!((h.undo_len(), cur), (80, 2));
 }
 
 #[test]
@@ -324,6 +292,44 @@ fn pixel_canvas_edges_extremes_and_large_flood_fill() {
 
     let mut big = PixelCanvas::new(200, 200);
     assert_eq!(big.flood_fill(100, 100, red), 40_000);
-    assert_eq!(big.get_pixel(0, 0), Some(red));
-    assert_eq!(big.get_pixel(199, 199), Some(red));
+    assert_eq!((big.get_pixel(0, 0), big.get_pixel(199, 199)), (Some(red), Some(red)));
+}
+
+#[test]
+fn pixel_size_1_brush_line_and_rect_outline_are_exact_1px() {
+    let c = Rgba8::new(255, 120, 40, 255);
+    let count = |cv: &PixelCanvas| cv.pixels.chunks_exact(4).filter(|p| p[3] > 0).count();
+    let mut b = PixelCanvas::new(12, 12);
+    b.paint_brush(5, 5, 1, c, BrushShape::Circle);
+    assert_eq!((count(&b), b.get_pixel(5, 5)), (1, Some(c)));
+    let mut l = PixelCanvas::new(12, 12);
+    l.draw_line(2, 5, 8, 5, 1, c, BrushShape::Circle);
+    assert_eq!(count(&l), 7);
+    for x in 2..=8 { assert_eq!(l.get_pixel(x, 5), Some(c)); }
+    assert_eq!((l.get_pixel(5, 4), l.get_pixel(5, 6)), (Some(Rgba8::TRANSPARENT), Some(Rgba8::TRANSPARENT)));
+    let mut r = PixelCanvas::new(12, 12);
+    r.draw_rect_outline(2, 2, 7, 7, 1, c);
+    assert_eq!(count(&r), 20);
+    for y in 3..=6 { for x in 3..=6 { assert_eq!(r.get_pixel(x, y), Some(Rgba8::TRANSPARENT)); } }
+    assert_eq!((r.get_pixel(1, 2), r.get_pixel(8, 2)), (Some(Rgba8::TRANSPARENT), Some(Rgba8::TRANSPARENT)));
+}
+
+#[test]
+fn pixel_transparency_source_over_and_transparent_flood_fill() {
+    assert_eq!(blend_pixel_over([255, 0, 0, 180], [0, 0, 255, 0]), [255, 0, 0, 180]);
+    assert_eq!(blend_pixel_over([255, 0, 0, 180], [0, 0, 255, 255]), [0, 0, 255, 255]);
+    let mut c = PixelCanvas::new(8, 8);
+    let (red, blue) = (Rgba8::new(255, 0, 0, 180), Rgba8::new(0, 0, 255, 128));
+    c.set_pixel(3, 3, red);
+    c.paint_brush(3, 3, 1, blue, BrushShape::Square);
+    let mixed = c.get_pixel(3, 3).unwrap();
+    assert!(mixed.r > 0 && mixed.b > 0 && mixed.a > 180, "expected Source-Over blend, got {mixed:?}");
+    let mut f = PixelCanvas::new(4, 2);
+    f.set_pixel(1, 0, Rgba8::new(255, 10, 20, 0));
+    f.set_pixel(2, 1, Rgba8::new(10, 200, 30, 0));
+    assert_eq!(f.flood_fill(0, 0, Rgba8::new(0, 255, 0, 255)), 8);
+    f.set_pixel(0, 0, Rgba8::new(255, 0, 0, 180));
+    assert_eq!(f.flood_fill(0, 0, Rgba8::new(0, 0, 255, 128)), 1);
+    let fb = f.get_pixel(0, 0).unwrap();
+    assert!(fb.r > 0 && fb.b > 0 && fb.a > 180);
 }

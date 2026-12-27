@@ -46,6 +46,7 @@ impl RustiEditorApp {
     }
 
     pub fn save_project_interactive(&mut self, ctx: &egui::Context) -> bool {
+        self.flush_active_draw_and_reload(Some(ctx));
         if self.work_session.saved_path.is_none() {
             return self.save_project_as_interactive(ctx);
         }
@@ -79,6 +80,7 @@ impl RustiEditorApp {
     }
 
     pub fn save_project_as_interactive(&mut self, ctx: &egui::Context) -> bool {
+        self.flush_active_draw_and_reload(Some(ctx));
         let Some(target) = rfd::FileDialog::new()
             .set_title("Guardar proyecto como (elige carpeta destino)")
             .pick_folder()
@@ -146,11 +148,14 @@ impl RustiEditorApp {
         }
     }
 
-    pub fn handle_unsaved_close_and_modal(&mut self, ctx: &egui::Context) {
+    pub fn intercept_close_request(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.viewport().close_requested()) && self.is_dirty_any() && !self.allow_close {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending_leave = Some(PendingLeaveAction::CloseWindow);
         }
+    }
+
+    pub fn show_unsaved_leave_modal_if_pending(&mut self, ctx: &egui::Context) {
         if let Some(choice) = show_unsaved_leave_modal(ctx, &self.pending_leave) {
             let pending = self.pending_leave.take();
             match (choice, pending) {
@@ -200,7 +205,11 @@ impl RustiEditorApp {
                     self.save_project_as_interactive(ctx);
                 }
                 if ui.button("Proyecto").clicked() {
-                    self.project_modal.open_with(self.viewport.engine.stage_w.round() as u32, self.viewport.engine.stage_h.round() as u32);
+                    self.project_modal.open_with(
+                        self.viewport.engine.stage_w.round() as u32,
+                        self.viewport.engine.stage_h.round() as u32,
+                        self.viewport.engine.project.settings.smooth_textures,
+                    );
                 }
                 self.show_edit_menu(ui);
                 if ui.button(self.theme.label()).clicked() { self.theme = self.theme.next(); apply_theme(ctx, self.theme); }
@@ -210,11 +219,12 @@ impl RustiEditorApp {
                     .fill(if is_playing { ACCENT_STOP } else { ACCENT_PLAY }).rounding(Rounding::same(5.0));
                 if ui.add(play_btn).clicked() {
                     if is_playing { self.viewport.stop(); self.status = "Detenido".into(); }
-                    else { self.viewport.engine.audio.prewarm(); self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
+                    else { self.flush_active_draw_and_reload(Some(ctx)); self.viewport.engine.audio.prewarm(); self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
                 }
-                if ui.button("▶ Externo (F5)").clicked() { self.launch_external(false); }
-                if ui.small_button("↻").on_hover_text("Recompilar rusti-player").clicked() { self.launch_external(true); }
+                if ui.button("▶ Externo (F5)").clicked() { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(false); }
+                if ui.small_button("↻").on_hover_text("Recompilar rusti-player").clicked() { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(true); }
                 if ui.button("Exportar").clicked() {
+                    self.flush_active_draw_and_reload(Some(ctx));
                     if let Err(e) = self.flush_memory_to_work_dir() { self.status = e; }
                     else { self.exporter.open_for_project(&self.viewport.engine.project.name, &self.project_path); }
                 }

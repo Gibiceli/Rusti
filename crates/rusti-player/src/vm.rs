@@ -62,7 +62,7 @@ pub struct RustiEngine {
     pub dt: f32, pub elapsed: f32, pub smooth_fps: f32, pub target_fps: u32, pub stage_w: f32, pub stage_h: f32, pub input: InputState, pub tick_count: u64,
     pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>,
     pub draw_queue: crate::draw_2d::DrawQueue, pub gui_draw_queue: crate::draw_2d::DrawQueue,
-    pub surfaces: crate::surfaces::SurfaceManager, pub smooth_textures: bool, pub current_font: String,
+    pub surfaces: crate::surfaces::SurfaceManager, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
     pub(crate) in_draw_gui: bool, pub(crate) threads: Vec<ThreadState>, pub(crate) bc_threads: Vec<BcThreadState>,
     pub(crate) compiled: Arc<CompiledProgram>,
@@ -111,7 +111,7 @@ impl RustiEngine {
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(),
             draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
-            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures,
+            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures, smooth_textures_runtime: smooth_textures,
             current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
             threads: Vec::new(), bc_threads: Vec::new(), compiled: Arc::new(CompiledProgram::default()),
             stage_id: None, global_vars: VarStore::new(), costume_metrics: Vec::new(), ids_scratch: Vec::new(),
@@ -161,6 +161,7 @@ impl RustiEngine {
         }
     }
 
+    pub fn set_smooth_textures(&mut self, smooth: bool) { self.smooth_textures = smooth; self.smooth_textures_runtime = smooth; }
     fn spawn_initial_instances(&mut self) {
         self.pool.clear();
         self.stage_id = None;
@@ -181,7 +182,7 @@ impl RustiEngine {
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
         self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
-        self.in_draw_gui = false; self.smooth_textures = self.project.settings.smooth_textures;
+        self.in_draw_gui = false; self.set_smooth_textures(self.project.settings.smooth_textures);
         self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
         self.global_vars.clear(); self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
         self.input.prev_keys_down.clear();

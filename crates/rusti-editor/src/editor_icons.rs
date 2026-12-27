@@ -29,7 +29,22 @@ pub enum StudioIcon {
     Magnet,
     Brush,
     Eye,
+    EyeOff,
     PanelRight,
+    Undo,
+    Redo,
+    Eraser,
+    Line,
+    Rect,
+    Circle,
+    Bucket,
+    Eyedropper,
+    Cursor,
+    ExternalLink,
+    MirrorX,
+    Lock,
+    #[allow(dead_code)]
+    Save,
 }
 
 /// Draws a minimalist anti-aliased vector icon (1.4–1.6 px strokes) inside `rect`.
@@ -164,10 +179,70 @@ pub fn draw_studio_icon(painter: &Painter, rect: Rect, icon: StudioIcon, color: 
             painter.add(Shape::line(vec![p(-0.76, 0.0), p(-0.26, -0.44), p(0.26, -0.44), p(0.76, 0.0), p(0.26, 0.44), p(-0.26, 0.44), p(-0.76, 0.0)], thin));
             painter.circle_filled(c, (r * 0.24).max(1.4), color);
         }
+        StudioIcon::EyeOff => {
+            painter.add(Shape::line(vec![p(-0.74, 0.0), p(-0.24, -0.40), p(0.24, -0.40), p(0.74, 0.0)], thin));
+            painter.add(Shape::line(vec![p(-0.62, 0.58), p(0.62, -0.58)], st));
+        }
         StudioIcon::PanelRight => {
             painter.rect_stroke(Rect::from_min_max(p(-0.74, -0.62), p(0.74, 0.62)), Rounding::same(2.0), thin);
             painter.line_segment([p(0.24, -0.62), p(0.24, 0.62)], thin);
             painter.rect_filled(Rect::from_min_max(p(0.26, -0.58), p(0.70, 0.58)), Rounding::same(1.0), color.gamma_multiply(0.32));
+        }
+        StudioIcon::Undo => {
+            painter.add(Shape::line(vec![p(-0.56, -0.18), p(0.20, -0.18), p(0.56, 0.08), p(0.56, 0.48), p(0.20, 0.64)], st));
+            painter.add(Shape::line(vec![p(-0.20, -0.54), p(-0.60, -0.18), p(-0.20, 0.18)], st));
+        }
+        StudioIcon::Redo => {
+            painter.add(Shape::line(vec![p(0.56, -0.18), p(-0.20, -0.18), p(-0.56, 0.08), p(-0.56, 0.48), p(-0.20, 0.64)], st));
+            painter.add(Shape::line(vec![p(0.20, -0.54), p(0.60, -0.18), p(0.20, 0.18)], st));
+        }
+        StudioIcon::Eraser => {
+            painter.add(Shape::line(vec![p(-0.62, 0.24), p(0.12, -0.54), p(0.68, -0.02), p(-0.04, 0.68), p(-0.50, 0.68), p(-0.62, 0.24)], thin));
+            painter.line_segment([p(-0.30, -0.08), p(0.28, 0.42)], thin);
+            painter.line_segment([p(-0.68, 0.70), p(0.68, 0.70)], thin);
+        }
+        StudioIcon::Line => {
+            painter.line_segment([p(-0.62, 0.58), p(0.62, -0.58)], st);
+            painter.circle_filled(p(-0.62, 0.58), (r * 0.18).max(1.4), color);
+            painter.circle_filled(p(0.62, -0.58), (r * 0.18).max(1.4), color);
+        }
+        StudioIcon::Rect => {
+            painter.rect_stroke(Rect::from_center_size(c, Vec2::new(r * 1.38, r * 1.08)), Rounding::same(1.5), st);
+        }
+        StudioIcon::Circle => {
+            painter.circle_stroke(c, r * 0.62, st);
+        }
+        StudioIcon::Bucket => {
+            painter.add(Shape::line(vec![p(-0.54, -0.08), p(0.06, -0.66), p(0.58, -0.14), p(-0.02, 0.44), p(-0.54, -0.08)], thin));
+            painter.add(Shape::convex_polygon(vec![p(0.56, 0.12), p(0.72, 0.48), p(0.56, 0.68), p(0.40, 0.48)], color, Stroke::NONE));
+            painter.line_segment([p(-0.22, -0.38), p(-0.22, -0.68)], thin);
+        }
+        StudioIcon::Eyedropper => {
+            painter.add(Shape::line(vec![p(-0.64, 0.64), p(-0.46, 0.24), p(0.18, -0.40), p(0.44, -0.14), p(-0.20, 0.50), p(-0.64, 0.64)], thin));
+            painter.line_segment([p(0.12, -0.54), p(0.58, -0.08)], st);
+            painter.line_segment([p(0.32, -0.46), p(0.56, -0.68)], st);
+        }
+        StudioIcon::Cursor => {
+            painter.add(Shape::convex_polygon(vec![p(-0.44, -0.68), p(-0.44, 0.64), p(-0.10, 0.30), p(0.22, 0.72), p(0.42, 0.58), p(0.10, 0.18), p(0.52, 0.16)], color, Stroke::NONE));
+        }
+        StudioIcon::ExternalLink => {
+            painter.add(Shape::line(vec![p(-0.10, -0.56), p(-0.66, -0.56), p(-0.66, 0.64), p(0.56, 0.64), p(0.56, 0.10)], thin));
+            painter.line_segment([p(-0.08, 0.08), p(0.68, -0.68)], st);
+            painter.add(Shape::line(vec![p(0.22, -0.68), p(0.68, -0.68), p(0.68, -0.22)], st));
+        }
+        StudioIcon::MirrorX => {
+            painter.line_segment([p(0.0, -0.72), p(0.0, 0.72)], thin);
+            painter.add(Shape::convex_polygon(vec![p(-0.18, -0.42), p(-0.70, 0.42), p(-0.18, 0.42)], color, Stroke::NONE));
+            painter.add(Shape::line(vec![p(0.18, -0.42), p(0.70, 0.42), p(0.18, 0.42), p(0.18, -0.42)], thin));
+        }
+        StudioIcon::Lock => {
+            painter.rect_stroke(Rect::from_min_max(p(-0.52, -0.06), p(0.52, 0.64)), Rounding::same(1.5), thin);
+            painter.add(Shape::line(vec![p(-0.30, -0.06), p(-0.30, -0.46), p(0.0, -0.68), p(0.30, -0.46), p(0.30, -0.06)], thin));
+        }
+        StudioIcon::Save => {
+            painter.add(Shape::line(vec![p(-0.62, -0.64), p(0.34, -0.64), p(0.62, -0.36), p(0.62, 0.64), p(-0.62, 0.64), p(-0.62, -0.64)], thin));
+            painter.rect_stroke(Rect::from_min_max(p(-0.32, -0.64), p(0.26, -0.20)), Rounding::same(0.8), thin);
+            painter.rect_stroke(Rect::from_min_max(p(-0.36, 0.14), p(0.36, 0.64)), Rounding::same(0.8), thin);
         }
     }
 }

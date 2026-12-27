@@ -65,12 +65,17 @@ pub fn sanitize_project_folder_name(raw: &str) -> String {
 }
 
 /// Crea una estructura `.rusti` válida en `<parent_dir>/<nombre_limpio>`.
+#[cfg(test)]
 pub fn create_new_project(
-    parent_dir: &Path,
-    project_name: &str,
-    width: u32,
-    height: u32,
-    create_initial_object: bool,
+    parent_dir: &Path, project_name: &str, width: u32, height: u32, create_initial_object: bool,
+) -> Result<PathBuf, String> {
+    create_new_project_with_settings(parent_dir, project_name, width, height, create_initial_object, true)
+}
+
+/// Crea una estructura `.rusti` válida incluyendo `settings.smoothTextures`.
+pub fn create_new_project_with_settings(
+    parent_dir: &Path, project_name: &str, width: u32, height: u32,
+    create_initial_object: bool, smooth_textures: bool,
 ) -> Result<PathBuf, String> {
     let display_name = {
         let t = project_name.trim();
@@ -157,7 +162,8 @@ pub fn create_new_project(
             "fpsMode": "delta_time",
             "targetFps": 60,
             "stageWidth": w,
-            "stageHeight": h
+            "stageHeight": h,
+            "smoothTextures": smooth_textures
         }
     });
     fs::write(
@@ -217,34 +223,38 @@ fn create_starter_player(objects_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Actualiza `settings.stageWidth` y `settings.stageHeight` en `project.rusti.json`
-/// preservando todos los demás campos existentes (extensions, events, objectsOrder, etc.).
-pub fn update_project_resolution(
-    project_root: &Path,
-    width: u32,
-    height: u32,
-) -> Result<(u32, u32), String> {
+/// Actualiza `settings.stageWidth` y `settings.stageHeight` en `project.rusti.json` preservando el resto.
+#[cfg(test)]
+pub fn update_project_resolution(project_root: &Path, width: u32, height: u32) -> Result<(u32, u32), String> {
+    let manifest_path = project_root.join("project.rusti.json");
+    let raw = fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("No se pudo leer '{}': {}", manifest_path.display(), e))?;
+    let val: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("JSON inválido en '{}': {}", manifest_path.display(), e))?;
+    let smooth = val.get("settings").and_then(|s| s.get("smoothTextures")).and_then(Value::as_bool).unwrap_or(true);
+    let (w, h, _) = update_project_settings(project_root, width, height, smooth)?;
+    Ok((w, h))
+}
+
+/// Actualiza `stageWidth`, `stageHeight` y `smoothTextures` en `project.rusti.json` preservando el resto.
+pub fn update_project_settings(
+    project_root: &Path, width: u32, height: u32, smooth_textures: bool,
+) -> Result<(u32, u32, bool), String> {
     let manifest_path = project_root.join("project.rusti.json");
     let raw = fs::read_to_string(&manifest_path)
         .map_err(|e| format!("No se pudo leer '{}': {}", manifest_path.display(), e))?;
     let mut val: Value = serde_json::from_str(&raw)
         .map_err(|e| format!("JSON inválido en '{}': {}", manifest_path.display(), e))?;
     let (w, h) = clamp_resolution(width, height);
-    let root = val
-        .as_object_mut()
-        .ok_or_else(|| "project.rusti.json debe ser un objeto".to_string())?;
-    let settings = root
-        .entry("settings".to_string())
-        .or_insert_with(|| json!({ "fpsMode": "delta_time", "targetFps": 60 }));
-    let smap = settings
-        .as_object_mut()
-        .ok_or_else(|| "settings debe ser un objeto".to_string())?;
+    let root = val.as_object_mut().ok_or_else(|| "project.rusti.json debe ser un objeto".to_string())?;
+    let settings = root.entry("settings".to_string()).or_insert_with(|| json!({ "fpsMode": "delta_time", "targetFps": 60 }));
+    let smap = settings.as_object_mut().ok_or_else(|| "settings debe ser un objeto".to_string())?;
     smap.insert("stageWidth".to_string(), json!(w));
     smap.insert("stageHeight".to_string(), json!(h));
-    let pretty = serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?;
-    fs::write(&manifest_path, pretty)
+    smap.insert("smoothTextures".to_string(), json!(smooth_textures));
+    fs::write(&manifest_path, serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?)
         .map_err(|e| format!("Error guardando '{}': {}", manifest_path.display(), e))?;
-    Ok((w, h))
+    Ok((w, h, smooth_textures))
 }
 
 #[cfg(test)]

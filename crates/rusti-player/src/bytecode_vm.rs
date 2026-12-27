@@ -242,6 +242,11 @@ impl RustiEngine {
                 Op::RoomRestart => {
                     if self.restart_room() { self.bc_threads[bti].done = true; return; }
                 }
+                Op::SetAntialiasing(e) => {
+                    let raw = self.eval_expr_value(inst_id, exprs, *e);
+                    let smooth = crate::vm_visuals::parse_antialiasing_flag(&raw, self.smooth_textures_runtime);
+                    self.set_smooth_textures(smooth);
+                }
                 Op::FallbackBlock { block_id } => {
                     if let Some(block) = self.templates.get(tpl_idx).and_then(|t| t.blocks.get(block_id)).cloned() {
                         self.exec_command(inst_id, tpl_idx, &block.opcode, &block.inputs, &block.fields);

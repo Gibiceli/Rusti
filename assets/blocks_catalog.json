@@ -1310,6 +1310,26 @@
       ]
     },
     {
+      "opcode": "looks_set_antialiasing",
+      "category": "looks",
+      "shape": "stack",
+      "label": "fijar antialiasing (suavizado) a [MODE]",
+      "inputs": [
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "desactivado"
+        }
+      ]
+    },
+    {
+      "opcode": "looks_get_antialiasing",
+      "category": "looks",
+      "shape": "boolean",
+      "label": "¿antialiasing activado?",
+      "inputs": []
+    },
+    {
       "opcode": "looks_set_nineslice",
       "category": "draw",
       "shape": "stack",

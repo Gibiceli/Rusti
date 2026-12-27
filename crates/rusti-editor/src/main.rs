@@ -4,9 +4,10 @@ mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes
 mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
 mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
+mod img_editor; mod img_editor_io; mod img_editor_modals; mod img_editor_pixel; mod img_editor_pixel_ui; mod img_editor_svg; mod img_editor_svg_panels; mod img_editor_svg_render;
 mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
-#[cfg(test)] mod v043_editor_tests;
+#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests;
 
 use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};
@@ -123,8 +124,7 @@ impl RustiEditorApp {
             let rel = n.script_file().to_string();
             let (blks, pos) = if let Some(draft) = self.dirty_state.get_dirty_script(&obj.name, &rel) { draft.clone() }
                 else { nodes_io::load_script_with_positions(&self.project_path, &obj.name, &rel).unwrap_or_default() };
-            let key = format!("{}/{}", obj.name, rel);
-            let (pan, zoom) = rusti_blocks::script_persist::load_script_camera(&self.script_cameras, &key);
+            let key = format!("{}/{}", obj.name, rel); let (pan, zoom) = rusti_blocks::script_persist::load_script_camera(&self.script_cameras, &key);
             self.blocks_canvas.pan = pan; self.blocks_canvas.zoom = zoom; self.blocks_canvas.dropped_positions = pos;
             self.active_script_blocks = blks; self.active_script_file = Some(rel); self.active_script_cam_key = Some(key); return;
         }
@@ -172,6 +172,7 @@ impl RustiEditorApp {
     }
 
     fn apply_object_action(&mut self, action: ObjectAction) {
+        self.flush_active_draw_and_reload(None);
         match action {
             ObjectAction::Select(idx) => {
                 if idx != self.selected_idx { self.sprite_studio.reset_for_object_switch(); }
@@ -229,28 +230,31 @@ impl Drop for RustiEditorApp {
         self.dirty_state.clear_and_cleanup(); self.work_session.cleanup();
     }
 }
-
 impl eframe::App for RustiEditorApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if !self.windowed && self.startup_frames < 2 {
-            if self.startup_frames == 1 { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); }
-            else { ctx.request_repaint(); }
+            if self.startup_frames == 1 { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); } else { ctx.request_repaint(); }
             self.startup_frames += 1;
         }
         self.poll_mcp_live_reload(); self.poll_external_player(ctx);
         if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
-        self.exporter.show_modal(ctx, &self.project_path);
-        self.handle_unsaved_close_and_modal(ctx);
-        if let Some(spec) = self.new_project_modal.show(ctx) { self.request_leave_action(ctx, unsaved_session::PendingLeaveAction::NewProject(spec)); }
-        if let Some((w, h)) = self.project_modal.show(ctx, &self.project_path) {
-            self.viewport.engine.project.settings.stage_width = w; self.viewport.engine.project.settings.stage_height = h;
-            self.viewport.engine.stage_w = w as f32; self.viewport.engine.stage_h = h as f32;
-            self.dirty_state.mark_settings_dirty(w, h);
-            self.status = format!("Resolución: {}×{} (sin guardar)", w, h);
+        self.intercept_close_request(ctx);
+        let leave_open = self.pending_leave.is_some();
+        if !leave_open {
+            self.exporter.show_modal(ctx, &self.project_path);
+            if let Some(spec) = self.new_project_modal.show(ctx) { self.request_leave_action(ctx, unsaved_session::PendingLeaveAction::NewProject(spec)); }
+            if let Some((w, h, smooth)) = self.project_modal.show(ctx, &self.project_path) {
+                self.viewport.engine.project.settings.stage_width = w; self.viewport.engine.project.settings.stage_height = h;
+                self.viewport.engine.project.settings.smooth_textures = smooth;
+                self.viewport.engine.stage_w = w as f32; self.viewport.engine.stage_h = h as f32;
+                self.viewport.set_smooth_textures(ctx, smooth); self.sprite_studio.tex_cache.clear();
+                self.dirty_state.mark_settings_dirty(w, h, smooth);
+                self.status = format!("{}×{} · {} (sin guardar)", w, h, if smooth { "Suavizado" } else { "Pixel Perfect" });
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(false); }
+            if !self.handle_draw_shortcuts_if_active(ctx) { self.poll_edit_shortcuts(ctx); }
         }
         ctx.request_repaint_after(Duration::from_millis(600));
-        if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.launch_external(false); }
-        self.poll_edit_shortcuts(ctx);
 
         self.show_top_bar(ctx);
         self.viewport.ensure_textures(ctx);
@@ -262,7 +266,7 @@ impl eframe::App for RustiEditorApp {
                 let act = ui.allocate_ui(egui::Vec2::new(ui.available_width(), (ui.available_height() - snd_h).max(140.0)), |ui| {
                     self.object_tree.show(ctx, ui, &self.viewport.engine.project.objects, self.selected_idx, self.selected_node_id.as_deref(), |si| self.viewport.first_costume_texture(si))
                 }).inner;
-                if let Some(a) = act { self.apply_object_action(a); }
+                if let Some(a) = act { self.flush_active_draw_and_reload(Some(ctx)); self.apply_object_action(a); }
                 if let Some(sact) = self.sound_tree.show(ui, &self.viewport.engine.project.sounds, self.selected_sound_key.as_deref(), &self.object_tree.search_query) { self.handle_sound_tree_action(sact); }
             });
 
@@ -325,6 +329,7 @@ impl eframe::App for RustiEditorApp {
                 } }
             }
         }
+        self.show_unsaved_leave_modal_if_pending(ctx);
     }
 }
 

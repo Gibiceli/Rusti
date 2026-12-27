@@ -28,6 +28,7 @@ pub struct StageViewport {
     svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
+    last_egui_smooth: Option<bool>,
     perf: PerfStats,
     last_tick: Instant,
 }
@@ -35,28 +36,38 @@ pub struct StageViewport {
 impl StageViewport {
     pub fn from_project(project: RustiProject) -> Self {
         Self {
-            engine: RustiEngine::from_project(project),
-            playing: false,
-            show_all_hitboxes: false,
-            textures: HashMap::new(),
-            raw_images: HashMap::new(),
-            gl_cache: SpriteGlCache::new_shared(),
-            surf_cache: SurfaceGlCache::new_shared(),
-            text_cache: TextGlCache::new_shared(),
-            room_bg_cache: rusti_player::room_bg_gl::RoomBgGlCache::new_shared(),
-            svg_cache: DynamicSvgCache::new(),
-            batch_scratch: SceneBatchScratch::new(),
-            textures_loaded: false,
-            perf: PerfStats::new(),
-            last_tick: Instant::now(),
+            engine: RustiEngine::from_project(project), playing: false, show_all_hitboxes: false,
+            textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(),
+            surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(),
+            room_bg_cache: rusti_player::room_bg_gl::RoomBgGlCache::new_shared(), svg_cache: DynamicSvgCache::new(),
+            batch_scratch: SceneBatchScratch::new(), textures_loaded: false, last_egui_smooth: None,
+            perf: PerfStats::new(), last_tick: Instant::now(),
         }
     }
 
     pub fn reload_project(&mut self, project: RustiProject) {
         self.playing = false; self.engine = RustiEngine::from_project(project);
-        self.textures.clear(); self.raw_images.clear();
+        self.textures.clear(); self.raw_images.clear(); self.last_egui_smooth = None;
         SpriteGlCache::request_clear(&self.gl_cache); SurfaceGlCache::request_clear(&self.surf_cache); TextGlCache::request_clear(&self.text_cache); rusti_player::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache);
         self.svg_cache.clear(); self.textures_loaded = false; self.perf.reset(); self.sync_all_previews_when_stopped();
+    }
+
+    pub fn set_smooth_textures(&mut self, ctx: &egui::Context, smooth: bool) {
+        self.engine.set_smooth_textures(smooth);
+        self.sync_egui_texture_filters(ctx);
+    }
+
+    fn sync_egui_texture_filters(&mut self, ctx: &egui::Context) {
+        let smooth = self.engine.smooth_textures_runtime;
+        if !self.textures_loaded || self.last_egui_smooth == Some(smooth) { return; }
+        self.last_egui_smooth = Some(smooth);
+        for (&(si, ci), raw) in &self.raw_images {
+            let sp_smooth = rusti_player::vm_visuals::effective_sprite_smooth(&self.engine.project, si, smooth);
+            let opts = if sp_smooth { egui::TextureOptions::LINEAR } else { egui::TextureOptions::NEAREST };
+            let img = egui::ColorImage::from_rgba_unmultiplied([raw.width, raw.height], &raw.rgba);
+            if let Some(h) = self.textures.get_mut(&(si, ci)) { h.set(img, opts); }
+        }
+        ctx.request_repaint();
     }
 
     pub fn start(&mut self) {
@@ -140,9 +151,8 @@ impl StageViewport {
     pub fn ensure_textures(&mut self, ctx: &egui::Context) {
         let was_loaded = self.textures_loaded;
         sync_costumes_with_dynamic_svg(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &mut self.svg_cache, &mut self.textures_loaded, "ed_tex");
-        if !was_loaded && self.textures_loaded && !self.playing {
-            self.sync_all_previews_when_stopped();
-        }
+        if !was_loaded && self.textures_loaded && !self.playing { self.sync_all_previews_when_stopped(); }
+        self.sync_egui_texture_filters(ctx);
     }
 
     pub fn request_dynamic_svg_upgrade(&mut self, ctx: &egui::Context, key: (usize, usize), needed_px: f32) {
@@ -200,7 +210,7 @@ impl StageViewport {
         let assets = SceneRenderAssets {
             project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
             textures: &self.textures, raw_images: &self.raw_images,
-            gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures,
+            gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
         };
         let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
             rusti_player::renderer_room_gl::render_room_scene_batched(

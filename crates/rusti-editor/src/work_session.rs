@@ -1,5 +1,5 @@
 use crate::object_io::{read_manifest, write_manifest};
-use crate::project_create::create_new_project;
+use crate::project_create::create_new_project_with_settings;
 use crate::unsaved_session::write_untitled_project_in_dir;
 use serde_json::json;
 use std::collections::HashSet;
@@ -16,6 +16,7 @@ pub struct NewProjectSpec {
     pub name: String,
     pub width: u32,
     pub height: u32,
+    pub smooth_textures: bool,
     pub create_initial_object: bool,
 }
 
@@ -104,12 +105,13 @@ impl WorkSession {
         let work_dir = allocate_work_dir();
         let stage_parent = allocate_work_dir();
         let res: Result<(), String> = (|| {
-            let created = create_new_project(
+            let created = create_new_project_with_settings(
                 &stage_parent,
                 &spec.name,
                 spec.width,
                 spec.height,
                 spec.create_initial_object,
+                spec.smooth_textures,
             )?;
             sync_dir_exact(&created, &work_dir)?;
             Ok(())

@@ -149,6 +149,7 @@ impl<'a> ScriptCompiler<'a> {
             },
             "sensing_mousex" => ExprOp::MouseX, "sensing_mousey" => ExprOp::MouseY, "sensing_timer" => ExprOp::Timer,
             "room_current" => ExprOp::RoomCurrent, "room_width" => ExprOp::RoomWidth, "room_height" => ExprOp::RoomHeight,
+            "looks_get_antialiasing" => ExprOp::GetAntialiasing,
             "sensing_touchingobject" => match self.lit_str(ins, "TOUCHINGOBJECTMENU") {
                 Some(t) if matches!(t.trim().to_lowercase().as_str(), "_edge_" | "edge" | "borde") => ExprOp::TouchingEdge,
                 _ => ExprOp::FallbackBlock(bid.to_string()),
@@ -260,6 +261,7 @@ impl<'a> ScriptCompiler<'a> {
             }
             "room_goto" => { let e = self.c_val(ins, "ROOM", 0); self.ops.push(Op::RoomGoto(e)); }
             "room_restart" => self.ops.push(Op::RoomRestart),
+            "looks_set_antialiasing" => { let e = self.c_val(ins, "MODE", 0); self.ops.push(Op::SetAntialiasing(e)); }
             _ => self.ops.push(Op::FallbackBlock { block_id: bid.to_string() }),
         }
     }

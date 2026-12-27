@@ -23,7 +23,7 @@ mod vm_rooms; mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.5b";
+pub const RUSTI_VERSION: &str = "v0.4.5e";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -72,6 +72,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v043_tests;
 #[cfg(test)] mod v045_tests;
 #[cfg(test)] mod v045b_tests;
+#[cfg(test)] mod v045e_tests;
 
 #[cfg(test)]
 mod tests {

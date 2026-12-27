@@ -21,12 +21,13 @@ use eframe::egui::{
     Rect, RichText, Rounding, Sense, Stroke, TextureHandle, Ui, Vec2,
 };
 use rusti_player::project::SpriteDef;
-use rusti_player::rml::{RmlLoopMode, RmlPivot, RmlSprite};
+use rusti_player::rml::{RmlLoopMode, RmlPivot, RmlSmooth, RmlSprite};
 use std::path::{Path, PathBuf};
 
 #[derive(Default)]
 pub struct EditScreenOutcome {
     pub back_to_main: bool, pub changed: bool, pub reload_textures: bool, pub commit: bool,
+    pub open_draw: bool, pub open_new_draw: bool, pub open_external: bool,
     pub before_rml: Option<RmlSprite>, pub import_paths: Option<Vec<PathBuf>>, pub status: Option<String>,
 }
 
@@ -36,7 +37,7 @@ pub fn show_edit_screen<'a, F>(
 ) -> EditScreenOutcome
 where F: Fn(&str) -> Option<&'a TextureHandle> {
     let mut out = EditScreenOutcome::default();
-    let modal_open = st.pending_delete_cat.is_some();
+    let modal_open = st.pending_delete_cat.is_some() || st.draw_editor.new_modal.open;
     if !modal_open && !ui.ctx().wants_keyboard_input() {
         ui.input(|i| if !i.modifiers.ctrl && !i.modifiers.command && !i.modifiers.alt {
             if i.key_pressed(Key::G) { st.canvas.show_grid = !st.canvas.show_grid; }
@@ -58,10 +59,13 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             if studio_tool_btn(ui, Some(StudioIcon::Image), "+ Imagen", 24.0, false, false, true, 0.0, "Subir una imagen PNG o SVG").clicked() {
                 if let Some(p) = rfd::FileDialog::new().add_filter("Imágenes", &["png", "svg"]).pick_file() { out.import_paths = Some(vec![p]); }
             }
-            if studio_tool_btn(ui, Some(StudioIcon::Layers), "+ Varios PNG", 24.0, false, false, true, 0.0, "Importar secuencia de PNGs").clicked() {
+            if studio_tool_btn(ui, Some(StudioIcon::Layers), "+ Varios", 24.0, false, false, true, 0.0, "Importar secuencia de PNGs").clicked() {
                 if let Some(ps) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_files() { if !ps.is_empty() { out.import_paths = Some(ps); } }
             }
-            studio_tool_btn(ui, Some(StudioIcon::Brush), "Dibujar", 24.0, false, false, false, 0.0, "Editor vectorial SVG / píxeles disponible en v0.4.4");
+            let has_frame = edited.categories.get(st.selected_cat).is_some_and(|c| !c.frames.is_empty());
+            if studio_tool_btn(ui, Some(StudioIcon::Brush), "Dibujar", 24.0, false, false, true, 0.0, "Editar el frame actual o crear un dibujo nuevo").clicked() { out.open_draw = true; }
+            if studio_tool_btn(ui, Some(StudioIcon::Plus), "Nuevo dibujo", 24.0, false, false, true, 0.0, "Crear un nuevo dibujo (Píxeles PNG o Vectorial SVG)").clicked() { out.open_new_draw = true; }
+            if studio_tool_btn(ui, Some(StudioIcon::ExternalLink), "Abrir fuera", 24.0, false, false, has_frame, 0.0, "Abre este frame en tu editor externo (Aseprite, LibreSprite, Inkscape...) y recarga automáticamente al guardar").clicked() { out.open_external = true; }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 if studio_toggle_pill(ui, StudioIcon::PanelRight, "Escena", *show_scene, ACCENT, "Mostrar u ocultar panel Escena e Inspector").clicked() { *show_scene = !*show_scene; }
@@ -271,8 +275,18 @@ fn show_edit_cards<'a, F>(
             if studio_toggle_pill(ui, StudioIcon::Magnet, "Imán (S)", st.canvas.snap_enabled, TEAL, "Ajuste magnético a bordes, centro y rejilla").clicked() { st.canvas.snap_enabled = !st.canvas.snap_enabled; }
         });
         ui.add_space(6.0);
+        ui.label(RichText::new("Filtro (override de este sprite)").small().color(TEXT_MUTED));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            for (lbl, val) in [("Auto", RmlSmooth::Auto), ("Pixel", RmlSmooth::False), ("Suave", RmlSmooth::True)] {
+                if studio_tool_btn(ui, None, lbl, 22.0, edited.settings.smooth == val, false, true, 66.0, "Auto usa el ajuste del proyecto; Pixel=NEAREST; Suave=LINEAR").clicked() && edited.settings.smooth != val {
+                    out.before_rml = Some(rml.clone()); edited.settings.smooth = val;
+                    out.changed = true; out.reload_textures = true; out.commit = true; out.status = Some(format!("Filtro: {lbl}"));
+                }
+            }
+        });
+        ui.add_space(6.0);
         ui.label(RichText::new("Paso de rejilla").small().color(TEXT_MUTED));
-        ui.add_space(3.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             for step in [4.0_f32, 8.0, 16.0, 32.0] {

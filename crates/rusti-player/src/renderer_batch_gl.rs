@@ -271,6 +271,9 @@ pub fn render_scene_batched(
     let surf_cache = Arc::clone(assets.surf_cache);
     let text_cache = Arc::clone(assets.text_cache);
     let smooth = assets.smooth_textures;
+    let sprite_smooth: Vec<bool> = (0..assets.project.objects.len())
+        .map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth))
+        .collect();
 
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
@@ -299,7 +302,8 @@ pub fn render_scene_batched(
                 if cur_key != Some(&batch.key) {
                     let tex_opt = match &batch.key {
                         BatchTextureKey::Sprite(si, ci) => {
-                            used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, smooth))
+                            let sp_smooth = sprite_smooth.get(*si).copied().unwrap_or(smooth);
+                            used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, sp_smooth))
                         }
                         BatchTextureKey::Font(name) => {
                             fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth))

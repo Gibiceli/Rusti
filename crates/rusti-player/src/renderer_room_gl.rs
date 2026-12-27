@@ -105,12 +105,11 @@ pub fn render_room_scene_batched(
     };
 
     let (gl_cache, surf_cache, text_cache, bg_cache_gl, smooth) = (
-        Arc::clone(assets.gl_cache),
-        Arc::clone(assets.surf_cache),
-        Arc::clone(assets.text_cache),
-        Arc::clone(bg_cache),
-        assets.smooth_textures,
+        Arc::clone(assets.gl_cache), Arc::clone(assets.surf_cache),
+        Arc::clone(assets.text_cache), Arc::clone(bg_cache), assets.smooth_textures,
     );
+    let sprite_smooth: Vec<bool> = (0..assets.project.objects.len())
+        .map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth)).collect();
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         unsafe {
@@ -126,7 +125,10 @@ pub fn render_room_scene_batched(
                 if batch.vert_count < 3 { continue; }
                 if cur_key != Some(&batch.key) {
                     let tex_opt = match &batch.key {
-                        BatchTextureKey::Sprite(si, ci) => used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, smooth)),
+                        BatchTextureKey::Sprite(si, ci) => {
+                            let sp_s = sprite_smooth.get(*si).copied().unwrap_or(smooth);
+                            used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, sp_s))
+                        }
                         BatchTextureKey::Background(name) => bgc.ensure_texture(gl, name, smooth),
                         BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth)),
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),

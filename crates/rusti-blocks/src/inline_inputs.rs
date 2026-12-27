@@ -297,6 +297,7 @@ pub fn dropdown_options(
     let mut opts: Vec<&str> = match (opcode, slot) {
         (_, "STOP_OPTION") => vec!["this script", "all", "other scripts in sprite"],
         ("operator_mathop", "OPERATOR") => vec!["abs", "floor", "ceiling", "sqrt", "sin", "cos", "tan", "asin", "acos", "atan", "ln", "log", "e ^", "10 ^"],
+        ("looks_set_antialiasing", "MODE") => vec!["activado", "desactivado"],
         (_, "VIS") => vec!["mostrar", "ocultar"],
         (_, "LAYER") => vec!["ground"],
         _ => vec![],

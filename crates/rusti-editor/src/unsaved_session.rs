@@ -125,21 +125,44 @@ pub fn show_unsaved_leave_modal(ctx: &egui::Context, pending: &Option<PendingLea
     if pending.is_none() {
         return None;
     }
+    if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        return Some(LeaveChoice::Cancel);
+    }
     let mut choice = None;
-    egui::Window::new("Cambios sin guardar")
-        .collapsible(false)
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+    let modal_id = egui::Id::new("rusti_unsaved_leave_modal");
+    let screen = ctx.screen_rect();
+    // Always draw exit confirmation strictly above all panels and Studio modals (Order::Tooltip > Foreground).
+    egui::Area::new(egui::Id::new("rusti_unsaved_leave_backdrop"))
+        .order(egui::Order::Tooltip)
+        .fixed_pos(screen.min)
         .show(ctx, |ui| {
-            ui.label("Tienes cambios sin guardar. ¿Qué deseas hacer?");
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button(RichText::new("Guardar").strong()).clicked() { choice = Some(LeaveChoice::Save); }
-                if ui.button(RichText::new("Descartar cambios").color(Color32::from_rgb(235, 105, 105))).clicked() {
-                    choice = Some(LeaveChoice::Discard);
-                }
-                if ui.button("Cancelar").clicked() { choice = Some(LeaveChoice::Cancel); }
-            });
+            let (_, _) = ui.allocate_exact_size(screen.size(), egui::Sense::click());
+            ui.painter().rect_filled(screen, egui::Rounding::ZERO, Color32::from_black_alpha(170));
+        });
+    egui::Area::new(modal_id)
+        .order(egui::Order::Tooltip)
+        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        .show(ctx, |ui| {
+            egui::Frame::none()
+                .fill(crate::sprite_studio_theme::BG_PANEL)
+                .stroke(egui::Stroke::new(1.4_f32, crate::sprite_studio_theme::CARD_BORDER))
+                .rounding(egui::Rounding::same(8.0))
+                .inner_margin(egui::Margin::same(16.0))
+                .show(ui, |ui| {
+                    ui.set_width(340.0);
+                    ui.label(RichText::new("Cambios sin guardar").strong().size(15.0).color(crate::sprite_studio_theme::TEXT));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Tienes cambios sin guardar. ¿Qué deseas hacer?").color(crate::sprite_studio_theme::TEXT_MUTED));
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        if ui.button(RichText::new("Guardar").strong()).clicked() { choice = Some(LeaveChoice::Save); }
+                        if ui.button(RichText::new("Descartar cambios").color(Color32::from_rgb(235, 105, 105))).clicked() {
+                            choice = Some(LeaveChoice::Discard);
+                        }
+                        if ui.button("Cancelar").clicked() { choice = Some(LeaveChoice::Cancel); }
+                    });
+                });
         });
     choice
 }

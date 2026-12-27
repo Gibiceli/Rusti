@@ -31,11 +31,31 @@ fn show_resolution_picker(ui: &mut Ui, width: &mut u32, height: &mut u32) {
     ui.label(RichText::new(aspect_summary(*width, *height)).small().weak());
 }
 
+fn show_smooth_filter_picker(ui: &mut Ui, smooth_textures: &mut bool) {
+    ui.label(RichText::new("Filtro de texturas / Antialiasing:").strong());
+    ui.add_space(2.0);
+    ui.horizontal(|ui| {
+        if ui.selectable_label(!*smooth_textures, "Pixel Perfect (Nítido)").clicked() {
+            *smooth_textures = false;
+        }
+        if ui.selectable_label(*smooth_textures, "Suavizado / Antialiasing").clicked() {
+            *smooth_textures = true;
+        }
+    });
+    let hint = if *smooth_textures {
+        "GL_LINEAR · Suaviza bordes al escalar (ideal para arte HD / SVG)."
+    } else {
+        "GL_NEAREST · Píxeles nítidos sin desenfoque (ideal para pixel art)."
+    };
+    ui.label(RichText::new(hint).small().weak());
+}
+
 pub struct NewProjectModal {
     pub open: bool,
     pub name: String,
     pub width: u32,
     pub height: u32,
+    pub smooth_textures: bool,
     pub create_initial_object: bool,
     pub error: Option<String>,
 }
@@ -47,6 +67,7 @@ impl Default for NewProjectModal {
             name: "Sin título".to_string(),
             width: 1280,
             height: 720,
+            smooth_textures: false,
             create_initial_object: true,
             error: None,
         }
@@ -68,16 +89,18 @@ impl NewProjectModal {
             return None;
         }
         let mut created: Option<NewProjectSpec> = None;
-        let mut keep_open = self.open;
         let mut close_now = false;
+        let mut confirm = false;
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            close_now = true;
+        }
 
-        egui::Window::new("Nuevo proyecto Rusti")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .min_width(420.0)
-            .open(&mut keep_open)
+        let modal = egui::Modal::new(egui::Id::new("rusti_new_project_modal"))
+            .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
+                ui.set_width(420.0);
+                ui.label(RichText::new("Nuevo proyecto Rusti").strong().size(15.0));
+                ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.label("Nombre:");
                     ui.add(egui::TextEdit::singleline(&mut self.name).desired_width(f32::INFINITY));
@@ -87,6 +110,8 @@ impl NewProjectModal {
                 ui.separator();
                 ui.add_space(4.0);
                 show_resolution_picker(ui, &mut self.width, &mut self.height);
+                ui.add_space(6.0);
+                show_smooth_filter_picker(ui, &mut self.smooth_textures);
                 ui.add_space(6.0);
                 ui.checkbox(&mut self.create_initial_object, "Crear objeto inicial (Jugador)");
                 if let Some(err) = &self.error {
@@ -101,16 +126,23 @@ impl NewProjectModal {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(RichText::new("Crear y abrir").strong()).clicked() {
-                            let name = if self.name.trim().is_empty() { "Sin título".into() } else { self.name.trim().to_string() };
-                            let (w, h) = clamp_resolution(self.width, self.height);
-                            created = Some(NewProjectSpec { name, width: w, height: h, create_initial_object: self.create_initial_object });
-                            close_now = true;
+                            confirm = true;
                         }
                     });
                 });
             });
 
-        if close_now || !keep_open {
+        if confirm {
+            let name = if self.name.trim().is_empty() { "Sin título".into() } else { self.name.trim().to_string() };
+            let (w, h) = clamp_resolution(self.width, self.height);
+            created = Some(NewProjectSpec {
+                name, width: w, height: h,
+                smooth_textures: self.smooth_textures,
+                create_initial_object: self.create_initial_object,
+            });
+            close_now = true;
+        }
+        if close_now || modal.should_close() {
             self.open = false;
             self.error = None;
         }
@@ -123,36 +155,42 @@ pub struct ProjectSettingsModal {
     pub open: bool,
     pub width: u32,
     pub height: u32,
+    pub smooth_textures: bool,
     pub error: Option<String>,
 }
 
 impl ProjectSettingsModal {
-    pub fn open_with(&mut self, current_w: u32, current_h: u32) {
+    pub fn open_with(&mut self, current_w: u32, current_h: u32, current_smooth: bool) {
         let (w, h) = clamp_resolution(current_w, current_h);
         self.width = w;
         self.height = h;
+        self.smooth_textures = current_smooth;
         self.error = None;
         self.open = true;
     }
 
-    /// Muestra el modal `Proyecto` (resolución editable en cualquier momento sin sobrescribir disco).
-    /// Devuelve `Some((w, h))` cuando se aplicó en memoria.
-    pub fn show(&mut self, ctx: &egui::Context, _project_root: &Path) -> Option<(u32, u32)> {
+    /// Muestra el modal `Proyecto` (resolución y filtro editables en cualquier momento sin sobrescribir disco).
+    /// Devuelve `Some((w, h, smooth_textures))` cuando se aplicó en memoria.
+    pub fn show(&mut self, ctx: &egui::Context, _project_root: &Path) -> Option<(u32, u32, bool)> {
         if !self.open {
             return None;
         }
-        let mut applied: Option<(u32, u32)> = None;
-        let mut keep_open = self.open;
+        let mut applied: Option<(u32, u32, bool)> = None;
         let mut close_now = false;
+        let mut confirm = false;
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            close_now = true;
+        }
 
-        egui::Window::new("Configuración del proyecto")
-            .collapsible(false)
-            .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .min_width(390.0)
-            .open(&mut keep_open)
+        let modal = egui::Modal::new(egui::Id::new("rusti_project_settings_modal"))
+            .backdrop_color(Color32::from_black_alpha(150))
             .show(ctx, |ui| {
+                ui.set_width(390.0);
+                ui.label(RichText::new("Configuración del proyecto").strong().size(15.0));
+                ui.add_space(8.0);
                 show_resolution_picker(ui, &mut self.width, &mut self.height);
+                ui.add_space(8.0);
+                show_smooth_filter_picker(ui, &mut self.smooth_textures);
                 if let Some(err) = &self.error {
                     ui.add_space(4.0);
                     ui.colored_label(Color32::from_rgb(235, 110, 110), err);
@@ -165,14 +203,18 @@ impl ProjectSettingsModal {
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(RichText::new("Aplicar").strong()).clicked() {
-                            applied = Some(clamp_resolution(self.width, self.height));
-                            close_now = true;
+                            confirm = true;
                         }
                     });
                 });
             });
 
-        if close_now || !keep_open {
+        if confirm {
+            let (w, h) = clamp_resolution(self.width, self.height);
+            applied = Some((w, h, self.smooth_textures));
+            close_now = true;
+        }
+        if close_now || modal.should_close() {
             self.open = false;
             self.error = None;
         }

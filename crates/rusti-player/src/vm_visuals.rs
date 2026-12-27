@@ -3,6 +3,32 @@ use crate::vm_math::parse_rgb_hex;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+/// Parses `looks_set_antialiasing` mode (`on`/`activado`/`true`/`1` vs `off`/`desactivado`/`false`/`0`).
+pub fn parse_antialiasing_flag(raw: &Value, fallback: bool) -> bool {
+    match raw {
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.0),
+        Value::String(s) => match s.trim().to_ascii_lowercase().as_str() {
+            "on" | "activado" | "activar" | "true" | "1" | "si" | "sí" | "yes"
+            | "smooth" | "suave" | "suavizado" | "linear" => true,
+            "off" | "desactivado" | "desactivar" | "false" | "0" | "no"
+            | "pixel" | "pixel_perfect" | "pixel perfect" | "nearest" | "nitido" | "nítido" => false,
+            _ => fallback,
+        },
+        _ => fallback,
+    }
+}
+
+/// Effective texture filter for object `tpl_idx`, respecting explicit `.rml` `settings.smooth`.
+#[inline]
+pub fn effective_sprite_smooth(project: &crate::project::RustiProject, tpl_idx: usize, runtime_smooth: bool) -> bool {
+    match project.objects.get(tpl_idx).and_then(|o| o.rml_sprite.as_ref()).map(|r| r.settings.smooth) {
+        Some(crate::rml::RmlSmooth::True) => true,
+        Some(crate::rml::RmlSmooth::False) => false,
+        _ => runtime_smooth,
+    }
+}
+
 /// Convierte un color `#RRGGBB`, `#RGB`, `RRGGBB`, `0xRRGGBB` o entero `0xRRGGBB` a RGB `[0.0..=1.0; 3]`.
 pub fn parse_color_rgb_unit(raw: &Value) -> [f32; 3] {
     let rgb = match raw {
@@ -229,7 +255,12 @@ impl RustiEngine {
             }
             "looks_set_smooth_textures" => {
                 let raw = self.eval_value_input(inst_id, inputs, "SMOOTH");
-                self.smooth_textures = crate::draw_2d::parse_bool_flag(&raw, true);
+                self.set_smooth_textures(crate::draw_2d::parse_bool_flag(&raw, true));
+            }
+            "looks_set_antialiasing" => {
+                let raw = self.eval_value_input(inst_id, inputs, "MODE");
+                let smooth = parse_antialiasing_flag(&raw, self.smooth_textures_runtime);
+                self.set_smooth_textures(smooth);
             }
             "looks_set_nineslice" => {
                 let l = self.eval_num_input(inst_id, inputs, "L", 8.0);
@@ -257,6 +288,7 @@ impl RustiEngine {
             "looks_scale_x" => Some(json!(sp.scale_x)),
             "looks_scale_y" => Some(json!(sp.scale_y)),
             "looks_blend_mode" => Some(json!(sp.blend_mode.as_str())),
+            "looks_get_antialiasing" => Some(json!(self.smooth_textures_runtime)),
             _ => None,
         }
     }
