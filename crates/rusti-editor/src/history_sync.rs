@@ -36,6 +36,10 @@ impl RustiEditorApp {
     }
 
     pub fn active_history_scope_and_label(&self) -> Option<(HistoryScope, String)> {
+        if self.is_room_editor_open() {
+            let name = self.room_editor.active_room_name.clone()?;
+            return Some((HistoryScope::Room(name.clone()), format!("Escena ({})", name)));
+        }
         if let Some(ov) = &self.pending_edits.scope_override {
             let label = match ov {
                 HistoryScope::Script(_) => self
@@ -45,6 +49,7 @@ impl RustiEditorApp {
                 HistoryScope::Hitbox(name) => format!("Hitbox ({})", name),
                 HistoryScope::Inspector(name) => format!("Inspector ({})", name),
                 HistoryScope::Costume(name) => format!("Sprite ({})", name),
+                HistoryScope::Room(name) => format!("Escena ({})", name),
             };
             return Some((ov.clone(), label));
         }
@@ -247,6 +252,9 @@ impl RustiEditorApp {
                 self.sync_blocks_sprite_context(idx);
                 self.status = format!("{}: {} (sin guardar)", verb, label);
                 ctx.request_repaint();
+            }
+            HistoryScope::Room(room_name) => {
+                self.apply_room_undo_or_redo(ctx, room_name, is_undo);
             }
         }
     }

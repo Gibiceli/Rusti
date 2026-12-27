@@ -14,6 +14,27 @@ pub fn is_legacy_costume_opcode(opcode: &str) -> bool {
     matches!(opcode, "looks_switchcostumeto" | "looks_nextcostume")
 }
 
+/// Returns `true` when `(opcode, slot)` should open a searchable room dropdown popup.
+pub fn is_room_name_slot(opcode: &str, slot: &str) -> bool {
+    slot == "ROOM" && opcode == "room_goto"
+}
+
+/// Builds deduplicated room name options preserving project room order (plus current custom value).
+pub fn build_room_dropdown_options(room_names: &[String], current: &str) -> Vec<String> {
+    let mut opts = Vec::new();
+    for name in room_names {
+        let trimmed = name.trim();
+        if !trimmed.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(trimmed)) {
+            opts.push(trimmed.to_string());
+        }
+    }
+    let cur = current.trim();
+    if !cur.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(cur)) {
+        opts.insert(0, cur.to_string());
+    }
+    opts
+}
+
 /// Returns `true` when `(opcode, slot)` should open a searchable sensor hitbox dropdown popup.
 pub fn is_sensor_name_slot(opcode: &str, slot: &str) -> bool {
     slot == "NAME" && matches!(opcode, "hitbox_enable" | "hitbox_disable" | "hitbox_touching")
@@ -131,18 +152,12 @@ pub fn apply_context_defaults(
     }
 }
 
-/// Unified searchable popup dispatch for animation categories and sensor hitbox names.
+/// Unified searchable popup dispatch for animation categories, sensor hitboxes, and rooms.
 #[allow(clippy::too_many_arguments)]
 pub fn try_show_contextual_dropdown(
-    ctx: &Context,
-    opcode: &str,
-    slot: &str,
-    anchor: Rect,
-    original: &str,
-    anim_names: &[String],
-    sensor_names: &[String],
-    query: &mut String,
-    focus_requested: &mut bool,
+    ctx: &Context, opcode: &str, slot: &str, anchor: Rect, original: &str,
+    anim_names: &[String], sensor_names: &[String], room_names: &[String],
+    query: &mut String, focus_requested: &mut bool,
 ) -> Option<(Option<String>, bool)> {
     if is_searchable_anim_slot(opcode, slot) {
         let options = build_animation_dropdown_options(opcode, anim_names, original);
@@ -150,6 +165,10 @@ pub fn try_show_contextual_dropdown(
     }
     if is_sensor_name_slot(opcode, slot) {
         let options = build_sensor_dropdown_options(sensor_names, original);
+        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+    }
+    if is_room_name_slot(opcode, slot) {
+        let options = build_room_dropdown_options(room_names, original);
         return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
     }
     None
@@ -215,7 +234,7 @@ pub fn show_searchable_dropdown(
                         .show(ui, |ui| {
                             if filtered.is_empty() && !(allow_custom && !trimmed.is_empty()) {
                                 let msg = if options.is_empty() {
-                                    "Sin animaciones en este objeto"
+                                    "Sin elementos disponibles"
                                 } else {
                                     "Sin coincidencias"
                                 };

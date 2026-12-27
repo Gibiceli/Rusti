@@ -23,7 +23,8 @@ impl RustiEditorApp {
 
     pub(crate) fn flush_memory_to_work_dir(&mut self) -> Result<(), String> {
         self.dirty_state
-            .flush_to_dir_and_keep_dirty(&self.project_path, &mut self.viewport.engine.project.objects)
+            .flush_to_dir_and_keep_dirty(&self.project_path, &mut self.viewport.engine.project.objects)?;
+        self.flush_all_rooms_to_work_dir()
     }
 
     pub(crate) fn poll_mcp_live_reload(&mut self) {

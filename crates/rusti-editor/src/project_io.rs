@@ -30,6 +30,16 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
     };
 
     hash_file(&folder.join("project.rusti.json"), "manifest");
+    let rooms_root = folder.join("rooms");
+    if rooms_root.is_dir() {
+        if let Ok(entries) = fs::read_dir(&rooms_root) {
+            let mut rfiles: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+            rfiles.sort();
+            for rf in rfiles {
+                hash_file(&rf, &format!("room/{}", rf.file_name().and_then(|n| n.to_str()).unwrap_or("")));
+            }
+        }
+    }
     let sounds_root = folder.join("sounds");
     if sounds_root.is_dir() {
         let mut stack = vec![sounds_root];

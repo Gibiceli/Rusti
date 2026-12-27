@@ -1,6 +1,7 @@
 use eframe::egui::Pos2;
 use rusti_player::project::{parse_blocks, BlockDef, HitboxConfig, SpriteDef};
 use rusti_player::rml::RmlSprite;
+use rusti_player::rooms::RoomDef;
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ pub enum HistoryScope {
     Hitbox(String),
     Inspector(String),
     Costume(String),
+    Room(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -50,6 +52,7 @@ pub enum HistorySnapshot {
     Hitbox(HitboxConfig),
     Inspector(InspectorSnapshot),
     SpriteRml(RmlSprite),
+    Room(RoomDef),
 }
 
 pub fn encode_script_snapshot(

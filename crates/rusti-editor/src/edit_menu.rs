@@ -150,7 +150,8 @@ impl RustiEditorApp {
             Some((_, lbl)) => format!("↷ Rehacer · {}", lbl),
             None => "↷ Rehacer".to_string(),
         };
-        let is_script_panel = self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Script);
+        let is_script_panel = !self.is_room_editor_open()
+            && self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Script);
         let has_sel = is_script_panel
             && self
                 .blocks_canvas
@@ -199,10 +200,13 @@ impl RustiEditorApp {
         if ctx.wants_keyboard_input()
             || self.blocks_canvas.inline_inputs.is_editing()
             || self.sprite_studio.pending_delete_cat.is_some()
+            || self.room_editor.pending_modal.is_some()
+            || self.room_editor.renaming_layer.is_some()
         {
             return;
         }
-        let is_script = self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Script);
+        let is_script = !self.is_room_editor_open()
+            && self.current_selected_node().is_some_and(|n| n.kind == NodeKind::Script);
         let (mut do_undo, mut do_redo, mut do_dup, mut do_del) = (false, false, false, false);
         ctx.input_mut(|i| {
             let cmd_shift = Modifiers::COMMAND | Modifiers::SHIFT;

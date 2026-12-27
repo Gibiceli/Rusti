@@ -770,7 +770,7 @@
       "inputs": [
         {
           "name": "ROOM",
-          "kind": "text",
+          "kind": "menu",
           "default": "sala_1"
         }
       ]

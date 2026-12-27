@@ -44,13 +44,15 @@ impl InlineInputState {
     pub fn show_active_editor(
         &mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>,
         var_names: &[String], object_names: &[String], current_object: &str,
-        sound_names: &[String], costume_names: &[String], anim_names: &[String], sensor_names: &[String],
+        sound_names: &[String], costume_names: &[String], anim_names: &[String],
+        sensor_names: &[String], room_names: &[String],
     ) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
         let is_ctx_picker = edit.kind == InlineKind::Dropdown
             && (crate::searchable_dropdown::is_searchable_anim_slot(&edit.opcode, &edit.slot_name)
-                || crate::searchable_dropdown::is_sensor_name_slot(&edit.opcode, &edit.slot_name));
+                || crate::searchable_dropdown::is_sensor_name_slot(&edit.opcode, &edit.slot_name)
+                || crate::searchable_dropdown::is_room_name_slot(&edit.opcode, &edit.slot_name));
         if !blocks.contains_key(&edit.block_id) || (!is_key_picker && !is_ctx_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
         let (mut committed, mut keep_open) = (None::<String>, true);
         match edit.kind {
@@ -61,7 +63,7 @@ impl InlineInputState {
             InlineKind::Dropdown if is_ctx_picker => {
                 if let Some(res) = crate::searchable_dropdown::try_show_contextual_dropdown(
                     ctx, &edit.opcode, &edit.slot_name, edit.anchor, &edit.original,
-                    anim_names, sensor_names, &mut edit.search_query, &mut edit.focus_requested,
+                    anim_names, sensor_names, room_names, &mut edit.search_query, &mut edit.focus_requested,
                 ) { (committed, keep_open) = res; }
             }
             InlineKind::Dropdown => {
