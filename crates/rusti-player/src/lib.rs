@@ -4,7 +4,7 @@ pub mod audio; mod audio_async; mod audio_track;
 pub mod bitmap_font_data; pub mod bitmap_text;
 pub mod bytecode; mod bytecode_compiler; mod bytecode_expr; mod bytecode_vm;
 pub mod costume; pub mod costume_metrics; mod costume_svg;
-pub mod draw_2d; pub mod draw_gui; pub mod input; pub mod instances;
+pub mod draw_2d; pub mod draw_gui; pub mod draw_part; pub mod input; pub mod instances;
 pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod physics_ext;
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
 pub mod rml; pub mod rml_bridge; pub mod room_render; pub mod rooms;
@@ -23,7 +23,7 @@ mod vm_rooms; mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.7b";
+pub const RUSTI_VERSION: &str = "v0.4.7c";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -73,7 +73,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v045_tests;
 #[cfg(test)] mod v045b_tests;
 #[cfg(test)] mod v045e_tests;
-#[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests;
+#[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests; #[cfg(test)] mod v047c_tests;
 
 #[cfg(test)]
 mod tests {

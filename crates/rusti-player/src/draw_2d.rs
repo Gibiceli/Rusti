@@ -27,17 +27,9 @@ impl BlendMode {
             _ => None,
         }
     }
-
-    pub fn from_str_lossy(raw: &str) -> Self {
-        Self::parse(raw).unwrap_or(Self::Normal)
-    }
-
+    pub fn from_str_lossy(raw: &str) -> Self { Self::parse(raw).unwrap_or(Self::Normal) }
     pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Normal => "normal",
-            Self::Add => "add",
-            Self::Subtract => "subtract",
-        }
+        match self { Self::Normal => "normal", Self::Add => "add", Self::Subtract => "subtract" }
     }
 }
 
@@ -58,9 +50,18 @@ pub enum DrawKind {
         template_idx: usize, costume_idx: usize,
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
+    SpritePart {
+        x: f32, y: f32, w: f32, h: f32, sx: f32, sy: f32, sw: f32, sh: f32,
+        template_idx: usize, costume_idx: usize,
+        tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
     Surface {
         name: String, x: f32, y: f32, width: f32, height: f32, scale_x: f32, scale_y: f32,
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
+    SurfacePart {
+        name: String, x: f32, y: f32, w: f32, h: f32, sx: f32, sy: f32, sw: f32, sh: f32,
+        surf_w: f32, surf_h: f32, tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
     Text(crate::bitmap_text::TextDraw),
 }
@@ -82,14 +83,8 @@ pub struct DrawQueue {
 }
 
 impl DrawQueue {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn clear(&mut self) {
-        self.commands.clear();
-        self.next_seq = 0;
-    }
+    pub fn new() -> Self { Self::default() }
+    pub fn clear(&mut self) { self.commands.clear(); self.next_seq = 0; }
 
     pub fn push(&mut self, depth: i32, blend_mode: BlendMode, color: [f32; 3], alpha: f32, kind: DrawKind) {
         let a = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
@@ -106,17 +101,9 @@ impl DrawQueue {
         self.commands.push(DrawCommand { seq, depth, blend_mode, color: col, alpha: a, kind });
     }
 
-    pub fn commands(&self) -> &[DrawCommand] {
-        &self.commands
-    }
-
-    pub fn len(&self) -> usize {
-        self.commands.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.commands.is_empty()
-    }
+    pub fn commands(&self) -> &[DrawCommand] { &self.commands }
+    pub fn len(&self) -> usize { self.commands.len() }
+    pub fn is_empty(&self) -> bool { self.commands.is_empty() }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,7 +217,8 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
                 push_line_quad(&mut out, p3[0], p3[1], p1[0], p1[1], DEFAULT_OUTLINE_THICKNESS);
             }
         }
-        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::Surface { .. } | DrawKind::Text(_) => {}
+        DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::SpritePart { .. }
+        | DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } | DrawKind::Text(_) => {}
     }
     out
 }
@@ -327,6 +315,9 @@ impl RustiEngine {
                     tint, flash_color, flash_amount,
                 })
             }
+            "draw_sprite_part" => return self.try_exec_sprite_part(
+                inst_id, inputs, depth, blend_mode, alpha, tpl_idx, costume_idx, tint, flash_color, flash_amount,
+            ),
             _ => return false,
         };
         if self.surfaces.has_active_target() {

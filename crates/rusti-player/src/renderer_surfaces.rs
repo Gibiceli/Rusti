@@ -179,6 +179,27 @@ fn prepare_ops(
                             out.push(PreparedOp::DrawTextured { name, tex_key: key, raw_img: Arc::clone(raw), verts_12f, blend_mode: cmd.blend_mode });
                         }
                     }
+                    DrawKind::SpritePart {
+                        x, y, w: tw, h: th, sx, sy, sw, sh, template_idx, costume_idx, tint, flash_color, flash_amount,
+                    } => {
+                        let key = (template_idx, costume_idx);
+                        let (Some(raw), Some((src_w, src_h))) = (
+                            assets.raw_images.get(&key),
+                            crate::draw_part::gl_part::sprite_logical_size(template_idx, costume_idx, assets),
+                        ) else { continue };
+                        let Some(q) = crate::draw_part::gl_part::build_sprite_part_view_quad(
+                            x, y, tw, th, sx, sy, sw, sh, src_w, src_h, view,
+                        ) else { continue };
+                        let verts = [
+                            q[0].0, q[0].1, q[0].2, q[0].3, q[1].0, q[1].1, q[1].2, q[1].3,
+                            q[2].0, q[2].1, q[2].2, q[2].3, q[0].0, q[0].1, q[0].2, q[0].3,
+                            q[2].0, q[2].1, q[2].2, q[2].3, q[3].0, q[3].1, q[3].2, q[3].3,
+                        ];
+                        let verts_12f = pack_tex_verts_12f(&verts, tint, cmd.alpha, flash_color, flash_amount);
+                        if verts_12f.len() >= BATCH_VERTEX_FLOATS * 3 {
+                            out.push(PreparedOp::DrawTextured { name, tex_key: key, raw_img: Arc::clone(raw), verts_12f, blend_mode: cmd.blend_mode });
+                        }
+                    }
                     DrawKind::Text(td) => {
                         let Some(font) = assets.text_cache.lock().ok().map(|mut tc| tc.resolve_font(&assets.project.root_path, &td.font)) else { continue };
                         let verts = build_text_view_verts(&font, &td, view);
@@ -187,7 +208,7 @@ fn prepare_ops(
                             out.push(PreparedOp::DrawText { name, font, verts_12f, blend_mode: cmd.blend_mode });
                         }
                     }
-                    DrawKind::Surface { .. } => {}
+                    DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } => {}
                     _ => {
                         let tris = build_world_triangles(&cmd.kind);
                         let pts: Vec<[f32; 2]> = tris.into_iter().map(|[wx, wy]| {

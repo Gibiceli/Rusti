@@ -1421,6 +1421,54 @@
       ]
     },
     {
+      "opcode": "draw_sprite_part",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar parte sprite sx: [SX] sy: [SY] sw: [SW] sh: [SH] x: [X] y: [Y] ancho: [W] alto: [H]",
+      "inputs": [
+        {
+          "name": "SX",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SY",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SW",
+          "kind": "number",
+          "default": "32"
+        },
+        {
+          "name": "SH",
+          "kind": "number",
+          "default": "32"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "32"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "32"
+        }
+      ]
+    },
+    {
       "opcode": "draw_rect",
       "category": "draw",
       "shape": "stack",
@@ -1663,6 +1711,59 @@
           "name": "Y",
           "kind": "number",
           "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "draw_surface_part",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar parte surface [NAME] sx: [SX] sy: [SY] sw: [SW] sh: [SH] x: [X] y: [Y] ancho: [W] alto: [H]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "fx"
+        },
+        {
+          "name": "SX",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SY",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SW",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "SH",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "64"
         }
       ]
     },

@@ -275,6 +275,7 @@ impl RustiEngine {
                 }
                 true
             }
+            "draw_surface_part" => self.try_exec_surface_part(inst_id, inputs),
             _ => false,
         }
     }

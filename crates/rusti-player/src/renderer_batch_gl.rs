@@ -124,6 +124,9 @@ pub(crate) fn push_draw_command_to_batch(
             );
         }
         _ => {
+            if crate::draw_part::gl_part::try_push_part_command(batch, cmd, view, assets) {
+                return;
+            }
             let world_tris = build_world_triangles(&cmd.kind);
             if world_tris.len() < 3 { return; }
             let screen_pts: Vec<[f32; 2]> = world_tris

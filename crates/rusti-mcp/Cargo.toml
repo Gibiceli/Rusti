@@ -8,6 +8,7 @@ license.workspace = true
 rusti-core = { path = "../rusti-core" }
 rusti-runtime = { path = "../rusti-runtime" }
 rusti-player = { path = "../rusti-player", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+ab_glyph = "=0.2.33"
 serde.workspace = true
 serde_json.workspace = true
-

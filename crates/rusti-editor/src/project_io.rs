@@ -95,6 +95,17 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
                     hash_file(&sf, &format!("{}/scr/{}", name, sname));
                 }
             }
+            for sub in ["frames", "costumes"] {
+                let adir = d.join(sub);
+                if let Ok(aentries) = fs::read_dir(&adir) {
+                    let mut afiles: Vec<PathBuf> = aentries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+                    afiles.sort();
+                    for af in afiles {
+                        let aname = af.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                        hash_file(&af, &format!("{}/{}/{}", name, sub, aname));
+                    }
+                }
+            }
         }
     }
     hasher.finish()

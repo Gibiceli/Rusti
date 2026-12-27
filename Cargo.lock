@@ -3399,6 +3399,8 @@ dependencies = [
 name = "rusti-mcp"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
+ "image",
  "rusti-core",
  "rusti-player",
  "rusti-runtime",

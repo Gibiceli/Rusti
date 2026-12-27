@@ -271,6 +271,30 @@ impl BatchList {
         ];
         self.push_quad(BatchTextureKey::Surface(name), blend_mode, quad, tint, alpha, flash_color, flash_amount);
     }
+
+    /// Añade un sub-rectángulo de surface usando UVs ya invertidas `[u0, v_top, u1, v_bot]`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_surface_part_quad(
+        &mut self,
+        name: String,
+        blend_mode: BlendMode,
+        quad_screen: [(f32, f32); 4],
+        uv: [f32; 4],
+        tint: [f32; 3],
+        alpha: f32,
+        flash_color: [f32; 3],
+        flash_amount: f32,
+    ) {
+        let [a, b, c, d] = quad_screen;
+        let [u0, v_top, u1, v_bot] = uv;
+        let quad = [
+            (a.0, a.1, u0, v_top),
+            (b.0, b.1, u1, v_top),
+            (c.0, c.1, u1, v_bot),
+            (d.0, d.1, u0, v_bot),
+        ];
+        self.push_quad(BatchTextureKey::Surface(name), blend_mode, quad, tint, alpha, flash_color, flash_amount);
+    }
 }
 
 /// Buffers persistentes reutilizados por frame (`.clear()` conserva `Vec::capacity` sin realocar).
