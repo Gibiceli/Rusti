@@ -39,7 +39,7 @@ pub fn render_room_scene_batched(
     bg_cache: &Arc<Mutex<RoomBgGlCache>>,
 ) -> BatchFrameStats {
     let surf_pass = prepare_surface_pass(surfaces, assets);
-    let bg_sizes = bg_cache.lock().ok().map(|mut c| c.sync_for_room(&assets.project.root_path, room));
+    let bg_sizes = bg_cache.lock().ok().map(|mut c| c.sync_for_room_with_tilemaps(&assets.project.root_path, room, tilemaps));
     let batch_arc = Arc::clone(&scratch.batch_list);
     let rv = RoomView {
         cam_x: world_view.cam_x,
@@ -87,7 +87,7 @@ pub fn render_room_scene_batched(
         }
         let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
         let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear())
-            || bg_cache.lock().is_ok_and(|c| c.has_pending_clear());
+            || bg_cache.lock().is_ok_and(|c| c.has_pending_clear()) || assets.text_cache.lock().is_ok_and(|c| c.has_pending_clear());
         if surf_pass.is_none() && batch_list.is_empty() && !has_gl_pending { return stats; }
         if assets.gl_cache.lock().is_ok_and(|c| c.failed) {
             if !batch_list.is_empty() { emit_egui_fallback(painter, &batch_list, &scratch.font_keys, assets); }
@@ -132,8 +132,8 @@ pub fn render_room_scene_batched(
                             let sp_s = sprite_smooth.get(*si).copied().unwrap_or(smooth);
                             used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, sp_s))
                         }
-                        BatchTextureKey::Background(name) => bgc.ensure_texture(gl, name, smooth),
-                        BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, smooth)),
+                        BatchTextureKey::Background(name) | BatchTextureKey::Tilemap(name) => bgc.ensure_texture(gl, name, smooth),
+                        BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, font.effective_smooth(smooth))),
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),
                     };

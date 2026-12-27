@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -10,7 +10,33 @@ const DEFAULT_CHAR_H: usize = 8;
 const ATLAS_COLS: usize = 16;
 const ATLAS_PAD: usize = 1;
 
-/// Atlas RGBA de una fuente bitmap con mapa de UVs por carácter en `[0.0, 1.0]`.
+/// Métrica serializable de un glifo proporcional dentro de `fonts/<nombre>.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GlyphEntry {
+    pub ch: char,
+    pub x: u32,
+    pub y: u32,
+    pub w: u32,
+    pub h: u32,
+    #[serde(default)]
+    pub x_offset: f32,
+    #[serde(default)]
+    pub y_offset: f32,
+    pub advance: f32,
+}
+
+/// Métrica resuelta en tiempo de ejecución con UV precalculado `[u0, v0, u1, v1]`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProportionalGlyph {
+    pub uv: [f32; 4],
+    pub w: f32,
+    pub h: f32,
+    pub x_offset: f32,
+    pub y_offset: f32,
+    pub advance: f32,
+}
+
+/// Atlas RGBA de fuente bitmap (grilla fija clásica o proporcional horneada desde `.ttf`/`.otf`).
 #[derive(Debug, Clone)]
 pub struct BitmapFont {
     pub name: String,
@@ -21,21 +47,34 @@ pub struct BitmapFont {
     pub rgba: Vec<u8>,
     pub glyphs: HashMap<char, [f32; 4]>,
     pub fallback_uv: [f32; 4],
+    pub proportional: Option<HashMap<char, ProportionalGlyph>>,
+    pub base_size: f32,
+    pub line_height: f32,
+    pub ascent: f32,
+    /// `Some(true)` = `GL_LINEAR`, `Some(false)` = `GL_NEAREST`, `None` = hereda ajuste del motor.
+    pub smooth: Option<bool>,
 }
 
 impl BitmapFont {
     pub fn glyph_uv(&self, ch: char) -> [f32; 4] {
         self.glyphs.get(&ch).copied().unwrap_or(self.fallback_uv)
     }
+    pub fn effective_smooth(&self, engine_smooth: bool) -> bool {
+        self.smooth.unwrap_or(engine_smooth)
+    }
 }
 
 #[derive(Deserialize)]
 struct CustomFontMeta {
-    char_w: usize,
-    char_h: usize,
-    chars: String,
-    #[serde(default)]
-    image: Option<String>,
+    #[serde(default)] char_w: Option<usize>,
+    #[serde(default)] char_h: Option<usize>,
+    #[serde(default)] chars: Option<String>,
+    #[serde(default)] image: Option<String>,
+    #[serde(default)] glyphs: Option<Vec<GlyphEntry>>,
+    #[serde(default)] base_size: Option<f32>,
+    #[serde(default)] line_height: Option<f32>,
+    #[serde(default)] ascent: Option<f32>,
+    #[serde(default)] smooth: Option<bool>,
 }
 
 // ASCII imprimible (32..=126) + español (áéíóúüñÁÉÍÓÚÜÑ¡¿), formato 8x8 MSB-left.
@@ -190,11 +229,12 @@ fn build_default_font() -> Arc<BitmapFont> {
         name: DEFAULT_FONT_NAME.to_string(),
         char_w: DEFAULT_CHAR_W,
         char_h: DEFAULT_CHAR_H,
-        atlas_w,
-        atlas_h,
-        rgba,
-        glyphs,
-        fallback_uv,
+        atlas_w, atlas_h, rgba, glyphs, fallback_uv,
+        proportional: None,
+        base_size: DEFAULT_CHAR_H as f32,
+        line_height: DEFAULT_CHAR_H as f32 * 1.25,
+        ascent: DEFAULT_CHAR_H as f32,
+        smooth: None,
     })
 }
 
@@ -204,63 +244,79 @@ pub fn default_font() -> Arc<BitmapFont> {
     Arc::clone(DEFAULT_FONT.get_or_init(build_default_font))
 }
 
-/// Carga opcionalmente una fuente personalizada desde `<project_root>/fonts/<name>.json` + PNG.
+fn is_safe_font_token(s: &str) -> bool {
+    !s.is_empty() && !s.contains("..") && !s.contains('/') && !s.contains('\\')
+}
+
+/// Carga una fuente personalizada desde `<project_root>/fonts/<name>.json` + PNG.
+/// Soporta atlas proporcionales (`glyphs`) y fuentes de grilla fija retrocompatibles (`char_w`/`char_h`/`chars`).
 pub fn load_custom_font(project_root: &Path, raw_name: &str) -> Option<Arc<BitmapFont>> {
     let name = raw_name.trim();
-    if name.is_empty()
-        || name.eq_ignore_ascii_case(DEFAULT_FONT_NAME)
-        || name.contains("..")
-        || name.contains('/')
-        || name.contains('\\')
-    {
+    if name.eq_ignore_ascii_case(DEFAULT_FONT_NAME) || !is_safe_font_token(name) {
         return None;
     }
     let fonts_dir = project_root.join("fonts");
-    let meta_path = fonts_dir.join(format!("{}.json", name));
-    let meta_raw = fs::read_to_string(meta_path).ok()?;
+    let meta_raw = fs::read_to_string(fonts_dir.join(format!("{}.json", name))).ok()?;
     let meta: CustomFontMeta = serde_json::from_str(&meta_raw).ok()?;
-    if meta.char_w == 0 || meta.char_h == 0 || meta.chars.is_empty() {
-        return None;
-    }
     let img_name = meta.image.unwrap_or_else(|| format!("{}.png", name));
+    if !is_safe_font_token(&img_name) { return None; }
     let img_path = fonts_dir.join(img_name);
-    if !img_path.is_file() {
-        return None;
-    }
+    if !img_path.is_file() { return None; }
     let img = crate::costume::load_costume_image(&img_path, "png");
-    if img.width < meta.char_w || img.height < meta.char_h {
-        return None;
+    if img.width == 0 || img.height == 0 { return None; }
+    if let Some(entries) = meta.glyphs.filter(|g| !g.is_empty()) {
+        return build_proportional_font(name, img, entries, meta.base_size, meta.line_height, meta.ascent, meta.smooth);
     }
-    let cols = (img.width / meta.char_w).max(1);
-    let mut glyphs = HashMap::new();
-    let mut first_uv = None;
-    for (idx, ch) in meta.chars.chars().enumerate() {
-        let gx = (idx % cols) * meta.char_w;
-        let gy = (idx / cols) * meta.char_h;
-        if gy + meta.char_h > img.height {
-            break;
-        }
-        let uv = [
-            gx as f32 / img.width as f32,
-            gy as f32 / img.height as f32,
-            (gx + meta.char_w) as f32 / img.width as f32,
-            (gy + meta.char_h) as f32 / img.height as f32,
-        ];
-        if first_uv.is_none() {
-            first_uv = Some(uv);
-        }
-        glyphs.insert(ch, uv);
+    let (cw, ch, chars) = (meta.char_w?, meta.char_h?, meta.chars?);
+    if cw == 0 || ch == 0 || chars.is_empty() || img.width < cw || img.height < ch { return None; }
+    let cols = (img.width / cw).max(1);
+    let (mut glyphs, mut first_uv) = (HashMap::new(), None);
+    for (idx, c) in chars.chars().enumerate() {
+        let (gx, gy) = ((idx % cols) * cw, (idx / cols) * ch);
+        if gy + ch > img.height { break; }
+        let uv = [gx as f32 / img.width as f32, gy as f32 / img.height as f32, (gx + cw) as f32 / img.width as f32, (gy + ch) as f32 / img.height as f32];
+        if first_uv.is_none() { first_uv = Some(uv); }
+        glyphs.insert(c, uv);
     }
     let fallback_uv = glyphs.get(&'?').copied().or(first_uv)?;
     Some(Arc::new(BitmapFont {
-        name: name.to_string(),
-        char_w: meta.char_w,
-        char_h: meta.char_h,
-        atlas_w: img.width,
-        atlas_h: img.height,
-        rgba: img.rgba,
-        glyphs,
-        fallback_uv,
+        name: name.to_string(), char_w: cw, char_h: ch, atlas_w: img.width, atlas_h: img.height,
+        rgba: img.rgba, glyphs, fallback_uv, proportional: None,
+        base_size: ch as f32, line_height: ch as f32 * 1.25, ascent: ch as f32, smooth: meta.smooth,
+    }))
+}
+
+fn build_proportional_font(
+    name: &str, img: crate::costume::RasterImage, entries: Vec<GlyphEntry>,
+    base_size: Option<f32>, line_height: Option<f32>, ascent: Option<f32>, smooth: Option<bool>,
+) -> Option<Arc<BitmapFont>> {
+    let (aw, ah) = (img.width as f32, img.height as f32);
+    let (mut glyphs, mut prop, mut first_uv, mut max_h, mut max_adv) = (HashMap::new(), HashMap::new(), None, 0.0f32, 0.0f32);
+    for e in entries {
+        let adv = if e.advance.is_finite() { e.advance.max(0.0) } else { e.w as f32 };
+        let (x, y, w, h) = (e.x.min(img.width as u32), e.y.min(img.height as u32), e.w, e.h);
+        let x1 = x.saturating_add(w).min(img.width as u32);
+        let y1 = y.saturating_add(h).min(img.height as u32);
+        let (rw, rh) = (x1.saturating_sub(x) as f32, y1.saturating_sub(y) as f32);
+        let uv = if rw > 0.0 && rh > 0.0 {
+            let u = [x as f32 / aw, y as f32 / ah, x1 as f32 / aw, y1 as f32 / ah];
+            if first_uv.is_none() { first_uv = Some(u); }
+            u
+        } else { [0.0; 4] };
+        let xo = if e.x_offset.is_finite() { e.x_offset } else { 0.0 };
+        let yo = if e.y_offset.is_finite() { e.y_offset } else { 0.0 };
+        max_h = max_h.max(rh); max_adv = max_adv.max(adv);
+        glyphs.insert(e.ch, uv);
+        prop.insert(e.ch, ProportionalGlyph { uv, w: rw, h: rh, x_offset: xo, y_offset: yo, advance: adv });
+    }
+    let bs = base_size.filter(|v| v.is_finite() && *v > 0.0).unwrap_or_else(|| max_h.max(8.0));
+    let lh = line_height.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(bs * 1.25);
+    let asc = ascent.filter(|v| v.is_finite()).unwrap_or(bs * 0.8);
+    let fallback_uv = glyphs.get(&'?').copied().filter(|u| u[2] > u[0]).or(first_uv).unwrap_or([0.0; 4]);
+    Some(Arc::new(BitmapFont {
+        name: name.to_string(), char_w: max_adv.round().max(1.0) as usize, char_h: bs.round().max(1.0) as usize,
+        atlas_w: img.width, atlas_h: img.height, rgba: img.rgba, glyphs, fallback_uv,
+        proportional: Some(prop), base_size: bs, line_height: lh, ascent: asc, smooth,
     }))
 }
 

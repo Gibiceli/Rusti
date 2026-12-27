@@ -1802,7 +1802,7 @@
       "inputs": [
         {
           "name": "FONT",
-          "kind": "string",
+          "kind": "menu",
           "default": "default"
         }
       ]
@@ -2769,12 +2769,12 @@
       "inputs": [
         {
           "name": "COLOR1",
-          "kind": "string",
+          "kind": "color",
           "default": "#FF0000"
         },
         {
           "name": "COLOR2",
-          "kind": "string",
+          "kind": "color",
           "default": "#0000FF"
         },
         {

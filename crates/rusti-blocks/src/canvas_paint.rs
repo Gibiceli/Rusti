@@ -97,7 +97,7 @@ pub fn finish_frame_interactions(
     if canvas.inline_inputs.show_active_editor(
         ctx, blocks, &var_names, &canvas.available_objects, &canvas.current_object_name,
         &canvas.available_sounds, &canvas.available_costumes, &canvas.available_animations,
-        &canvas.available_sensors, &canvas.available_rooms,
+        &canvas.available_sensors, &canvas.available_rooms, &canvas.available_fonts,
     ) {
         canvas.layout_cache.invalidate();
         modified = true;

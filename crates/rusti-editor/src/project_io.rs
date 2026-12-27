@@ -40,6 +40,26 @@ pub fn compute_folder_signature(folder: &Path) -> u64 {
             }
         }
     }
+    let tilemaps_root = folder.join("tilemaps");
+    if tilemaps_root.is_dir() {
+        if let Ok(entries) = fs::read_dir(&tilemaps_root) {
+            let mut tfiles: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+            tfiles.sort();
+            for tf in tfiles {
+                hash_file(&tf, &format!("tilemap/{}", tf.file_name().and_then(|n| n.to_str()).unwrap_or("")));
+            }
+        }
+    }
+    let fonts_root = folder.join("fonts");
+    if fonts_root.is_dir() {
+        if let Ok(entries) = fs::read_dir(&fonts_root) {
+            let mut ffiles: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+            ffiles.sort();
+            for ff in ffiles {
+                hash_file(&ff, &format!("font/{}", ff.file_name().and_then(|n| n.to_str()).unwrap_or("")));
+            }
+        }
+    }
     let sounds_root = folder.join("sounds");
     if sounds_root.is_dir() {
         let mut stack = vec![sounds_root];

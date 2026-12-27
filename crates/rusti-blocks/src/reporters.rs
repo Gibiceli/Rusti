@@ -78,6 +78,7 @@ pub fn measure_block_header(block_id: &str, catalog: &BlockCatalog, blocks: &Has
                     let disp = if kind == InlineKind::Dropdown { inline_inputs::dropdown_display_label(&name, &val) } else { val.as_str() };
                     let slot_w = match kind {
                         InlineKind::EmptyBool => 28.0 * zoom,
+                        InlineKind::Color => 26.0 * zoom,
                         InlineKind::Dropdown => ((disp.chars().count().max(2) as f32) * 5.9 * zoom + 24.0 * zoom).max(34.0 * zoom),
                         _ => ((val.chars().count().max(1) as f32) * 6.0 * zoom + 14.0 * zoom).max(24.0 * zoom),
                     };
@@ -175,6 +176,11 @@ pub fn paint_block_header(
                         let r = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(28.0 * zoom, pill_h));
                         let hex = build_hex_rect(r);
                         painter.add(Shape::convex_polygon(hex, Color32::from_rgba_unmultiplied(0, 0, 0, 74), Stroke::NONE));
+                        r
+                    }
+                    InlineKind::Color => {
+                        let r = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(26.0 * zoom, pill_h));
+                        crate::color_input::paint_color_swatch(painter, r, &val, zoom);
                         r
                     }
                     InlineKind::Dropdown => {

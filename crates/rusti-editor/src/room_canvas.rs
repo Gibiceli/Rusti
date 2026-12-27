@@ -14,13 +14,16 @@ use crate::sprite_studio_canvas::{clamp_studio_zoom, compute_fit_zoom};
 use crate::sprite_studio_theme::{
     canvas_frame, draw_canvas_pill, ACCENT, AMBER, BG_CANVAS, TEAL, TEXT_MUTED,
 };
+use crate::tilemap_canvas::{
+    draw_active_tilemap_grid, draw_tilemap_ghost, handle_tilemap_canvas_input, paint_tilemap_layer,
+};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, Key, PointerButton, Pos2, Rect, Rounding, Sense, Stroke, Ui,
     Vec2,
 };
-use rusti_player::costume::parse_hex_color;
 use rusti_player::physics;
 use rusti_player::rooms::{RoomAssetStamp, RoomDef, RoomInstanceDef, RoomLayerKind};
+use rusti_player::tilemap::TilemapData;
 use rusti_player::{ObjectTemplate, RustiProject};
 
 #[derive(Default)]
@@ -28,6 +31,9 @@ pub struct RoomCanvasOutcome {
     pub changed: bool,
     pub commit: bool,
     pub before_room: Option<RoomDef>,
+    pub tilemap_changed: bool,
+    pub tilemap_commit: bool,
+    pub before_tilemap: Option<(String, TilemapData)>,
     pub status: Option<String>,
 }
 
@@ -36,6 +42,7 @@ pub fn show_room_canvas(
     state: &mut RoomEditorState,
     room: &mut RoomDef,
     project: &RustiProject,
+    tilemaps: &mut [TilemapData],
     templates: &[ObjectTemplate],
 ) -> RoomCanvasOutcome {
     let mut out = RoomCanvasOutcome::default();
@@ -86,10 +93,17 @@ pub fn show_room_canvas(
         painter.rect_filled(room_rect, Rounding::ZERO, room_bg);
 
         let ptr = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p));
-        let cursor_w = ptr.map(|p| {
-            let (wx, wy) = screen_to_world(p, center, state.pan, state.zoom);
-            (snap_world(wx, state.grid_step, state.snap_enabled), snap_world(wy, state.grid_step, state.snap_enabled))
+        let cursor_raw_w = ptr.map(|p| screen_to_world(p, center, state.pan, state.zoom));
+        let cursor_w = cursor_raw_w.map(|(wx, wy)| (snap_world(wx, state.grid_step, state.snap_enabled), snap_world(wy, state.grid_step, state.snap_enabled)));
+
+        let active_tm_meta = room.layers.get(state.selected_layer).and_then(|l| match &l.kind {
+            RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } => {
+                tilemaps.iter().position(|t| t.name.eq_ignore_ascii_case(tilemap.trim())).map(|ti| (ti, *offset_x, *offset_y))
+            }
+            _ => None,
         });
+        let active_is_tilemap_layer = room.layers.get(state.selected_layer).is_some_and(|l| matches!(l.kind, RoomLayerKind::Tilemap { .. }));
+        let cursor_tile = active_tm_meta.and_then(|(ti, ox, oy)| cursor_raw_w.map(|(wx, wy)| physics::world_to_tile(wx - ox, wy - oy, &tilemaps[ti])));
 
         let draw_order = layer_indices_back_to_front(&room.layers);
         let mut sel_overlay: Option<(Rect, String, Color32)> = None;
@@ -99,21 +113,8 @@ pub fn show_room_canvas(
             match &layer.kind {
                 RoomLayerKind::Background { .. } => paint_background_layer(&painter, room_rect, room, &layer.kind, &state.tex_cache, center, state.pan, state.zoom),
                 RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } => {
-                    if let Some(map) = project.tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
-                        let ts = map.tile_size * state.zoom + 0.4;
-                        for tl in &map.layers {
-                            if !tl.visible { continue; }
-                            for r in 0..map.rows {
-                                for c in 0..map.cols {
-                                    let tid = tl.data.get(r * map.cols + c).copied().unwrap_or(0);
-                                    if tid == 0 { continue; }
-                                    let col = map.palette_entry(tid).and_then(|p| p.color.as_deref()).and_then(parse_hex_color)
-                                        .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)).unwrap_or(Color32::from_rgb(92, 141, 118));
-                                    let (wx, wy) = physics::tile_to_world(c as isize, r as isize, map);
-                                    painter.rect_filled(Rect::from_center_size(world_to_screen(wx + offset_x, wy + offset_y, center, state.pan, state.zoom), Vec2::splat(ts)), Rounding::ZERO, col);
-                                }
-                            }
-                        }
+                    if let Some(map) = tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
+                        paint_tilemap_layer(&painter, map, *offset_x, *offset_y, &state.tex_cache, state.tilemap.show_solids, center, state.pan, state.zoom);
                     }
                 }
                 RoomLayerKind::Assets { items } => {
@@ -144,9 +145,21 @@ pub fn show_room_canvas(
                 }
             }
         }
-        if state.show_grid { draw_room_grid(&painter, room_rect, room.width as f32, room.height as f32, center, state.pan, state.zoom, state.grid_step); }
+        if state.show_grid {
+            if let Some((ti, ox, oy)) = active_tm_meta {
+                draw_active_tilemap_grid(&painter, &tilemaps[ti], ox, oy, center, state.pan, state.zoom);
+            } else {
+                draw_room_grid(&painter, room_rect, room.width as f32, room.height as f32, center, state.pan, state.zoom, state.grid_step);
+            }
+        }
         painter.rect_stroke(room_rect, Rounding::ZERO, Stroke::new(1.5_f32, Color32::from_rgb(90, 108, 134)));
         draw_camera_viewport_guide(&painter, project.settings.stage_width, project.settings.stage_height, center, state.pan, state.zoom);
+
+        if let (Some((ti, ox, oy)), Some(cell)) = (active_tm_meta, cursor_tile) {
+            if !state.panning && !space {
+                draw_tilemap_ghost(&painter, &tilemaps[ti], ox, oy, cell, &state.tilemap, &state.tex_cache, center, state.pan, state.zoom);
+            }
+        }
 
         let active_is_placeable = room.layers.get(state.selected_layer).is_some_and(|l| matches!(l.kind, RoomLayerKind::Instances { .. } | RoomLayerKind::Assets { .. }));
         if state.tool == RoomTool::Place && active_is_placeable && !state.brush_object.is_empty() && !state.panning && !space {
@@ -179,7 +192,14 @@ pub fn show_room_canvas(
             draw_canvas_pill(&painter, Pos2::new(sr.left(), sr.top() - 4.0), Align2::LEFT_BOTTOM, &label, if col == TEAL { Color32::from_rgb(104, 240, 224) } else { Color32::from_rgb(160, 200, 255) }, 10.0);
         }
 
-        if !state.panning && !space && resp.hovered() {
+        if let Some((ti, _, _)) = active_tm_meta {
+            if !state.panning && !space {
+                let tout = handle_tilemap_canvas_input(ui.ctx(), resp.hovered(), cursor_tile, &mut tilemaps[ti], &mut state.tilemap);
+                if tout.changed { out.tilemap_changed = true; }
+                if tout.commit { out.tilemap_commit = true; }
+                if tout.before_tilemap.is_some() { out.before_tilemap = tout.before_tilemap; }
+            }
+        } else if !active_is_tilemap_layer && !state.panning && !space && resp.hovered() {
             let pressed = ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Primary));
             let released = ui.ctx().input(|i| i.pointer.button_released(PointerButton::Primary));
             match state.tool {
@@ -277,13 +297,19 @@ pub fn show_room_canvas(
                 }
             }
         }
-        if state.tool == RoomTool::Place && !active_is_placeable {
+        if state.tool == RoomTool::Place && !active_is_placeable && !active_is_tilemap_layer {
             draw_canvas_pill(&painter, Pos2::new(rect.center().x, rect.top() + 18.0), Align2::CENTER_TOP, "Selecciona una capa Instances o Assets para colocar objetos", AMBER, 11.5);
+        } else if active_is_tilemap_layer && active_tm_meta.is_none() {
+            draw_canvas_pill(&painter, Pos2::new(rect.center().x, rect.top() + 18.0), Align2::CENTER_TOP, "Asigna o crea un Tilemap (+ Nuevo) en el panel derecho", AMBER, 11.5);
         }
         let layer_name = room.layers.get(state.selected_layer).map(|l| l.name.as_str()).unwrap_or("-");
-        let coord_txt = match cursor_w {
-            Some((x, y)) => format!("({:.0}, {:.0}) · Capa: {} · V/B/E · G Rejilla · S Imán · Espacio+Arrastrar", x, y, layer_name),
-            None => format!("Capa: {} · V/B/E · G Rejilla · S Imán · Rueda Zoom", layer_name),
+        let coord_txt = if let (Some((ti, _, _)), Some((cc, rr))) = (active_tm_meta, cursor_tile) {
+            format!("({}, {}) · Tile #{} · {} · B/E/F/U/I · H/V/R · G Rejilla", cc, rr, state.tilemap.brush.tile_id, tilemaps[ti].name)
+        } else {
+            match cursor_w {
+                Some((x, y)) => format!("({:.0}, {:.0}) · Capa: {} · V/B/E · G Rejilla · S Imán · Espacio+Arrastrar", x, y, layer_name),
+                None => format!("Capa: {} · V/B/E · G Rejilla · S Imán · Rueda Zoom", layer_name),
+            }
         };
         draw_canvas_pill(&painter, Pos2::new(rect.center().x, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, &coord_txt, TEXT_MUTED, 10.5);
     });

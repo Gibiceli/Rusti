@@ -12,5 +12,6 @@ rusti-core = { path = "../rusti-core" }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rfd = "0.15"
 serde_json.workspace = true
+ab_glyph = "=0.2.33"
 symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "ogg", "vorbis", "wav", "pcm"] }
 hound = "3.5"

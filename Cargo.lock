@@ -3383,6 +3383,7 @@ dependencies = [
 name = "rusti-editor"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "eframe",
  "hound",
  "image",

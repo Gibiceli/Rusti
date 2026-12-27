@@ -52,6 +52,9 @@ impl StageViewport {
         self.svg_cache.clear(); self.textures_loaded = false; self.perf.reset(); self.sync_all_previews_when_stopped();
     }
 
+    pub fn invalidate_font(&mut self, name: &str) {
+        self.engine.invalidate_font(name); TextGlCache::request_invalidate_font(&self.text_cache, name);
+    }
     pub fn set_smooth_textures(&mut self, ctx: &egui::Context, smooth: bool) {
         self.engine.set_smooth_textures(smooth);
         self.sync_egui_texture_filters(ctx);

@@ -225,7 +225,7 @@ pub fn is_tile_cell_solid(map: &TilemapData, col: isize, row: isize) -> bool {
         if tile_id == 0 {
             continue;
         }
-        if layer.solid || map.palette_entry(tile_id).is_some_and(|e| e.solid) {
+        if layer.solid || map.is_tile_id_solid(tile_id) {
             return true;
         }
     }

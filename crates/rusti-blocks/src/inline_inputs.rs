@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InlineKind { Number, Text, Dropdown, Connected, EmptyBool }
+pub enum InlineKind { Number, Text, Dropdown, Color, Connected, EmptyBool }
 
 #[derive(Debug, Clone)]
 pub struct InputSlotHit {
@@ -18,7 +18,8 @@ pub struct InputSlotHit {
 pub struct ActiveInlineEdit {
     pub block_id: String, pub slot_name: String, pub is_field: bool,
     pub kind: InlineKind, pub opcode: String, pub buffer: String,
-    pub original: String, pub search_query: String, pub anchor: Rect, pub focus_requested: bool,
+    pub original: String, pub search_query: String, pub anchor: Rect,
+    pub hsva: egui::ecolor::Hsva, pub focus_requested: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -32,11 +33,13 @@ impl InlineInputState {
     pub fn hit_test(&self, pos: Pos2) -> Option<&InputSlotHit> { self.hits.iter().rev().find(|h| h.rect.contains(pos) && is_editable(h.kind)) }
     pub fn begin_edit(&mut self, hit: &InputSlotHit) {
         if !is_editable(hit.kind) { return; }
+        let rgb = crate::color_input::parse_hex_or_default(&hit.value, [255, 255, 255]);
+        let buffer = if hit.kind == InlineKind::Color { crate::color_input::format_hex_rgb(rgb) } else { hit.value.clone() };
         self.active = Some(ActiveInlineEdit {
             block_id: hit.block_id.clone(), slot_name: hit.slot_name.clone(),
             is_field: hit.is_field, kind: hit.kind, opcode: hit.opcode.clone(),
-            buffer: hit.value.clone(), original: hit.value.clone(), search_query: String::new(),
-            anchor: hit.rect, focus_requested: false,
+            buffer, original: hit.value.clone(), search_query: String::new(),
+            anchor: hit.rect, hsva: crate::color_input::rgb_to_hsva(rgb), focus_requested: false,
         });
     }
     pub fn cancel(&mut self) { self.active = None; }
@@ -45,17 +48,31 @@ impl InlineInputState {
         &mut self, ctx: &Context, blocks: &mut HashMap<String, BlockDef>,
         var_names: &[String], object_names: &[String], current_object: &str,
         sound_names: &[String], costume_names: &[String], anim_names: &[String],
-        sensor_names: &[String], room_names: &[String],
+        sensor_names: &[String], room_names: &[String], font_names: &[String],
     ) -> bool {
         let Some(mut edit) = self.active.take() else { return false };
         let is_key_picker = edit.kind == InlineKind::Dropdown && edit.slot_name == "KEY_OPTION";
         let is_ctx_picker = edit.kind == InlineKind::Dropdown
             && (crate::searchable_dropdown::is_searchable_anim_slot(&edit.opcode, &edit.slot_name)
                 || crate::searchable_dropdown::is_sensor_name_slot(&edit.opcode, &edit.slot_name)
-                || crate::searchable_dropdown::is_room_name_slot(&edit.opcode, &edit.slot_name));
-        if !blocks.contains_key(&edit.block_id) || (!is_key_picker && !is_ctx_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
-        let (mut committed, mut keep_open) = (None::<String>, true);
+                || crate::searchable_dropdown::is_room_name_slot(&edit.opcode, &edit.slot_name)
+                || crate::searchable_dropdown::is_font_name_slot(&edit.opcode, &edit.slot_name));
+        if !blocks.contains_key(&edit.block_id) || (edit.kind != InlineKind::Color && !is_key_picker && !is_ctx_picker && ctx.input(|i| i.key_pressed(Key::Escape))) { return false; }
+        let (mut committed, mut keep_open, mut live_changed) = (None::<String>, true, false);
         match edit.kind {
+            InlineKind::Color => {
+                let out = crate::color_input::show_color_popup(ctx, edit.anchor, &edit.original, &mut edit.buffer, &mut edit.hsva, &mut edit.focus_requested);
+                if let Some(orig) = out.revert_hex {
+                    apply_inline_value(blocks, &edit.block_id, &edit.slot_name, edit.is_field, edit.kind, &orig);
+                    return edit.buffer != orig;
+                }
+                if let Some(hex) = out.live_hex {
+                    apply_inline_value(blocks, &edit.block_id, &edit.slot_name, edit.is_field, edit.kind, &hex);
+                    live_changed = true;
+                }
+                if out.keep_open { self.active = Some(edit); }
+                return live_changed;
+            }
             InlineKind::Dropdown if is_key_picker => {
                 if !edit.focus_requested { crate::key_picker::reset_capture_state(ctx); edit.focus_requested = true; }
                 (committed, keep_open) = crate::key_picker::show_key_dropdown(ctx, edit.anchor, &edit.original);
@@ -63,7 +80,7 @@ impl InlineInputState {
             InlineKind::Dropdown if is_ctx_picker => {
                 if let Some(res) = crate::searchable_dropdown::try_show_contextual_dropdown(
                     ctx, &edit.opcode, &edit.slot_name, edit.anchor, &edit.original,
-                    anim_names, sensor_names, room_names, &mut edit.search_query, &mut edit.focus_requested,
+                    anim_names, sensor_names, room_names, font_names, &mut edit.search_query, &mut edit.focus_requested,
                 ) { (committed, keep_open) = res; }
             }
             InlineKind::Dropdown => {
@@ -145,7 +162,7 @@ impl InlineInputState {
 }
 
 pub fn is_editable(kind: InlineKind) -> bool {
-    matches!(kind, InlineKind::Number | InlineKind::Text | InlineKind::Dropdown)
+    matches!(kind, InlineKind::Number | InlineKind::Text | InlineKind::Dropdown | InlineKind::Color)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,6 +205,7 @@ pub fn resolve_slot(block: &BlockDef, spec: Option<&BlockSpec>, slot: &str, bloc
         }
         let val = resolve_input_preview(iv, blocks);
         let kind = match spec_kind {
+            Some("color") => InlineKind::Color,
             Some("menu") | Some("field") => InlineKind::Dropdown,
             Some("number") | Some("angle") => InlineKind::Number,
             Some("boolean") => InlineKind::EmptyBool,
@@ -200,6 +218,7 @@ pub fn resolve_slot(block: &BlockDef, spec: Option<&BlockSpec>, slot: &str, bloc
     }
     let default = spec.and_then(|s| s.inputs.iter().find(|i| i.name == slot)).map(|i| i.default.clone()).unwrap_or_default();
     match spec_kind {
+        Some("color") => (InlineKind::Color, false, default),
         Some("boolean") => (InlineKind::EmptyBool, false, String::new()),
         Some("field") => (InlineKind::Dropdown, true, default),
         Some("menu") => (InlineKind::Dropdown, false, default),
@@ -210,13 +229,10 @@ pub fn resolve_slot(block: &BlockDef, spec: Option<&BlockSpec>, slot: &str, bloc
 
 pub fn apply_inline_value(blocks: &mut HashMap<String, BlockDef>, block_id: &str, slot: &str, is_field: bool, kind: InlineKind, val: &str) {
     let Some(blk) = blocks.get_mut(block_id) else { return };
-    if is_field {
-        blk.fields.insert(slot.to_string(), json!([val, Value::Null]));
-        return;
-    }
+    if is_field { blk.fields.insert(slot.to_string(), json!([val, Value::Null])); return; }
     let tag = blk.inputs.get(slot).and_then(|v| v.as_array()).and_then(|a| a.get(1))
         .and_then(|v| v.as_array()).and_then(|l| l.first()).and_then(|t| t.as_u64())
-        .unwrap_or(if kind == InlineKind::Number { 4 } else { 10 });
+        .unwrap_or(match kind { InlineKind::Number => 4, InlineKind::Color => 9, _ => 10 });
     blk.inputs.insert(slot.to_string(), json!([1, [tag, val]]));
 }
 
@@ -312,33 +328,20 @@ pub fn dropdown_options(
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn tokenizes_label_and_applies_numeric_and_field_edits() {
-        let segs = tokenize_label("mover [STEPS] pasos");
-        assert_eq!(segs, vec![LabelSegment::Text("mover ".into()), LabelSegment::Slot("STEPS".into()), LabelSegment::Text(" pasos".into())]);
-        let mut blocks = HashMap::from([("b1".into(), BlockDef {
-            opcode: "motion_movesteps".into(), next: None, parent: None,
-            inputs: HashMap::from([("STEPS".into(), json!([1, [4, "10"]]))]),
-            fields: HashMap::new(), shadow: false, top_level: true, collapsed: false,
-        })]);
+        assert_eq!(tokenize_label("mover [STEPS] pasos"), vec![LabelSegment::Text("mover ".into()), LabelSegment::Slot("STEPS".into()), LabelSegment::Text(" pasos".into())]);
+        let mut blocks = HashMap::from([("b1".into(), BlockDef { opcode: "motion_movesteps".into(), next: None, parent: None, inputs: HashMap::from([("STEPS".into(), json!([1, [4, "10"]]))]), fields: HashMap::new(), shadow: false, top_level: true, collapsed: false })]);
         apply_inline_value(&mut blocks, "b1", "STEPS", false, InlineKind::Number, "42");
         assert_eq!(blocks["b1"].inputs["STEPS"], json!([1, [4, "42"]]));
         apply_inline_value(&mut blocks, "b1", "KEY_OPTION", true, InlineKind::Dropdown, "space");
         assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
-
         let objs = vec!["Dango".into(), "Enemigo".into(), "Moneda".into()];
-        let opts = dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[], &[]);
-        assert_eq!(opts, vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
-        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), "borde");
-        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), "ratón");
-        assert_eq!(dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo"), "Enemigo");
-        let snds = vec!["ply_salto".into(), "bgm_tema".into()];
-        assert_eq!(dropdown_options("sound_play", "SOUND", "ply_salto", &[], &[], "", &snds, &[]), vec!["ply_salto", "bgm_tema"]);
-        let csts = vec!["idle".into(), "run".into()];
-        assert_eq!(dropdown_options("looks_switchcostumeto", "COSTUME", "", &[], &[], "", &[], &csts), csts);
+        assert_eq!(dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[], &[]), vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
+        assert_eq!((dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo")), ("borde", "ratón", "Enemigo"));
+        assert_eq!(dropdown_options("sound_play", "SOUND", "ply_salto", &[], &[], "", &["ply_salto".into(), "bgm_tema".into()], &[]), vec!["ply_salto", "bgm_tema"]);
+        assert_eq!(dropdown_options("looks_switchcostumeto", "COSTUME", "", &[], &[], "", &[], &["idle".into(), "run".into()]), vec!["idle", "run"]);
         assert_eq!(dropdown_options("sensing_object_var", "TARGET", "", &[], &objs, "Dango", &[], &[]), objs);
-        assert_eq!(dropdown_options("sensing_object_attr", "ATTR", "x", &[], &[], "", &[], &[]).len(), 7);
-        assert_eq!(dropdown_display_label("ATTR", "costume"), "disfraz");
+        assert_eq!((dropdown_options("sensing_object_attr", "ATTR", "x", &[], &[], "", &[], &[]).len(), dropdown_display_label("ATTR", "costume")), (7, "disfraz"));
     }
 }

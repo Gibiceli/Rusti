@@ -75,7 +75,10 @@ fn make_tilemap(cols: usize, rows: usize, tile_size: f32) -> TilemapData {
             visible: true,
             solid: true,
             data: vec![0; cols * rows],
+            transforms: Vec::new(),
         }],
+        tileset: None,
+        solid_tiles: Vec::new(),
     }
 }
 

@@ -202,6 +202,8 @@ impl RustiEditorApp {
             || self.sprite_studio.pending_delete_cat.is_some()
             || self.room_editor.pending_modal.is_some()
             || self.room_editor.renaming_layer.is_some()
+            || self.room_editor.tilemap.new_modal.open
+            || self.room_editor.tilemap.pending_delete_tm.is_some()
         {
             return;
         }

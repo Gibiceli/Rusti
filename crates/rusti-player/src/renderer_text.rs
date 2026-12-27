@@ -15,6 +15,7 @@ pub struct TextGlCache {
     gl_smooth: HashMap<String, bool>,
     egui_textures: HashMap<String, TextureHandle>,
     egui_smooth: HashMap<String, bool>,
+    pending_remove: Vec<String>,
     pending_clear: bool,
 }
 
@@ -28,8 +29,26 @@ impl TextGlCache {
             guard.fonts.clear();
             guard.egui_textures.clear();
             guard.egui_smooth.clear();
+            guard.pending_remove.clear();
             guard.pending_clear = true;
         }
+    }
+
+    pub fn request_invalidate_font(cache: &Arc<Mutex<Self>>, name: &str) {
+        let key = name.trim();
+        if key.is_empty() { return; }
+        if let Ok(mut guard) = cache.lock() {
+            guard.fonts.remove(key);
+            guard.egui_textures.remove(key);
+            guard.egui_smooth.remove(key);
+            if !guard.pending_remove.iter().any(|k| k == key) {
+                guard.pending_remove.push(key.to_string());
+            }
+        }
+    }
+
+    pub(crate) fn has_pending_clear(&self) -> bool {
+        self.pending_clear || !self.pending_remove.is_empty()
     }
 
     pub(crate) fn resolve_font(&mut self, project_root: &Path, name: &str) -> Arc<BitmapFont> {
@@ -37,14 +56,21 @@ impl TextGlCache {
     }
 
     pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
-        if !self.pending_clear {
+        if self.pending_clear {
+            for (_, tex) in self.gl_textures.drain() {
+                gl.delete_texture(tex);
+            }
+            self.gl_smooth.clear();
+            self.pending_remove.clear();
+            self.pending_clear = false;
             return;
         }
-        for (_, tex) in self.gl_textures.drain() {
-            gl.delete_texture(tex);
+        for key in self.pending_remove.drain(..) {
+            if let Some(tex) = self.gl_textures.remove(&key) {
+                gl.delete_texture(tex);
+            }
+            self.gl_smooth.remove(&key);
         }
-        self.gl_smooth.clear();
-        self.pending_clear = false;
     }
 
     pub(crate) unsafe fn ensure_gl_texture(

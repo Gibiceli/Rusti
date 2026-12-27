@@ -25,6 +25,7 @@ pub struct RoomTexCache {
     textures: HashMap<RoomTexKey, TextureHandle>,
     logical_sizes: HashMap<RoomTexKey, (f32, f32)>,
     bg_rel_to_key: HashMap<String, RoomTexKey>,
+    tm_rel_to_key: HashMap<String, RoomTexKey>,
     costume_to_key: HashMap<(usize, usize), RoomTexKey>,
     missing_paths: HashSet<PathBuf>,
 }
@@ -34,6 +35,7 @@ impl RoomTexCache {
         self.textures.clear();
         self.logical_sizes.clear();
         self.bg_rel_to_key.clear();
+        self.tm_rel_to_key.clear();
         self.costume_to_key.clear();
         self.missing_paths.clear();
     }
@@ -66,23 +68,46 @@ impl RoomTexCache {
         Some(key)
     }
 
-    /// Synchronizes all background images and referenced object costume textures for `room`.
-    pub fn sync_for_room(&mut self, ctx: &egui::Context, project: &RustiProject, room: &RoomDef, default_smooth: bool) {
+    /// Synchronizes all background, tilemap tileset, and object costume textures for `room`.
+    pub fn sync_for_room(
+        &mut self,
+        ctx: &egui::Context,
+        project: &RustiProject,
+        tilemaps: &[rusti_player::tilemap::TilemapData],
+        room: &RoomDef,
+        default_smooth: bool,
+    ) {
         self.bg_rel_to_key.clear();
+        self.tm_rel_to_key.clear();
         self.costume_to_key.clear();
         let mut active_paths: HashSet<PathBuf> = HashSet::new();
 
         for layer in &room.layers {
-            if let RoomLayerKind::Background { image: Some(rel), .. } = &layer.kind {
-                let trimmed = rel.trim();
-                if !trimmed.is_empty() {
-                    if let Some(full) = resolve_safe_project_image(&project.root_path, trimmed) {
-                        if let Some(k) = self.load_into(ctx, full, default_smooth, "bg") {
-                            active_paths.insert(k.path.clone());
-                            self.bg_rel_to_key.insert(trimmed.to_string(), k);
+            match &layer.kind {
+                RoomLayerKind::Background { image: Some(rel), .. } => {
+                    let trimmed = rel.trim();
+                    if !trimmed.is_empty() {
+                        if let Some(full) = resolve_safe_project_image(&project.root_path, trimmed) {
+                            if let Some(k) = self.load_into(ctx, full, default_smooth, "bg") {
+                                active_paths.insert(k.path.clone());
+                                self.bg_rel_to_key.insert(trimmed.to_string(), k);
+                            }
                         }
                     }
                 }
+                RoomLayerKind::Tilemap { tilemap, .. } => {
+                    if let Some(tm) = tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) {
+                        if let Some(rel) = tm.tileset.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                            if let Some(full) = resolve_safe_project_image(&project.root_path, rel) {
+                                if let Some(k) = self.load_into(ctx, full, default_smooth, "tm") {
+                                    active_paths.insert(k.path.clone());
+                                    self.tm_rel_to_key.insert(rel.to_string(), k);
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         for (oi, obj) in project.objects.iter().enumerate() {
@@ -107,6 +132,11 @@ impl RoomTexCache {
 
     pub fn bg_texture(&self, rel: &str) -> Option<(&TextureHandle, (f32, f32))> {
         let k = self.bg_rel_to_key.get(rel.trim())?;
+        Some((self.textures.get(k)?, *self.logical_sizes.get(k)?))
+    }
+
+    pub fn tilemap_texture(&self, rel: &str) -> Option<(&TextureHandle, (f32, f32))> {
+        let k = self.tm_rel_to_key.get(rel.trim())?;
         Some((self.textures.get(k)?, *self.logical_sizes.get(k)?))
     }
 

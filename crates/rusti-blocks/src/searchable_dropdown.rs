@@ -14,24 +14,33 @@ pub fn is_legacy_costume_opcode(opcode: &str) -> bool {
     matches!(opcode, "looks_switchcostumeto" | "looks_nextcostume")
 }
 
-/// Returns `true` when `(opcode, slot)` should open a searchable room dropdown popup.
-pub fn is_room_name_slot(opcode: &str, slot: &str) -> bool {
-    slot == "ROOM" && opcode == "room_goto"
+pub fn is_font_name_slot(opcode: &str, slot: &str) -> bool {
+    slot == "FONT" && opcode == "looks_set_font"
 }
+
+pub fn build_font_dropdown_options(font_names: &[String], current: &str) -> Vec<String> {
+    let mut opts = vec!["default".to_string()];
+    for name in font_names {
+        let t = name.trim();
+        if !t.is_empty() && !opts.iter().any(|o| o.eq_ignore_ascii_case(t)) { opts.push(t.to_string()); }
+    }
+    let cur = current.trim();
+    if !cur.is_empty() && !opts.iter().any(|o| o.eq_ignore_ascii_case(cur)) { opts.push(cur.to_string()); }
+    opts
+}
+
+/// Returns `true` when `(opcode, slot)` should open a searchable room dropdown popup.
+pub fn is_room_name_slot(opcode: &str, slot: &str) -> bool { slot == "ROOM" && opcode == "room_goto" }
 
 /// Builds deduplicated room name options preserving project room order (plus current custom value).
 pub fn build_room_dropdown_options(room_names: &[String], current: &str) -> Vec<String> {
     let mut opts = Vec::new();
     for name in room_names {
         let trimmed = name.trim();
-        if !trimmed.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(trimmed)) {
-            opts.push(trimmed.to_string());
-        }
+        if !trimmed.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(trimmed)) { opts.push(trimmed.to_string()); }
     }
     let cur = current.trim();
-    if !cur.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(cur)) {
-        opts.insert(0, cur.to_string());
-    }
+    if !cur.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(cur)) { opts.insert(0, cur.to_string()); }
     opts
 }
 
@@ -44,79 +53,42 @@ pub fn is_sensor_name_slot(opcode: &str, slot: &str) -> bool {
 pub fn build_sensor_dropdown_options(sensor_names: &[String], current: &str) -> Vec<String> {
     let mut opts = Vec::new();
     let mut push_unique = |val: &str| {
-        if !val.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(val)) {
-            opts.push(val.to_string());
-        }
+        if !val.is_empty() && !opts.iter().any(|o: &String| o.eq_ignore_ascii_case(val)) { opts.push(val.to_string()); }
     };
-    for name in sensor_names {
-        push_unique(name);
-    }
+    for name in sensor_names { push_unique(name); }
     push_unique(PRIMARY_SENSOR_OPTION);
-    if !current.is_empty() {
-        push_unique(current);
-    }
+    if !current.is_empty() { push_unique(current); }
     opts
 }
 
 /// Returns `true` when `(opcode, slot)` should open a searchable animation dropdown popup.
 pub fn is_searchable_anim_slot(opcode: &str, slot: &str) -> bool {
-    slot == "ANIM"
-        && matches!(
-            opcode,
-            "anim_play" | "anim_play_restart" | "anim_play_mode" | "event_on_anim_end"
-        )
+    slot == "ANIM" && matches!(opcode, "anim_play" | "anim_play_restart" | "anim_play_mode" | "event_on_anim_end")
 }
 
-/// Builds deduplicated dynamic animation options for the selected object.
-/// `event_on_anim_end` always includes `"cualquiera"` at the top.
-pub fn build_animation_dropdown_options(
-    opcode: &str,
-    anim_names: &[String],
-    current: &str,
-) -> Vec<String> {
+/// Builds deduplicated dynamic animation options for the selected object (`event_on_anim_end` includes `"cualquiera"`).
+pub fn build_animation_dropdown_options(opcode: &str, anim_names: &[String], current: &str) -> Vec<String> {
     let mut opts = Vec::new();
-    let mut push_unique = |val: &str| {
-        if !val.is_empty() && !opts.iter().any(|o: &String| o == val) {
-            opts.push(val.to_string());
-        }
-    };
-    if opcode == "event_on_anim_end" {
-        push_unique(ANY_ANIM_OPTION);
-    }
-    for name in anim_names {
-        push_unique(name);
-    }
-    if !current.is_empty() {
-        push_unique(current);
-    }
+    let mut push_unique = |val: &str| { if !val.is_empty() && !opts.iter().any(|o: &String| o == val) { opts.push(val.to_string()); } };
+    if opcode == "event_on_anim_end" { push_unique(ANY_ANIM_OPTION); }
+    for name in anim_names { push_unique(name); }
+    if !current.is_empty() { push_unique(current); }
     opts
 }
 
 /// Builds dynamic costume options for the selected object without hardcoded placeholders.
 pub fn build_costume_dropdown_options(costume_names: &[String], current: &str) -> Vec<String> {
     let mut opts = Vec::new();
-    for name in costume_names {
-        if !name.is_empty() && !opts.iter().any(|o| o == name) {
-            opts.push(name.clone());
-        }
-    }
-    if !current.is_empty() && !opts.iter().any(|o| o == current) {
-        opts.insert(0, current.to_string());
-    }
+    for name in costume_names { if !name.is_empty() && !opts.iter().any(|o| o == name) { opts.push(name.clone()); } }
+    if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
     opts
 }
 
 /// Case-insensitive substring filter for searchable dropdown popups.
 pub fn filter_dropdown_options(options: &[String], query: &str) -> Vec<String> {
     let needle = query.trim().to_lowercase();
-    if needle.is_empty() {
-        return options.to_vec();
-    }
-    options
-        .iter()
-        .filter(|o| o.to_lowercase().contains(&needle))
-        .cloned()
-        .collect()
+    if needle.is_empty() { return options.to_vec(); }
+    options.iter().filter(|o| o.to_lowercase().contains(&needle)).cloned().collect()
 }
 
 /// Auto-fills newly inserted blocks with the selected object's first real costume/animation.
@@ -152,24 +124,24 @@ pub fn apply_context_defaults(
     }
 }
 
-/// Unified searchable popup dispatch for animation categories, sensor hitboxes, and rooms.
+/// Unified searchable popup dispatch for animation categories, sensor hitboxes, rooms, and fonts.
 #[allow(clippy::too_many_arguments)]
 pub fn try_show_contextual_dropdown(
     ctx: &Context, opcode: &str, slot: &str, anchor: Rect, original: &str,
-    anim_names: &[String], sensor_names: &[String], room_names: &[String],
+    anim_names: &[String], sensor_names: &[String], room_names: &[String], font_names: &[String],
     query: &mut String, focus_requested: &mut bool,
 ) -> Option<(Option<String>, bool)> {
     if is_searchable_anim_slot(opcode, slot) {
-        let options = build_animation_dropdown_options(opcode, anim_names, original);
-        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+        return Some(show_searchable_dropdown(ctx, anchor, original, &build_animation_dropdown_options(opcode, anim_names, original), query, focus_requested, true));
     }
     if is_sensor_name_slot(opcode, slot) {
-        let options = build_sensor_dropdown_options(sensor_names, original);
-        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+        return Some(show_searchable_dropdown(ctx, anchor, original, &build_sensor_dropdown_options(sensor_names, original), query, focus_requested, true));
     }
     if is_room_name_slot(opcode, slot) {
-        let options = build_room_dropdown_options(room_names, original);
-        return Some(show_searchable_dropdown(ctx, anchor, original, &options, query, focus_requested, true));
+        return Some(show_searchable_dropdown(ctx, anchor, original, &build_room_dropdown_options(room_names, original), query, focus_requested, true));
+    }
+    if is_font_name_slot(opcode, slot) {
+        return Some(show_searchable_dropdown(ctx, anchor, original, &build_font_dropdown_options(font_names, original), query, focus_requested, true));
     }
     None
 }
@@ -330,6 +302,10 @@ mod tests {
         assert!(is_legacy_costume_opcode("looks_switchcostumeto") && is_legacy_costume_opcode("looks_nextcostume"));
         assert!(!is_legacy_costume_opcode("looks_set_alpha"));
         assert_eq!(cat.get_block("hitbox_touching").unwrap().inputs[0].kind, "menu");
+        assert!(is_font_name_slot("looks_set_font", "FONT"));
+        assert_eq!(cat.get_block("looks_set_font").unwrap().inputs[0].kind, "menu");
+        assert_eq!(build_font_dropdown_options(&["pixel".into(), "DEFAULT".into(), "titulo".into()], ""), vec!["default", "pixel", "titulo"]);
+        assert_eq!(build_font_dropdown_options(&["titulo".into()], "custom"), vec!["default", "titulo", "custom"]);
     }
 }
 

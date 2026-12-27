@@ -27,6 +27,7 @@ impl RustiEditorApp {
         for room in &self.viewport.engine.project.rooms {
             room_io::save_room(&self.project_path, room)?;
         }
+        crate::tilemap_io::flush_all_tilemaps(&self.project_path, &self.viewport.engine.project.tilemaps)?;
         if !self.viewport.engine.project.rooms.is_empty() || self.viewport.engine.project.initial_room.is_some() {
             room_io::sync_rooms_manifest(
                 &self.project_path,
@@ -61,7 +62,7 @@ impl RustiEditorApp {
         egui::SidePanel::left("rusti_objects_panel")
             .resizable(true).default_width(240.0).min_width(180.0).max_width(360.0)
             .show(ctx, |ui| {
-                let snd_h = if self.sound_tree.section_collapsed && self.object_tree.search_query.trim().is_empty() { 34.0 } else { 190.0 };
+                let snd_h = if self.bottom_tab == crate::font_panel::BottomLeftTab::Sounds && self.sound_tree.section_collapsed && self.object_tree.search_query.trim().is_empty() { 64.0 } else { 206.0 };
                 let top_h = (ui.available_height() - snd_h).max(140.0);
                 let (obj_count, room_count) = (
                     self.viewport.engine.project.objects.len(),
@@ -97,10 +98,7 @@ impl RustiEditorApp {
                         }
                     }
                 });
-                if let Some(sact) = self.sound_tree.show(ui, &self.viewport.engine.project.sounds, self.selected_sound_key.as_deref(), &self.object_tree.search_query) {
-                    self.room_editor.close();
-                    self.handle_sound_tree_action(sact);
-                }
+                self.show_bottom_left_panel(ui);
             });
     }
 
@@ -189,47 +187,53 @@ impl RustiEditorApp {
             return;
         };
         let mut room = self.viewport.engine.project.rooms[ri].clone();
+        let mut tilemaps = std::mem::take(&mut self.viewport.engine.project.tilemaps);
         let is_initial = self.viewport.engine.project.initial_room.as_deref().is_some_and(|i| i.eq_ignore_ascii_case(&room.name));
         let default_smooth = self.viewport.engine.smooth_textures_runtime;
         let suspend = self.pending_leave.is_some();
         let out = show_room_editor(
             ui, &self.project_path, &mut self.room_editor, &mut room, is_initial,
-            &self.viewport.engine.project, &self.viewport.engine.templates, default_smooth, suspend,
+            &self.viewport.engine.project, &mut tilemaps, &self.viewport.engine.templates, default_smooth, suspend,
         );
+        self.viewport.engine.project.tilemaps = tilemaps;
         self.viewport.engine.project.rooms[ri] = room.clone();
-        if out.set_as_initial {
-            if let Err(e) = room_io::set_initial_room(&self.project_path, &mut self.viewport.engine.project, &room.name) {
-                self.status = e;
-            } else {
-                self.dirty_state.dirty = true;
-                self.sync_rooms_dropdown_and_engine();
-                self.status = format!("Escena inicial: {} (sin guardar)", room.name);
+        if out.open_new_tilemap {
+            self.room_editor.tilemap.new_modal.open_for_room(room.width, room.height, &self.viewport.engine.project.tilemaps);
+        }
+        if let Some(del_name) = out.delete_tilemap { self.room_editor.tilemap.pending_delete_tm = Some(del_name); }
+        if out.tilemap_commit {
+            if let Some((tm_name, before_tm)) = out.before_tilemap {
+                if let Some(cur_tm) = self.viewport.engine.project.tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(&tm_name)).cloned() {
+                    let sc = HistoryScope::Tilemap(cur_tm.name.clone());
+                    self.history.record(sc.clone(), HistorySnapshot::Tilemap(before_tm), &HistorySnapshot::Tilemap(cur_tm.clone()));
+                    self.pending_edits.scope_override = Some(sc);
+                    if let Err(e) = crate::tilemap_io::save_tilemap(&self.project_path, &cur_tm) { self.status = e; }
+                }
             }
+        }
+        if out.tilemap_changed || out.tilemap_commit {
+            self.dirty_state.dirty = true;
+            if out.tilemap_commit || !self.room_editor.tilemap.stroke_active { self.sync_rooms_dropdown_and_engine(); }
+        }
+        if out.set_as_initial {
+            if let Err(e) = room_io::set_initial_room(&self.project_path, &mut self.viewport.engine.project, &room.name) { self.status = e; }
+            else { self.dirty_state.dirty = true; self.sync_rooms_dropdown_and_engine(); self.status = format!("Escena inicial: {} (sin guardar)", room.name); }
         }
         if out.commit {
             if let Some(before) = out.before_room {
-                self.history.record(
-                    HistoryScope::Room(room.name.clone()),
-                    HistorySnapshot::Room(before),
-                    &HistorySnapshot::Room(room.clone()),
-                );
+                let sc = HistoryScope::Room(room.name.clone());
+                self.history.record(sc.clone(), HistorySnapshot::Room(before), &HistorySnapshot::Room(room.clone()));
+                self.pending_edits.scope_override = Some(sc);
             }
         }
         if out.changed || out.commit {
-            self.pending_edits.scope_override = None;
             self.dirty_state.dirty = true;
             if out.commit || (self.room_editor.dragging_item.is_none() && self.room_editor.pending_before.is_none()) {
-                if let Err(e) = room_io::save_room(&self.project_path, &room) {
-                    self.status = e;
-                }
+                if let Err(e) = room_io::save_room(&self.project_path, &room) { self.status = e; }
                 self.sync_rooms_dropdown_and_engine();
             }
-            if let Some(msg) = out.status {
-                self.status = format!("{} (sin guardar)", msg);
-            }
-        } else if let Some(msg) = out.status {
-            self.status = msg;
-        }
+            if let Some(msg) = out.status { self.status = format!("{} (sin guardar)", msg); }
+        } else if let Some(msg) = out.status { self.status = msg; }
     }
 
     pub(crate) fn show_room_delete_modal_if_pending(&mut self, ctx: &egui::Context) {

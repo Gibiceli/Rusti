@@ -38,7 +38,8 @@ fn mk_tilemap(name: &str, data: Vec<u32>) -> TilemapData {
             TilePaletteEntry { id: 0, name: "air".into(), color: None, solid: false },
             TilePaletteEntry { id: 1, name: "wall".into(), color: Some("#4a5d54".into()), solid: true },
         ],
-        layers: vec![TileLayer { id: "solid".into(), name: "Solid".into(), visible: true, solid: true, data }],
+        layers: vec![TileLayer { id: "solid".into(), name: "Solid".into(), visible: true, solid: true, data, transforms: Vec::new() }],
+        tileset: None, solid_tiles: Vec::new(),
     }
 }
 

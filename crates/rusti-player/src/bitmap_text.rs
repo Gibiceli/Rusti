@@ -1,4 +1,4 @@
-use crate::bitmap_font_data::{default_font, resolve_font, BitmapFont, DEFAULT_FONT_NAME};
+use crate::bitmap_font_data::{default_font, resolve_font, BitmapFont, ProportionalGlyph, DEFAULT_FONT_NAME};
 use crate::draw_2d::DrawKind;
 use crate::vm::RustiEngine;
 use crate::vm_visuals::parse_color_rgb_unit;
@@ -127,86 +127,125 @@ fn layout_lines(font: &BitmapFont, text: &str, size_px: f32, max_width: f32) -> 
     (lines, glyph_w, glyph_h, line_h)
 }
 
+fn prop_glyph<'a>(props: &'a HashMap<char, ProportionalGlyph>, ch: char) -> Option<&'a ProportionalGlyph> {
+    props.get(&ch).or_else(|| props.get(&'?'))
+}
+
+fn prop_str_width(props: &HashMap<char, ProportionalGlyph>, s: &str, scale: f32) -> f32 {
+    s.chars().map(|ch| prop_glyph(props, ch).map_or(0.0, |g| g.advance * scale)).sum()
+}
+
+fn wrap_paragraph_prop(paragraph: &str, props: &HashMap<char, ProportionalGlyph>, scale: f32, max_w: Option<f32>) -> Vec<String> {
+    let Some(limit) = max_w else { return vec![paragraph.to_string()]; };
+    if paragraph.is_empty() { return vec![String::new()]; }
+    let space_w = prop_glyph(props, ' ').map_or(0.0, |g| g.advance * scale);
+    let (mut lines, mut cur, mut cur_w) = (Vec::new(), String::new(), 0.0f32);
+    for (wi, word) in paragraph.split(' ').enumerate() {
+        if word.is_empty() {
+            if wi > 0 && cur_w + space_w <= limit { cur.push(' '); cur_w += space_w; }
+            continue;
+        }
+        let ww = prop_str_width(props, word, scale);
+        let need = if cur.is_empty() { ww } else { cur_w + space_w + ww };
+        if need <= limit + 1e-4 {
+            if !cur.is_empty() { cur.push(' '); cur_w += space_w; }
+            cur.push_str(word); cur_w += ww;
+            continue;
+        }
+        if !cur.is_empty() { lines.push(std::mem::take(&mut cur)); cur_w = 0.0; }
+        for ch in word.chars() {
+            let cw = prop_glyph(props, ch).map_or(0.0, |g| g.advance * scale);
+            if !cur.is_empty() && cur_w + cw > limit + 1e-4 {
+                lines.push(std::mem::take(&mut cur)); cur_w = 0.0;
+            }
+            cur.push(ch); cur_w += cw;
+        }
+    }
+    lines.push(cur);
+    lines
+}
+
 /// Mide `(ancho, alto)` en píxeles de escenario usando la fuente `"default"`.
 pub fn measure_text(text: &str, size_px: f32, max_width: f32) -> (f32, f32) {
     measure_text_with_font(&default_font(), text, size_px, max_width)
 }
 
-/// Mide `(ancho, alto)` en píxeles de escenario para una fuente bitmap concreta.
+/// Mide `(ancho, alto)` en píxeles de escenario para una fuente bitmap o proporcional.
 pub fn measure_text_with_font(font: &BitmapFont, text: &str, size_px: f32, max_width: f32) -> (f32, f32) {
-    if text.is_empty() {
-        return (0.0, 0.0);
+    if text.is_empty() { return (0.0, 0.0); }
+    let glyph_h = sanitize_size(size_px);
+    if let Some(props) = &font.proportional {
+        let scale = glyph_h / font.base_size.max(1.0);
+        let line_h = font.line_height.max(1.0) * scale;
+        let max_w = (max_width.is_finite() && max_width > 0.0).then_some(max_width);
+        let mut lines = Vec::new();
+        for raw in text.split('\n') { lines.extend(wrap_paragraph_prop(raw.trim_end_matches('\r'), props, scale, max_w)); }
+        if lines.is_empty() { lines.push(String::new()); }
+        let width = lines.iter().map(|l| prop_str_width(props, l, scale)).fold(0.0f32, f32::max);
+        let height = if lines.len() <= 1 { glyph_h } else { (lines.len() - 1) as f32 * line_h + glyph_h };
+        return (width, height);
     }
     let (lines, glyph_w, glyph_h, line_h) = layout_lines(font, text, size_px, max_width);
     let max_len = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
-    let width = max_len as f32 * glyph_w;
-    let height = if lines.len() <= 1 {
-        glyph_h
-    } else {
-        (lines.len() - 1) as f32 * line_h + glyph_h
-    };
-    (width, height)
+    let height = if lines.len() <= 1 { glyph_h } else { (lines.len() - 1) as f32 * line_h + glyph_h };
+    (max_len as f32 * glyph_w, height)
 }
 
 /// Genera los quads de glifos en coordenadas de escenario (centro `(0, 0)`, `+Y` arriba) usando `"default"`.
-pub fn build_text_quads(
-    text: &str,
-    x: f32,
-    y: f32,
-    size_px: f32,
-    align: TextAlign,
-    max_width: f32,
-) -> Vec<TextQuad> {
+pub fn build_text_quads(text: &str, x: f32, y: f32, size_px: f32, align: TextAlign, max_width: f32) -> Vec<TextQuad> {
     build_text_quads_with_font(&default_font(), text, x, y, size_px, align, max_width)
 }
 
-/// Genera los quads de glifos para una fuente bitmap concreta.
+/// Genera los quads de glifos para una fuente bitmap fija o proporcional.
 /// `(x, y)` marca el ancla horizontal (`left`/`center`/`right`) y el borde superior de la primera línea.
 pub fn build_text_quads_with_font(
-    font: &BitmapFont,
-    text: &str,
-    x: f32,
-    y: f32,
-    size_px: f32,
-    align: TextAlign,
-    max_width: f32,
+    font: &BitmapFont, text: &str, x: f32, y: f32, size_px: f32, align: TextAlign, max_width: f32,
 ) -> Vec<TextQuad> {
-    if text.is_empty() {
-        return Vec::new();
-    }
-    let (x, y) = (finite(x), finite(y));
-    let (lines, glyph_w, glyph_h, line_h) = layout_lines(font, text, size_px, max_width);
+    if text.is_empty() { return Vec::new(); }
+    let (x, y, glyph_h) = (finite(x), finite(y), sanitize_size(size_px));
     let mut quads = Vec::new();
-
+    if let Some(props) = &font.proportional {
+        let scale = glyph_h / font.base_size.max(1.0);
+        let (line_h, ascent) = (font.line_height.max(1.0) * scale, font.ascent * scale);
+        let max_w = (max_width.is_finite() && max_width > 0.0).then_some(max_width);
+        let mut lines = Vec::new();
+        for raw in text.split('\n') { lines.extend(wrap_paragraph_prop(raw.trim_end_matches('\r'), props, scale, max_w)); }
+        for (row, line) in lines.iter().enumerate() {
+            let line_w = prop_str_width(props, line, scale);
+            let mut pen_x = match align { TextAlign::Left => x, TextAlign::Center => x - line_w * 0.5, TextAlign::Right => x - line_w };
+            let baseline_y = y - (row as f32) * line_h - ascent;
+            for ch in line.chars() {
+                let Some(g) = prop_glyph(props, ch) else { continue };
+                if ch != ' ' && g.w > 0.0 && g.h > 0.0 && g.uv[2] > g.uv[0] {
+                    let x0 = pen_x + g.x_offset * scale;
+                    let top_y = baseline_y - g.y_offset * scale;
+                    quads.push(TextQuad { pos_rect: [x0, top_y - g.h * scale, x0 + g.w * scale, top_y], uv_rect: g.uv });
+                }
+                pen_x += g.advance * scale;
+            }
+        }
+        return quads;
+    }
+    let (lines, glyph_w, glyph_h, line_h) = layout_lines(font, text, size_px, max_width);
     for (row, line) in lines.iter().enumerate() {
         let char_count = line.chars().count();
-        if char_count == 0 {
-            continue;
-        }
+        if char_count == 0 { continue; }
         let line_w = char_count as f32 * glyph_w;
-        let start_x = match align {
-            TextAlign::Left => x,
-            TextAlign::Center => x - line_w * 0.5,
-            TextAlign::Right => x - line_w,
-        };
+        let start_x = match align { TextAlign::Left => x, TextAlign::Center => x - line_w * 0.5, TextAlign::Right => x - line_w };
         let top_y = y - (row as f32) * line_h;
-        let bot_y = top_y - glyph_h;
         for (col, ch) in line.chars().enumerate() {
-            if ch == ' ' {
-                continue;
-            }
+            if ch == ' ' { continue; }
             let x0 = start_x + (col as f32) * glyph_w;
-            let x1 = x0 + glyph_w;
-            quads.push(TextQuad {
-                pos_rect: [x0, bot_y, x1, top_y],
-                uv_rect: font.glyph_uv(ch),
-            });
+            quads.push(TextQuad { pos_rect: [x0, top_y - glyph_h, x0 + glyph_w, top_y], uv_rect: font.glyph_uv(ch) });
         }
     }
     quads
 }
 
 impl RustiEngine {
+    pub fn invalidate_font(&mut self, name: &str) {
+        self.font_cache.remove(name.trim());
+    }
     pub(crate) fn try_exec_text_command(
         &mut self,
         inst_id: u64,

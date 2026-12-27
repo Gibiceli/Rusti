@@ -46,6 +46,7 @@ pub struct BlocksCanvas {
     pub available_animations: Vec<String>,
     pub available_sensors: Vec<String>,
     pub available_rooms: Vec<String>,
+    pub available_fonts: Vec<String>,
     pub uses_rml_sprites: bool,
     pub available_custom_blocks: Vec<CustomBlockDef>,
     pub available_objects: Vec<String>,
@@ -74,7 +75,7 @@ impl Default for BlocksCanvas {
             inspect_bubble: None, pending_inspect: None,
             available_variables: Vec::new(), available_events: Vec::new(), available_sounds: Vec::new(),
             available_costumes: Vec::new(), available_animations: Vec::new(),
-            available_sensors: Vec::new(), available_rooms: Vec::new(), uses_rml_sprites: false,
+            available_sensors: Vec::new(), available_rooms: Vec::new(), available_fonts: vec!["default".to_string()], uses_rml_sprites: false,
             available_custom_blocks: Vec::new(), available_objects: Vec::new(),
             current_object_name: String::new(), external_drag_object: None, external_drop_object: None,
             is_stage_context: false, variables_ui: VariablesUiState::default(), events_ui: EventsUiState::default(),
@@ -258,7 +259,7 @@ impl BlocksCanvas {
                         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
                     } else {
                         match hit_test::hit_test_canvas_topmost(p, &layouts_by_stack, blocks, &self.inline_inputs.hits, &self.exprs.embedded_hits, self.zoom, true) {
-                            Some(TopCanvasHit::Input { hit, .. }) => ui.ctx().set_cursor_icon(if hit.kind == InlineKind::Dropdown { CursorIcon::PointingHand } else { CursorIcon::Text }),
+                            Some(TopCanvasHit::Input { hit, .. }) => ui.ctx().set_cursor_icon(if matches!(hit.kind, InlineKind::Dropdown | InlineKind::Color) { CursorIcon::PointingHand } else { CursorIcon::Text }),
                             Some(_) => ui.ctx().set_cursor_icon(CursorIcon::Grab),
                             None => {}
                         }

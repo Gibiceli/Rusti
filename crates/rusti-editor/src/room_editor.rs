@@ -6,12 +6,15 @@ use crate::room_inspector::show_room_inspector;
 use crate::room_layers_panel::show_room_layers_panel;
 use crate::room_modal::RoomModalTarget;
 use crate::room_render_ui::RoomTexCache;
+use crate::tilemap_canvas::{handle_tilemap_shortcuts, show_tilemap_toolbar_tools};
+use crate::tilemap_palette::TilemapEditorState;
 use crate::sprite_studio_theme::{
     draw_v_sep, studio_badge, studio_toggle_pill, studio_tool_btn, top_bar_frame, zoom_control_pill,
     ACCENT, ACCENT_TEXT, PILL_BG, TEAL, TEXT, TOP_BAR_H,
 };
 use eframe::egui::{self, Align, Key, Layout, Modifiers, RichText, Ui, Vec2};
 use rusti_player::rooms::{RoomDef, RoomLayerKind};
+use rusti_player::tilemap::TilemapData;
 use rusti_player::{ObjectTemplate, RustiProject};
 use std::path::Path;
 
@@ -50,6 +53,7 @@ pub struct RoomEditorState {
     pub dragging_item: Option<(usize, f32, f32)>,
     pub pending_before: Option<(String, RoomDef)>,
     pub tex_cache: RoomTexCache,
+    pub tilemap: TilemapEditorState,
 }
 
 impl Default for RoomEditorState {
@@ -81,6 +85,7 @@ impl Default for RoomEditorState {
             dragging_item: None,
             pending_before: None,
             tex_cache: RoomTexCache::default(),
+            tilemap: TilemapEditorState::default(),
         }
     }
 }
@@ -94,6 +99,7 @@ impl RoomEditorState {
             self.renaming_layer = None;
             self.dragging_item = None;
             self.pending_before = None;
+            self.tilemap.cancel_gesture();
             self.fit_requested = true;
             // Pick the first `Instances` layer by default so placing works right away.
             self.selected_layer = room
@@ -108,6 +114,7 @@ impl RoomEditorState {
         self.dragging_item = None;
         self.pending_before = None;
         self.renaming_layer = None;
+        self.tilemap.cancel_gesture();
     }
 
     pub fn sync_bounds(&mut self, room: &RoomDef) {
@@ -136,6 +143,11 @@ pub struct RoomEditorOutcome {
     pub changed: bool,
     pub commit: bool,
     pub before_room: Option<RoomDef>,
+    pub tilemap_changed: bool,
+    pub tilemap_commit: bool,
+    pub before_tilemap: Option<(String, TilemapData)>,
+    pub open_new_tilemap: bool,
+    pub delete_tilemap: Option<String>,
     pub set_as_initial: bool,
     pub status: Option<String>,
 }
@@ -200,6 +212,7 @@ fn handle_room_shortcuts(
 }
 
 /// Renders the complete 4-panel native Room Editor using strict `show_inside` ordering.
+#[allow(clippy::too_many_arguments)]
 pub fn show_room_editor(
     ui: &mut Ui,
     work_dir: &Path,
@@ -207,16 +220,24 @@ pub fn show_room_editor(
     room: &mut RoomDef,
     is_initial: bool,
     project: &RustiProject,
+    tilemaps: &mut [TilemapData],
     templates: &[ObjectTemplate],
     default_smooth: bool,
     suspend_shortcuts: bool,
 ) -> RoomEditorOutcome {
     let mut out = RoomEditorOutcome::default();
     state.sync_bounds(room);
-    if !suspend_shortcuts {
-        handle_room_shortcuts(ui.ctx(), state, room, &mut out);
+    let active_is_tilemap = room.layers.get(state.selected_layer).is_some_and(|l| matches!(l.kind, RoomLayerKind::Tilemap { .. }));
+    if !suspend_shortcuts && !state.tilemap.new_modal.open && state.tilemap.pending_delete_tm.is_none() {
+        if active_is_tilemap {
+            if !ui.ctx().wants_keyboard_input() && state.pending_modal.is_none() && state.renaming_layer.is_none() {
+                handle_tilemap_shortcuts(ui.ctx(), &mut state.tilemap, &mut state.show_grid);
+            }
+        } else {
+            handle_room_shortcuts(ui.ctx(), state, room, &mut out);
+        }
     }
-    state.tex_cache.sync_for_room(ui.ctx(), project, room, default_smooth);
+    state.tex_cache.sync_for_room(ui.ctx(), project, tilemaps, room, default_smooth);
 
     // 1. TopBottomPanel::top (38 px)
     egui::TopBottomPanel::top("rusti_room_top_bar")
@@ -232,29 +253,27 @@ pub fn show_room_editor(
                     out.set_as_initial = true;
                 }
                 draw_v_sep(ui);
-                if studio_tool_btn(ui, Some(StudioIcon::Cursor), "Sel (V)", 24.0, state.tool == RoomTool::Select, false, true, 66.0, "Seleccionar y mover (V)").clicked() {
-                    state.tool = RoomTool::Select;
-                }
-                if studio_tool_btn(ui, Some(StudioIcon::Plus), "Colocar (B)", 24.0, state.tool == RoomTool::Place, false, true, 88.0, "Colocar objeto/estampa (B)").clicked() {
-                    state.tool = RoomTool::Place;
-                }
-                if studio_tool_btn(ui, Some(StudioIcon::Eraser), "Borrar (E)", 24.0, state.tool == RoomTool::Erase, false, true, 80.0, "Borrar elemento bajo el cursor (E)").clicked() {
-                    state.tool = RoomTool::Erase;
+                if active_is_tilemap {
+                    show_tilemap_toolbar_tools(ui, &mut state.tilemap);
+                } else {
+                    if studio_tool_btn(ui, Some(StudioIcon::Cursor), "Sel (V)", 24.0, state.tool == RoomTool::Select, false, true, 66.0, "Seleccionar y mover (V)").clicked() { state.tool = RoomTool::Select; }
+                    if studio_tool_btn(ui, Some(StudioIcon::Plus), "Colocar (B)", 24.0, state.tool == RoomTool::Place, false, true, 88.0, "Colocar objeto/estampa (B)").clicked() { state.tool = RoomTool::Place; }
+                    if studio_tool_btn(ui, Some(StudioIcon::Eraser), "Borrar (E)", 24.0, state.tool == RoomTool::Erase, false, true, 80.0, "Borrar elemento bajo el cursor (E)").clicked() { state.tool = RoomTool::Erase; }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     zoom_control_pill(ui, &mut state.zoom, &mut state.fit_requested);
-                    egui::ComboBox::from_id_salt("room_grid_step")
-                        .selected_text(format!("{:.0}px", state.grid_step))
-                        .width(56.0)
-                        .show_ui(ui, |ui| {
-                            for s in [8.0_f32, 16.0, 32.0, 64.0] {
-                                if ui.selectable_label((state.grid_step - s).abs() < 0.1, format!("{:.0} px", s)).clicked() {
-                                    state.grid_step = s;
+                    if !active_is_tilemap {
+                        egui::ComboBox::from_id_salt("room_grid_step")
+                            .selected_text(format!("{:.0}px", state.grid_step))
+                            .width(56.0)
+                            .show_ui(ui, |ui| {
+                                for s in [8.0_f32, 16.0, 32.0, 64.0] {
+                                    if ui.selectable_label((state.grid_step - s).abs() < 0.1, format!("{:.0} px", s)).clicked() { state.grid_step = s; }
                                 }
-                            }
-                        });
-                    if studio_toggle_pill(ui, StudioIcon::Magnet, "Imán", state.snap_enabled, TEAL, "Ajustar a rejilla (S)").clicked() {
-                        state.snap_enabled = !state.snap_enabled;
+                            });
+                        if studio_toggle_pill(ui, StudioIcon::Magnet, "Imán", state.snap_enabled, TEAL, "Ajustar a rejilla (S)").clicked() {
+                            state.snap_enabled = !state.snap_enabled;
+                        }
                     }
                     if studio_toggle_pill(ui, StudioIcon::Grid, "Rejilla", state.show_grid, ACCENT, "Mostrar rejilla (G)").clicked() {
                         state.show_grid = !state.show_grid;
@@ -264,10 +283,12 @@ pub fn show_room_editor(
         });
 
     // 2. SidePanel::left (224 px) — Layers stack
+    let prev_layer = state.selected_layer;
     let l_out = show_room_layers_panel(
         ui, room, &mut state.selected_layer, &mut state.selected_item,
         &mut state.renaming_layer, &mut state.layer_rename_buf,
     );
+    if state.selected_layer != prev_layer { state.tilemap.cancel_gesture(); }
     if l_out.changed { out.changed = true; }
     if l_out.commit { out.commit = true; }
     if l_out.before_room.is_some() { out.before_room = l_out.before_room; }
@@ -279,18 +300,26 @@ pub fn show_room_editor(
     }
 
     // 3. SidePanel::right (256 px) — Scene / Layer / Item inspector
-    let i_out = show_room_inspector(ui, work_dir, room, is_initial, state, project);
+    let i_out = show_room_inspector(ui, work_dir, room, is_initial, state, project, tilemaps);
     if i_out.changed { out.changed = true; }
     if i_out.commit { out.commit = true; }
     if i_out.before_room.is_some() { out.before_room = i_out.before_room; }
+    if i_out.tilemap_changed { out.tilemap_changed = true; }
+    if i_out.tilemap_commit { out.tilemap_commit = true; }
+    if i_out.before_tilemap.is_some() { out.before_tilemap = i_out.before_tilemap; }
+    if i_out.open_new_tilemap { out.open_new_tilemap = true; }
+    if i_out.delete_tilemap.is_some() { out.delete_tilemap = i_out.delete_tilemap; }
     if i_out.set_as_initial == Some(true) { out.set_as_initial = true; }
     if i_out.status.is_some() { out.status = i_out.status; }
 
     // 4. CentralPanel — Interactive Room Canvas
-    let c_out = show_room_canvas(ui, state, room, project, templates);
+    let c_out = show_room_canvas(ui, state, room, project, tilemaps, templates);
     if c_out.changed { out.changed = true; }
     if c_out.commit { out.commit = true; }
     if c_out.before_room.is_some() { out.before_room = c_out.before_room; }
+    if c_out.tilemap_changed { out.tilemap_changed = true; }
+    if c_out.tilemap_commit { out.tilemap_commit = true; }
+    if c_out.before_tilemap.is_some() { out.before_tilemap = c_out.before_tilemap; }
     if c_out.status.is_some() { out.status = c_out.status; }
     out
 }

@@ -1,14 +1,13 @@
 //! Headless depth-interleaved batch emission for all 4 `Room` layer kinds.
 
 use crate::animation::{compute_atlas_frame_quad_params, AnimFrameRef, AtlasFrame};
-use crate::costume::parse_hex_color;
 use crate::costume_metrics::CostumeMetrics;
 use crate::draw_2d::{BlendMode, DrawCommand};
 use crate::instances::{Instance, ObjectTemplate};
-use crate::physics;
 use crate::renderer_batch::{BatchList, BatchTextureKey};
 use crate::rooms::{RoomAssetStamp, RoomDef, RoomLayer, RoomLayerKind};
 use crate::tilemap::TilemapData;
+use crate::tilemap_render::push_tilemap_layer_to_batch;
 use crate::vm_visuals::{compute_sprite_quad_fast, compute_sprite_quad_with_uv};
 use std::collections::HashMap;
 
@@ -200,27 +199,7 @@ pub fn push_room_layer_to_batch(
         }
         RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } => {
             let Some(map) = tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tilemap.trim())) else { return 0 };
-            let (ts_half, mut emitted) = (map.tile_size * 0.5 + 0.25, 0usize);
-            for tlayer in &map.layers {
-                if !tlayer.visible { continue; }
-                for row in 0..map.rows {
-                    for col in 0..map.cols {
-                        let tile_id = tlayer.data.get(row * map.cols + col).copied().unwrap_or(0);
-                        if tile_id == 0 { continue; }
-                        let [r, g, b, a] = map.palette_entry(tile_id).and_then(|p| p.color.as_deref()).and_then(parse_hex_color).unwrap_or([92, 141, 118, 255]);
-                        let (wx, wy) = physics::tile_to_world(col as isize, row as isize, map);
-                        let (cx, cy) = (wx + offset_x, wy + offset_y);
-                        let p0 = view.world_to_screen(cx - ts_half, cy + ts_half);
-                        let p1 = view.world_to_screen(cx + ts_half, cy + ts_half);
-                        let p2 = view.world_to_screen(cx + ts_half, cy - ts_half);
-                        let p3 = view.world_to_screen(cx - ts_half, cy - ts_half);
-                        let pts = [[p0.0, p0.1], [p1.0, p1.1], [p2.0, p2.1], [p0.0, p0.1], [p2.0, p2.1], [p3.0, p3.1]];
-                        batch.push_solid_triangles(BlendMode::Normal, &pts, [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0], a as f32 / 255.0);
-                        emitted += 1;
-                    }
-                }
-            }
-            emitted
+            push_tilemap_layer_to_batch(batch, map, *offset_x, *offset_y, bg_sizes, view)
         }
         RoomLayerKind::Assets { items } => {
             let mut emitted = 0usize;

@@ -284,7 +284,7 @@ pub(crate) unsafe fn execute_surface_pass_gl(
                     if let (Ok(mut tc), Ok(mut sc)) = (text_cache.lock(), sprite_cache.lock()) {
                         tc.flush_pending_clear(gl);
                         sc.flush_pending_clear(gl);
-                        if let Some(tex) = tc.ensure_gl_texture(gl, font, pass.smooth) {
+                        if let Some(tex) = tc.ensure_gl_texture(gl, font, font.effective_smooth(pass.smooth)) {
                             sc.draw_batch_verts(gl, tex, cb_rect, verts_12f, *blend_mode);
                         }
                     }

@@ -4,6 +4,7 @@ pub mod canvas_drag;
 pub mod canvas_paint;
 pub mod catalog;
 pub mod collapse;
+pub mod color_input;
 pub mod context_menu;
 pub mod custom_blocks;
 pub mod custom_blocks_modal;

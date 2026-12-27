@@ -11,6 +11,7 @@ use crate::sprite_studio_theme::{
 };
 use eframe::egui::{self, DragValue, RichText, ScrollArea, Ui};
 use rusti_player::rooms::{RoomDef, RoomLayerKind};
+use rusti_player::tilemap::TilemapData;
 use rusti_player::RustiProject;
 use std::path::Path;
 
@@ -20,6 +21,11 @@ pub struct RoomInspectorOutcome {
     pub commit: bool,
     pub before_room: Option<RoomDef>,
     pub set_as_initial: Option<bool>,
+    pub tilemap_changed: bool,
+    pub tilemap_commit: bool,
+    pub before_tilemap: Option<(String, TilemapData)>,
+    pub open_new_tilemap: bool,
+    pub delete_tilemap: Option<String>,
     pub status: Option<String>,
 }
 
@@ -77,6 +83,7 @@ pub fn show_room_inspector(
     is_initial: bool,
     state: &mut RoomEditorState,
     project: &RustiProject,
+    tilemaps: &mut [TilemapData],
 ) -> RoomInspectorOutcome {
     let mut out = RoomInspectorOutcome::default();
     egui::SidePanel::right("rusti_room_inspector_panel")
@@ -125,8 +132,10 @@ pub fn show_room_inspector(
 
                 // 2. Capa seleccionada card
                 let li = state.selected_layer;
+                let active_is_tilemap = room.layers.get(li).is_some_and(|l| matches!(l.kind, RoomLayerKind::Tilemap { .. }));
                 if li < room.layers.len() {
                     let before_layer = room.clone();
+                    let mut tm_snap_out = None;
                     studio_card(ui, "Capa seleccionada", |ui| {
                         ui.horizontal(|ui| {
                             ui.label("Nombre:");
@@ -140,7 +149,9 @@ pub fn show_room_inspector(
                                 commit_now(before_layer.clone(), room, &mut out);
                             }
                         });
-                        ui.separator();
+                        if !active_is_tilemap {
+                            ui.separator();
+                        }
                         let mut snap_kind = room.layers[li].kind.clone();
                         let mut commit_layer = false;
                         let mut drag_changed = false;
@@ -199,28 +210,7 @@ pub fn show_room_inspector(
                                     write_back = true; commit_layer = true;
                                 }
                             }
-                            RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } => {
-                                let cur_lbl = if tilemap.is_empty() { "Ninguno" } else { tilemap.as_str() }.to_string();
-                                egui::ComboBox::from_id_salt("room_tm_sel").selected_text(&cur_lbl).width(195.0).show_ui(ui, |ui| {
-                                    if ui.selectable_label(tilemap.is_empty(), "Ninguno").clicked() {
-                                        tilemap.clear(); write_back = true; commit_layer = true;
-                                    }
-                                    for tm in &project.tilemaps {
-                                        if ui.selectable_label(tilemap.eq_ignore_ascii_case(&tm.name), &tm.name).clicked() {
-                                            *tilemap = tm.name.clone(); write_back = true; commit_layer = true;
-                                        }
-                                    }
-                                });
-                                let (o1, o2) = ui.horizontal(|ui| (
-                                    ui.add(DragValue::new(offset_x).prefix("Ox ").speed(1.0)),
-                                    ui.add(DragValue::new(offset_y).prefix("Oy ").speed(1.0)),
-                                )).inner;
-                                if o1.changed() || o2.changed() { write_back = true; drag_changed = true; }
-                                if o1.drag_stopped() || o2.drag_stopped() || o1.lost_focus() || o2.lost_focus() {
-                                    write_back = true; commit_layer = true;
-                                }
-                                ui.label(RichText::new("Pintado de tiles en v0.4.7").italics().small().color(TEXT_DIM));
-                            }
+                            RoomLayerKind::Tilemap { .. } => {}
                             RoomLayerKind::Assets { .. } => show_asset_brush_controls(ui, state, project),
                             RoomLayerKind::Instances { .. } => show_instances_palette(ui, state, project),
                         }
@@ -232,10 +222,38 @@ pub fn show_room_inspector(
                             out.changed = true;
                         }
                         if commit_layer {
-                            let prev = state.pending_before.take().map(|(_, b)| b).unwrap_or(before_layer);
+                            let prev = state.pending_before.take().map(|(_, b)| b).unwrap_or(before_layer.clone());
                             commit_now(prev, room, &mut out);
                         }
                     });
+                    if active_is_tilemap {
+                        let mut snap_kind = room.layers[li].kind.clone();
+                        if let RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } = &mut snap_kind {
+                            let t_out = crate::tilemap_palette::show_tilemap_inspector_cards(
+                                ui, work_dir, tilemap, offset_x, offset_y, tilemaps, &mut state.tilemap, &state.tex_cache,
+                            );
+                            if t_out.layer_changed {
+                                if t_out.layer_drag_changed && state.pending_before.is_none() {
+                                    state.pending_before = Some((before_layer.name.clone(), before_layer.clone()));
+                                }
+                                room.layers[li].kind = snap_kind;
+                                out.changed = true;
+                            }
+                            if t_out.layer_commit {
+                                let prev = state.pending_before.take().map(|(_, b)| b).unwrap_or(before_layer);
+                                commit_now(prev, room, &mut out);
+                            }
+                            tm_snap_out = Some(t_out);
+                        }
+                    }
+                    if let Some(t_out) = tm_snap_out {
+                        if t_out.tilemap_changed { out.tilemap_changed = true; }
+                        if t_out.tilemap_commit { out.tilemap_commit = true; }
+                        if t_out.before_tilemap.is_some() { out.before_tilemap = t_out.before_tilemap; }
+                        if t_out.request_new_modal { out.open_new_tilemap = true; }
+                        if t_out.request_delete_tm.is_some() { out.delete_tilemap = t_out.request_delete_tm; }
+                        if t_out.status.is_some() { out.status = t_out.status; }
+                    }
                 }
 
                 // 3. Elemento seleccionado card

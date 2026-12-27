@@ -10,6 +10,7 @@ pub const BATCH_VERTEX_FLOATS: usize = 12;
 pub enum BatchTextureKey {
     Sprite(usize, usize),
     Background(String),
+    Tilemap(String),
     Font(String),
     Surface(String),
     Solid,

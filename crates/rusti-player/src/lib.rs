@@ -8,7 +8,7 @@ pub mod draw_2d; pub mod draw_gui; pub mod input; pub mod instances;
 pub mod nineslice; pub mod nodes; pub mod perf_stats; pub mod physics; pub mod physics_ext;
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
 pub mod rml; pub mod rml_bridge; pub mod room_render; pub mod rooms;
-pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod tilemap;
+pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod tilemap; pub mod tilemap_render;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
 mod vm_events; mod vm_exec; mod vm_helpers; mod vm_math; mod vm_object_sense; mod vm_procedures;
 mod vm_rooms; mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
@@ -23,11 +23,11 @@ mod vm_rooms; mod vm_sound; mod vm_text; pub mod vm_visuals; mod vm_world_ops;
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.6b";
+pub const RUSTI_VERSION: &str = "v0.4.7b";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
-pub use bitmap_font_data::{default_font, BitmapFont};
+pub use bitmap_font_data::{default_font, load_custom_font, BitmapFont, GlyphEntry, ProportionalGlyph};
 pub use bitmap_text::{build_text_quads, measure_text, TextAlign, TextDraw, TextQuad};
 pub use bytecode::{CompiledProgram, CompiledScript, ExprOp, Op, VarSlot, VarStore, VarTable};
 pub use costume_metrics::CostumeMetrics;
@@ -73,6 +73,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v045_tests;
 #[cfg(test)] mod v045b_tests;
 #[cfg(test)] mod v045e_tests;
+#[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests;
 
 #[cfg(test)]
 mod tests {
@@ -172,8 +173,8 @@ mod tests {
                     name: "Colisión".to_string(),
                     visible: true,
                     solid: true,
-                    data: vec![0; 15 * 12],
-                }],
+                    data: vec![0; 15 * 12], transforms: Vec::new(),
+                }], tileset: None, solid_tiles: Vec::new(),
             }],
             rooms_order: Vec::new(),
             initial_room: None,

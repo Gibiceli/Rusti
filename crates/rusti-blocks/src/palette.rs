@@ -216,9 +216,8 @@ pub fn paint_spec_preview(
                         x += pw + 5.0 * zoom;
                     }
                     "color" => {
-                        let pr = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(22.0 * zoom, pill_h));
-                        painter.rect_filled(pr, Rounding::same(4.0), Color32::from_rgb(240, 120, 120));
-                        painter.rect_stroke(pr, Rounding::same(4.0), Stroke::new(1.0_f32, Color32::WHITE));
+                        let pr = Rect::from_min_size(Pos2::new(x, cy - pill_h * 0.5), Vec2::new(24.0 * zoom, pill_h));
+                        crate::color_input::paint_color_swatch(painter, pr, default, zoom);
                         x += pr.width() + 5.0 * zoom;
                     }
                     _ => {

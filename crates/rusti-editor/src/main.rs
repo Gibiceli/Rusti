@@ -1,14 +1,15 @@
 mod custom_blocks_io; mod edit_menu; mod editor_icons; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod external_player;
-mod folder_io; mod history; mod history_sync; mod hitbox_editor; mod inspector;
+mod folder_io; mod font_io; mod font_modal; mod font_panel; mod history; mod history_sync; mod hitbox_editor; mod inspector;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;
 mod room_app_bridge; mod room_canvas; mod room_canvas_draw; mod room_editor; mod room_inspector; mod room_inspector_items; mod room_io; mod room_layers_panel; mod room_modal; mod room_panel; mod room_render_ui;
+mod tilemap_bridge; mod tilemap_canvas; mod tilemap_io; mod tilemap_modal; mod tilemap_ops; mod tilemap_palette;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
 mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
 mod img_editor; mod img_editor_io; mod img_editor_modals; mod img_editor_pixel; mod img_editor_pixel_ui; mod img_editor_svg; mod img_editor_svg_panels; mod img_editor_svg_render;
 mod theme; mod tree_dnd; mod tree_preview; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
-#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests;
+#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests; #[cfg(test)] mod v047_editor_tests;
 
 use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};
@@ -36,7 +37,8 @@ pub(crate) struct RustiEditorApp {
     pub allow_close: bool, pub show_scene_in_studio: bool,
     pub viewport: StageViewport, pub catalog: BlockCatalog,
     pub blocks_canvas: BlocksCanvas, pub sprite_studio: sprite_studio::SpriteStudioState,
-    pub room_editor: room_editor::RoomEditorState, pub room_panel: room_panel::RoomListPanelState, pub left_tab: room_panel::LeftPanelTab,
+    pub room_editor: room_editor::RoomEditorState, pub room_panel: room_panel::RoomListPanelState, pub left_tab: room_panel::LeftPanelTab, pub bottom_tab: font_panel::BottomLeftTab,
+    pub font_modal: font_modal::FontImportModalState, pub project_fonts: Vec<font_io::FontListEntry>,
     pub hitbox_editor: hitbox_editor::HitboxEditorState,
     pub sound_editor: sound_editor::SoundEditorState, pub sound_tree: sound_tree::SoundTreeState,
     pub selected_sound_key: Option<String>,
@@ -76,6 +78,7 @@ impl RustiEditorApp {
             show_scene_in_studio: false, viewport, catalog,
             blocks_canvas: BlocksCanvas::default(), sprite_studio: sprite_studio::SpriteStudioState::default(),
             room_editor: room_editor::RoomEditorState::default(), room_panel: room_panel::RoomListPanelState::default(), left_tab: room_panel::LeftPanelTab::Objects,
+            bottom_tab: font_panel::BottomLeftTab::Sounds, font_modal: font_modal::FontImportModalState::default(), project_fonts: Vec::new(),
             hitbox_editor: hitbox_editor::HitboxEditorState::default(),
             sound_editor, sound_tree: sound_tree::SoundTreeState::default(),
             selected_sound_key: None, history: HistoryManager::default(), pending_edits: PendingEdits::default(),
@@ -86,6 +89,7 @@ impl RustiEditorApp {
             new_project_modal: project_modals::NewProjectModal::default(), project_modal: project_modals::ProjectSettingsModal::default(),
             windowed, startup_frames: 0, status,
         };
+        app.refresh_fonts_cache();
         app.sync_active_script(true);
         app
     }
@@ -114,6 +118,7 @@ impl RustiEditorApp {
         self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
         self.blocks_canvas.available_sounds = sound_io::collect_sound_keys(&self.viewport.engine.project.sounds);
         self.blocks_canvas.available_rooms = room_io::collect_room_names(&self.viewport.engine.project);
+        self.refresh_fonts_cache();
         self.sync_blocks_sprite_context(self.selected_idx);
         let obj = &self.viewport.engine.project.objects[self.selected_idx];
         self.blocks_canvas.available_custom_blocks = custom_blocks_io::collect_custom_blocks_for_object(obj);
@@ -169,6 +174,7 @@ impl RustiEditorApp {
                 if project_changed { self.last_sig = self.work_session.saved_path.as_deref().map(compute_folder_signature).unwrap_or(0); }
                 self.sound_editor.reset_project(&self.project_path, &proj.sounds);
                 self.viewport.reload_project(proj);
+                self.refresh_fonts_cache();
                 self.sync_active_script(true);
                 self.status = reason.to_string();
             }
@@ -308,6 +314,8 @@ impl eframe::App for RustiEditorApp {
         if let Some(act) = pending_action { self.apply_object_action(act); }
         self.dispatch_pending_block_actions();
         self.show_room_delete_modal_if_pending(ctx);
+        self.show_tilemap_modals_if_pending(ctx);
+        self.show_font_import_modal_if_open(ctx);
         self.show_unsaved_leave_modal_if_pending(ctx);
     }
 }

@@ -4,10 +4,21 @@ use crate::costume::load_costume_image;
 use crate::costume_metrics::probe_costume_logical_size;
 use crate::renderer_shaders::{apply_tex_filter, RawSpriteImage};
 use crate::rooms::{RoomDef, RoomLayerKind};
+use crate::tilemap::TilemapData;
 use eframe::glow::{self, HasContext};
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::UNIX_EPOCH;
+
+fn file_mtime_ns(path: &Path) -> u128 {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0)
+}
 
 /// Rejects absolute paths, drive prefixes, and `..` traversal so room images stay inside the project.
 pub fn resolve_safe_project_image(root: &Path, rel: &str) -> Option<PathBuf> {
@@ -32,6 +43,7 @@ pub fn resolve_safe_project_image(root: &Path, rel: &str) -> Option<PathBuf> {
 #[derive(Default)]
 pub struct RoomBgGlCache {
     raw_images: HashMap<String, Arc<RawSpriteImage>>,
+    raw_mtimes: HashMap<String, u128>,
     logical_sizes: HashMap<String, (f32, f32)>,
     gl_textures: HashMap<String, glow::Texture>,
     tex_smooth: HashMap<String, bool>,
@@ -51,6 +63,7 @@ impl RoomBgGlCache {
             g.pending_clear = true;
             g.pending_delete.clear();
             g.raw_images.clear();
+            g.raw_mtimes.clear();
             g.logical_sizes.clear();
             g.missing_keys.clear();
             g.last_room_name = None;
@@ -63,66 +76,69 @@ impl RoomBgGlCache {
 
     /// Loads missing background images for `room` and schedules GL deletion for unused room backgrounds.
     pub fn sync_for_room(&mut self, root: &Path, room: &RoomDef) -> HashMap<String, (f32, f32)> {
+        self.sync_for_room_with_tilemaps(root, room, &[])
+    }
+
+    /// Loads missing background and tilemap tileset images for `room`, reloading modified files.
+    pub fn sync_for_room_with_tilemaps(
+        &mut self,
+        root: &Path,
+        room: &RoomDef,
+        tilemaps: &[TilemapData],
+    ) -> HashMap<String, (f32, f32)> {
         let mut needed: HashSet<String> = HashSet::new();
         for layer in &room.layers {
-            if !layer.visible {
-                continue;
-            }
-            if let RoomLayerKind::Background { image: Some(img), .. } = &layer.kind {
-                let key = img.trim();
-                if !key.is_empty() {
-                    needed.insert(key.to_string());
+            if !layer.visible { continue; }
+            match &layer.kind {
+                RoomLayerKind::Background { image: Some(img), .. } => {
+                    let key = img.trim();
+                    if !key.is_empty() { needed.insert(key.to_string()); }
                 }
+                RoomLayerKind::Tilemap { tilemap, .. } => {
+                    let tm_name = tilemap.trim();
+                    if let Some(tm) = tilemaps.iter().find(|t| t.name.eq_ignore_ascii_case(tm_name)) {
+                        if let Some(ts) = tm.tileset.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                            needed.insert(ts.to_string());
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         if self.last_room_name.as_deref() != Some(room.name.as_str()) {
             self.last_room_name = Some(room.name.clone());
             self.missing_keys.clear();
         }
-        let stale: Vec<String> = self
-            .raw_images
-            .keys()
-            .filter(|k| !needed.contains(*k))
-            .cloned()
-            .collect();
+        let stale: Vec<String> = self.raw_images.keys().filter(|k| !needed.contains(*k)).cloned().collect();
         for k in stale {
             self.raw_images.remove(&k);
+            self.raw_mtimes.remove(&k);
             self.logical_sizes.remove(&k);
-            if !self.pending_delete.contains(&k) {
-                self.pending_delete.push(k);
-            }
+            if !self.pending_delete.contains(&k) { self.pending_delete.push(k); }
         }
-        let stale_gl: Vec<String> = self
-            .gl_textures
-            .keys()
-            .filter(|k| !needed.contains(*k) && !self.pending_delete.contains(*k))
-            .cloned()
-            .collect();
-        for k in stale_gl {
-            self.pending_delete.push(k);
-        }
+        let stale_gl: Vec<String> = self.gl_textures.keys().filter(|k| !needed.contains(*k) && !self.pending_delete.contains(*k)).cloned().collect();
+        for k in stale_gl { self.pending_delete.push(k); }
 
         for key in needed {
-            if self.raw_images.contains_key(&key) || self.missing_keys.contains(&key) {
-                continue;
-            }
             let Some(full) = resolve_safe_project_image(root, &key) else {
                 self.missing_keys.insert(key);
                 continue;
             };
-            let ext = full
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("png")
-                .to_ascii_lowercase();
+            self.missing_keys.remove(&key);
+            let mtime = file_mtime_ns(&full);
+            if self.raw_images.contains_key(&key) && self.raw_mtimes.get(&key) == Some(&mtime) {
+                continue;
+            }
+            if self.gl_textures.contains_key(&key) && !self.pending_delete.contains(&key) {
+                self.pending_delete.push(key.clone());
+            }
+            let ext = full.extension().and_then(|e| e.to_str()).unwrap_or("png").to_ascii_lowercase();
             let img = load_costume_image(&full, &ext);
             let logical = probe_costume_logical_size(&full, &ext, 1.0)
                 .filter(|(w, h)| w.is_finite() && h.is_finite() && *w >= 1.0 && *h >= 1.0)
                 .unwrap_or((img.width.max(1) as f32, img.height.max(1) as f32));
-            self.raw_images.insert(
-                key.clone(),
-                Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }),
-            );
+            self.raw_images.insert(key.clone(), Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
+            self.raw_mtimes.insert(key.clone(), mtime);
             self.logical_sizes.insert(key, logical);
         }
         self.logical_sizes.clone()

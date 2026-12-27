@@ -37,6 +37,18 @@ impl RustiEditorApp {
 
     pub fn active_history_scope_and_label(&self) -> Option<(HistoryScope, String)> {
         if self.is_room_editor_open() {
+            if let Some(HistoryScope::Tilemap(tm_name)) = &self.pending_edits.scope_override {
+                return Some((HistoryScope::Tilemap(tm_name.clone()), format!("Tilemap ({})", tm_name)));
+            }
+            if let Some(HistoryScope::Room(rname)) = &self.pending_edits.scope_override {
+                return Some((HistoryScope::Room(rname.clone()), format!("Escena ({})", rname)));
+            }
+            if let Some(tm_name) = self.active_room_tilemap_name() {
+                let s = HistoryScope::Tilemap(tm_name.clone());
+                if self.history.can_undo(&s) || self.history.can_redo(&s) {
+                    return Some((s, format!("Tilemap ({})", tm_name)));
+                }
+            }
             let name = self.room_editor.active_room_name.clone()?;
             return Some((HistoryScope::Room(name.clone()), format!("Escena ({})", name)));
         }
@@ -50,6 +62,7 @@ impl RustiEditorApp {
                 HistoryScope::Inspector(name) => format!("Inspector ({})", name),
                 HistoryScope::Costume(name) => format!("Sprite ({})", name),
                 HistoryScope::Room(name) => format!("Escena ({})", name),
+                HistoryScope::Tilemap(name) => format!("Tilemap ({})", name),
             };
             return Some((ov.clone(), label));
         }
@@ -255,6 +268,9 @@ impl RustiEditorApp {
             }
             HistoryScope::Room(room_name) => {
                 self.apply_room_undo_or_redo(ctx, room_name, is_undo);
+            }
+            HistoryScope::Tilemap(tm_name) => {
+                self.apply_tilemap_undo_or_redo(ctx, tm_name, is_undo);
             }
         }
     }

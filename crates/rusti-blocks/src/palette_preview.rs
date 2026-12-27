@@ -172,7 +172,7 @@ pub fn measure_preview_width(
                         let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
                         (g.size().x + 20.0 * zoom).max(32.0 * zoom)
                     }
-                    "color" => 22.0 * zoom,
+                    "color" => 24.0 * zoom,
                     _ => {
                         let disp = if default.is_empty() { " " } else { default };
                         let g = painter.layout_no_wrap(disp.to_string(), pill_font.clone(), Color32::WHITE);
