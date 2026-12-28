@@ -50,11 +50,20 @@ pub fn filter_catalog_blocks<'a>(catalog: &'a BlockCatalog, query: &str) -> Vec<
     filter_catalog_blocks_with_context(catalog, query, false)
 }
 
-/// Filtra `catalog.blocks` aplicando también el contexto `.rml` (oculta bloques de disfraz legacy).
+/// Filtra `catalog.blocks` aplicando contexto `.rml` y extensiones activas.
 pub fn filter_catalog_blocks_with_context<'a>(
     catalog: &'a BlockCatalog,
     query: &str,
     hide_legacy_costume: bool,
+) -> Vec<&'a BlockSpec> {
+    filter_catalog_blocks_ext(catalog, query, hide_legacy_costume, &[])
+}
+
+pub fn filter_catalog_blocks_ext<'a>(
+    catalog: &'a BlockCatalog,
+    query: &str,
+    hide_legacy_costume: bool,
+    active_extensions: &[String],
 ) -> Vec<&'a BlockSpec> {
     let q = query.trim().to_lowercase();
     let tokens: Vec<&str> = q.split_whitespace().collect();
@@ -67,7 +76,10 @@ pub fn filter_catalog_blocks_with_context<'a>(
     let mut ranked: Vec<(u8, &BlockSpec)> = catalog
         .blocks
         .iter()
-        .filter(|b| !b.hidden && !(hide_legacy_costume && crate::searchable_dropdown::is_legacy_costume_opcode(&b.opcode)))
+        .filter(|b| {
+            catalog.is_block_visible_for_extensions(b, active_extensions)
+                && !(hide_legacy_costume && crate::searchable_dropdown::is_legacy_costume_opcode(&b.opcode))
+        })
         .filter_map(|b| {
             if tokens.is_empty() {
                 return Some((2, b));
@@ -119,12 +131,13 @@ pub fn show_quick_add_popup(
     z_order: &mut Vec<String>,
     selected_block_id: &mut Option<String>,
     hide_legacy_costume: bool,
+    active_extensions: &[String],
 ) -> bool {
     if !state.open {
         return false;
     }
 
-    let matches = filter_catalog_blocks_with_context(catalog, &state.query, hide_legacy_costume);
+    let matches = filter_catalog_blocks_ext(catalog, &state.query, hide_legacy_costume, active_extensions);
     let max_items = matches.len().min(24);
     if max_items == 0 {
         state.selected_idx = 0;

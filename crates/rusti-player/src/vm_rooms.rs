@@ -196,8 +196,8 @@ impl RustiEngine {
         self.camera = CameraState::default();
 
         // Update logical room dimensions WITHOUT altering viewport `stage_w`/`stage_h`.
-        let rw = room.width.clamp(160, 4096);
-        let rh = room.height.clamp(160, 4096);
+        let rw = room.width.clamp(160, 32768);
+        let rh = room.height.clamp(160, 32768);
         self.room_state.active_room_name = Some(room.name.clone());
         self.room_state.active_room_idx = Some(room_idx);
         self.room_state.active_room_width = rw;

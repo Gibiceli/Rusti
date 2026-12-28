@@ -4,7 +4,6 @@ use crate::unsaved_session::{show_unsaved_leave_modal, LeaveChoice, PendingLeave
 use crate::work_session::WorkSession;
 use crate::{RustiEditorApp, RUSTI_EDITOR_VERSION};
 use eframe::egui::{self, Color32, RichText, Rounding};
-use std::time::{Duration, Instant};
 
 impl RustiEditorApp {
     pub fn is_dirty_any(&self) -> bool {
@@ -27,25 +26,6 @@ impl RustiEditorApp {
         self.flush_all_rooms_to_work_dir()
     }
 
-    pub(crate) fn poll_mcp_live_reload(&mut self) {
-        if self.viewport.playing || self.dirty_state.dirty || self.last_poll.elapsed() < Duration::from_millis(1200) {
-            return;
-        }
-        self.last_poll = Instant::now();
-        let Some(saved_dir) = self.work_session.saved_path.clone() else { return };
-        let sig = compute_folder_signature(&saved_dir);
-        if sig != self.last_sig {
-            match self.work_session.reload_from_saved() {
-                Ok(()) => {
-                    self.last_sig = sig;
-                    let p = self.project_path.clone();
-                    self.load_folder(p, "✓ Sincronizado en vivo (MCP)");
-                }
-                Err(e) => self.status = format!("MCP sync aviso: {}", e),
-            }
-        }
-    }
-
     pub fn save_project_interactive(&mut self, ctx: &egui::Context) -> bool {
         self.flush_active_draw_and_reload(Some(ctx));
         if self.work_session.saved_path.is_none() {
@@ -64,13 +44,14 @@ impl RustiEditorApp {
                 if let Some(ref s) = self.work_session.saved_path {
                     let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(s, &self.viewport.engine.project.objects);
                 }
-                self.dirty_state.dirty = false;
+                self.dirty_state.clear_and_cleanup();
                 self.viewport.sync_all_previews_when_stopped();
                 if let Some(ref s) = self.work_session.saved_path {
                     self.last_sig = compute_folder_signature(s);
                 }
-                self.status = "✓ Proyecto guardado en disco".to_string();
-                ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title_text()));
+                self.reload_mcp_baseline_after_save();
+                self.status = "Proyecto guardado en disco".to_string();
+                self.sync_window_title_if_changed(ctx);
                 true
             }
             Err(e) => {
@@ -95,12 +76,13 @@ impl RustiEditorApp {
         match self.work_session.save_as(&target) {
             Ok(name) => {
                 let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(&target, &self.viewport.engine.project.objects);
-                self.dirty_state.dirty = false;
+                self.dirty_state.clear_and_cleanup();
                 self.viewport.engine.project.name = name.clone();
                 self.viewport.sync_all_previews_when_stopped();
                 self.last_sig = compute_folder_signature(&target);
-                self.status = format!("✓ Guardado como: {}", name);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title_text()));
+                self.reload_mcp_baseline_after_save();
+                self.status = format!("Guardado como: {}", name);
+                self.sync_window_title_if_changed(ctx);
                 true
             }
             Err(e) => {
@@ -183,7 +165,10 @@ impl RustiEditorApp {
                     self.viewport.engine.project.name.as_str()
                 };
                 let mark = if self.dirty_state.dirty { "*" } else { "" };
-                ui.label(RichText::new(format!("🦀 Rusti — {}{}", title_name, mark)).strong().size(14.0).color(ACCENT_SAGE));
+                let (badge_r, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                ui.painter().circle_filled(badge_r.center(), 5.5, ACCENT_SAGE);
+                ui.painter().circle_filled(badge_r.center(), 2.2, Color32::from_rgb(20, 28, 24));
+                ui.label(RichText::new(format!("Rusti — {}{}", title_name, mark)).strong().size(14.0).color(ACCENT_SAGE));
                 ui.label(RichText::new(RUSTI_EDITOR_VERSION).small().weak());
                 ui.separator();
                 if ui.button("Nuevo").clicked() { self.new_project_modal.open_new(); }
@@ -206,24 +191,46 @@ impl RustiEditorApp {
                     self.save_project_as_interactive(ctx);
                 }
                 if ui.button("Proyecto").clicked() {
-                    self.project_modal.open_with(
-                        self.viewport.engine.stage_w.round() as u32,
-                        self.viewport.engine.stage_h.round() as u32,
-                        self.viewport.engine.project.settings.smooth_textures,
-                    );
+                    self.project_modal.open_with(&self.viewport.engine.project.settings);
                 }
                 self.show_edit_menu(ui);
                 if ui.button(self.theme.label()).clicked() { self.theme = self.theme.next(); apply_theme(ctx, self.theme); }
                 ui.separator();
                 let is_playing = self.viewport.playing;
-                let play_btn = egui::Button::new(RichText::new(if is_playing { "■ Stop" } else { "▶ Play" }).strong().color(Color32::WHITE))
+                let play_btn = egui::Button::new(RichText::new(if is_playing { "Stop" } else { "Play" }).strong().color(Color32::WHITE))
                     .fill(if is_playing { ACCENT_STOP } else { ACCENT_PLAY }).rounding(Rounding::same(5.0));
-                if ui.add(play_btn).clicked() {
+                if ui.add(play_btn).on_hover_text("Probar en el panel de vista previa").clicked() {
                     if is_playing { self.viewport.stop(); self.status = "Detenido".into(); }
-                    else { self.flush_active_draw_and_reload(Some(ctx)); self.viewport.engine.audio.prewarm(); self.viewport.start(); self.status = "Ejecutando en viewport".into(); }
+                    else {
+                        self.flush_active_draw_and_reload(Some(ctx));
+                        self.show_scene_in_studio = true;
+                        self.viewport.ensure_textures(ctx);
+                        self.viewport.engine.audio.prewarm();
+                        self.viewport.start();
+                        self.status = "Ejecutando en vista previa".into();
+                    }
                 }
-                if ui.button("▶ Externo (F5)").clicked() { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(false); }
-                if ui.small_button("↻").on_hover_text("Recompilar rusti-player").clicked() { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(true); }
+                if ui.button("Externo (F5)").on_hover_text("Abrir juego en rusti-player").clicked() {
+                    self.flush_active_draw_and_reload(Some(ctx));
+                    self.launch_external(false);
+                }
+                let left_lbl = if self.show_left_panel { "Ocultar izq." } else { "Panel izq." };
+                if ui.selectable_label(self.show_left_panel, left_lbl)
+                    .on_hover_text("Mostrar u ocultar el panel izquierdo (Objetos, Escenas, Sonidos y Fuentes)")
+                    .clicked()
+                {
+                    self.show_left_panel = !self.show_left_panel;
+                }
+                let prev_lbl = if self.show_scene_in_studio { "Ocultar vista" } else { "Vista previa" };
+                if ui.selectable_label(self.show_scene_in_studio, prev_lbl)
+                    .on_hover_text("Mostrar u ocultar el panel de vista previa e inspector (oculto por defecto para evitar lag)")
+                    .clicked()
+                {
+                    self.show_scene_in_studio = !self.show_scene_in_studio;
+                    if !self.show_scene_in_studio && self.viewport.playing {
+                        self.viewport.stop();
+                    }
+                }
                 if ui.button("Exportar").clicked() {
                     self.flush_active_draw_and_reload(Some(ctx));
                     if let Err(e) = self.flush_memory_to_work_dir() { self.status = e; }

@@ -87,8 +87,8 @@ pub fn sync_rooms_manifest(
 pub fn default_room_def(name: String, width: u32, height: u32) -> RoomDef {
     RoomDef {
         name,
-        width: width.clamp(160, 4096),
-        height: height.clamp(160, 4096),
+        width: width.clamp(160, 32768),
+        height: height.clamp(160, 32768),
         background_color: Some([31, 41, 37, 255]),
         clamp_camera: false,
         layers: vec![

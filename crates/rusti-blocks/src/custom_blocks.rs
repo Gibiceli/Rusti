@@ -12,6 +12,45 @@ pub const MYBLOCKS_FILL: Color32 = Color32::from_rgb(255, 102, 128);
 pub const MYBLOCKS_STROKE: Color32 = Color32::from_rgb(204, 76, 99);
 pub const MYBLOCKS_PARAM_FILL: Color32 = Color32::from_rgb(255, 77, 106);
 pub const MYBLOCKS_PARAM_STROKE: Color32 = Color32::from_rgb(186, 56, 78);
+pub const MYBLOCKS_DEFAULT_HEX: &str = "#FF6680";
+pub const MYBLOCKS_PRESET_COLORS: &[&str] = &[
+    "#FF6680", "#E05252", "#F28B30", "#E0B224", "#4CB963",
+    "#00BFA5", "#38BDF8", "#4C97FF", "#8B5CF6", "#A16207",
+];
+
+fn darken_rgb(c: Color32, factor: f32) -> Color32 {
+    let f = factor.clamp(0.0, 1.0);
+    Color32::from_rgb(
+        (c.r() as f32 * f).round() as u8,
+        (c.g() as f32 * f).round() as u8,
+        (c.b() as f32 * f).round() as u8,
+    )
+}
+
+/// Returns `(fill, stroke, param_fill, param_stroke)` for an optional `#RRGGBB` custom block color.
+pub fn colors_for_hex(hex: Option<&str>) -> (Color32, Color32, Color32, Color32) {
+    if let Some(fill) = hex.and_then(crate::catalog::parse_hex) {
+        return (fill, darken_rgb(fill, 0.78), darken_rgb(fill, 0.86), darken_rgb(fill, 0.66));
+    }
+    (MYBLOCKS_FILL, MYBLOCKS_STROKE, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE)
+}
+
+/// Returns `(fill, stroke, param_fill, param_stroke)` for a `procedures_definition` or `procedures_call*` block.
+pub fn colors_for_block(block: &BlockDef) -> (Color32, Color32, Color32, Color32) {
+    let hex = block.fields.get("COLOR").or_else(|| block.fields.get("color"))
+        .map(val_to_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    colors_for_hex(hex.as_deref())
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CustomBlockDef { pub def_block_id: String, pub name: String, pub params: Vec<CustomParam>, pub warp: bool, pub color: Option<String> }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CustomBlockAction {
+    Create { name: String, params: Vec<CustomParam>, warp: bool, color: Option<String> },
+    Update { old_name: String, def_block_id: String, name: String, params: Vec<CustomParam>, warp: bool, color: Option<String> },
+    Delete { name: String, def_block_id: String },
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParamKind { StringNumber, Boolean }
@@ -28,16 +67,6 @@ impl ParamKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomParam { pub id: String, pub name: String, pub kind: ParamKind }
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CustomBlockDef { pub def_block_id: String, pub name: String, pub params: Vec<CustomParam>, pub warp: bool }
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CustomBlockAction {
-    Create { name: String, params: Vec<CustomParam>, warp: bool },
-    Update { old_name: String, def_block_id: String, name: String, params: Vec<CustomParam>, warp: bool },
-    Delete { name: String, def_block_id: String },
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CustomBlockDrag {
@@ -183,7 +212,9 @@ fn parse_proc_fields(def_id: &str, a: &BlockDef, b: Option<&BlockDef>, default_p
         let pid = ids.get(i).cloned().filter(|s| !s.is_empty()).unwrap_or_else(|| make_param_id(&pname, &params));
         params.push(CustomParam { id: pid, name: pname, kind: types.get(i).copied().unwrap_or(ParamKind::StringNumber) });
     }
-    Some(CustomBlockDef { def_block_id: def_id.to_string(), name, params, warp: pick_bool(a, b, &["WARP", "warp"]) })
+    let color_raw = pick_str(a, b, &["COLOR", "color"]);
+    let color = (!color_raw.is_empty() && crate::catalog::parse_hex(&color_raw).is_some()).then_some(color_raw);
+    Some(CustomBlockDef { def_block_id: def_id.to_string(), name, params, warp: pick_bool(a, b, &["WARP", "warp"]), color })
 }
 
 pub fn parse_proc_def_block(def_id: &str, block: &BlockDef, blocks: &HashMap<String, BlockDef>) -> Option<CustomBlockDef> {
@@ -230,7 +261,7 @@ fn next_id(blocks: &HashMap<String, BlockDef>) -> String {
     }
 }
 
-fn write_proc_fields(fields: &mut HashMap<String, Value>, name: &str, params: &[CustomParam], warp: bool) {
+fn write_proc_fields(fields: &mut HashMap<String, Value>, name: &str, params: &[CustomParam], warp: bool, color: Option<&str>) {
     let names: Vec<String> = params.iter().map(|p| p.name.clone()).collect();
     let ids: Vec<String> = params.iter().map(|p| p.id.clone()).collect();
     let types: Vec<&str> = params.iter().map(|p| p.kind.as_str()).collect();
@@ -239,12 +270,20 @@ fn write_proc_fields(fields: &mut HashMap<String, Value>, name: &str, params: &[
     fields.insert("ARGUMENTIDS".into(), json!([ids]));
     fields.insert("ARGUMENTTYPES".into(), json!([types]));
     fields.insert("WARP".into(), json!([warp, Value::Null]));
+    match color.map(str::trim).filter(|s| crate::catalog::parse_hex(s).is_some()) {
+        Some(hex) => { fields.insert("COLOR".into(), json!([hex.to_ascii_uppercase(), Value::Null])); }
+        None => { fields.remove("COLOR"); }
+    }
 }
 
 pub fn create_definition_block(blocks: &mut HashMap<String, BlockDef>, name: &str, params: &[CustomParam], warp: bool) -> String {
+    create_definition_block_colored(blocks, name, params, warp, None)
+}
+
+pub fn create_definition_block_colored(blocks: &mut HashMap<String, BlockDef>, name: &str, params: &[CustomParam], warp: bool, color: Option<&str>) -> String {
     let id = next_id(blocks);
     let mut fields = HashMap::new();
-    write_proc_fields(&mut fields, name.trim(), params, warp);
+    write_proc_fields(&mut fields, name.trim(), params, warp, color);
     blocks.insert(id.clone(), BlockDef {
         opcode: "procedures_definition".into(), next: None, parent: None,
         inputs: HashMap::new(), fields, shadow: false, top_level: true, collapsed: false,
@@ -255,7 +294,7 @@ pub fn create_definition_block(blocks: &mut HashMap<String, BlockDef>, name: &st
 pub fn instantiate_call_block(blocks: &mut HashMap<String, BlockDef>, def: &CustomBlockDef) -> String {
     let id = next_id(blocks);
     let mut fields = HashMap::new();
-    write_proc_fields(&mut fields, &def.name, &def.params, def.warp);
+    write_proc_fields(&mut fields, &def.name, &def.params, def.warp, def.color.as_deref());
     let mut inputs = HashMap::new();
     for p in &def.params {
         if p.kind == ParamKind::StringNumber {
@@ -280,6 +319,10 @@ pub fn instantiate_param_reporter(blocks: &mut HashMap<String, BlockDef>, name: 
 }
 
 pub fn apply_update_to_blocks(blocks: &mut HashMap<String, BlockDef>, old_name: &str, new_name: &str, params: &[CustomParam], warp: bool) -> bool {
+    apply_update_to_blocks_colored(blocks, old_name, new_name, params, warp, None)
+}
+
+pub fn apply_update_to_blocks_colored(blocks: &mut HashMap<String, BlockDef>, old_name: &str, new_name: &str, params: &[CustomParam], warp: bool, color: Option<&str>) -> bool {
     let key = proc_key(old_name);
     let mut proto_ids = Vec::new();
     let mut changed = false;
@@ -288,19 +331,19 @@ pub fn apply_update_to_blocks(blocks: &mut HashMap<String, BlockDef>, old_name: 
             let cur_name = pick_str(blk, None, &["PROCCODE", "proccode", "NAME", "name"]);
             let proto_id = blk.inputs.get("custom_block").and_then(|v| v.as_array()).and_then(|a| a.get(1)).and_then(|v| v.as_str()).map(str::to_string);
             if proc_key(&cur_name) == key {
-                write_proc_fields(&mut blk.fields, new_name.trim(), params, warp);
+                write_proc_fields(&mut blk.fields, new_name.trim(), params, warp, color);
                 if let Some(pid) = proto_id { proto_ids.push(pid); }
                 changed = true;
             }
         } else if is_callable_expr(&blk.opcode) && proc_key(&pick_str(blk, None, &["PROCCODE", "proccode", "NAME", "name"])) == key {
             sync_call_inputs(blk, params);
-            write_proc_fields(&mut blk.fields, new_name.trim(), params, warp);
+            write_proc_fields(&mut blk.fields, new_name.trim(), params, warp, color);
             changed = true;
         }
     }
     for pid in proto_ids {
         if let Some(proto) = blocks.get_mut(&pid) {
-            write_proc_fields(&mut proto.fields, new_name.trim(), params, warp);
+            write_proc_fields(&mut proto.fields, new_name.trim(), params, warp, color);
         }
     }
     changed

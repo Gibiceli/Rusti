@@ -165,7 +165,7 @@ fn ui_generated_blocks_execute_directly_in_rusti_engine() {
     };
     let mut eng = RustiEngine::from_project(RustiProject {
         name: "TestProcUI".into(), root_path: Path::new(".").to_path_buf(),
-        settings: ProjectSettings::default(), events: Vec::new(), sounds: Vec::new(),
+        settings: ProjectSettings::default(), extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(),
         objects: vec![sprite], tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     });
     eng.start_green_flag();
@@ -205,5 +205,19 @@ fn callable_expr_drops_into_reporter_slot() {
     let (ls, _) = crate::layout::layout_stack("setv", Pos2::ZERO, &cat, &blocks, 1.0, &mut visited);
     assert_eq!(ls.len(), 1);
     assert!(ls[0].width > 160.0);
+}
+
+#[test]
+fn custom_block_color_persists_and_propagates_to_calls() {
+    let mut blocks = HashMap::new();
+    let def_id = custom_blocks::create_definition_block_colored(&mut blocks, "pintar", &[], true, Some("#00BFA5"));
+    let def = custom_blocks::extract_custom_blocks(&blocks)[0].clone();
+    assert_eq!(def.color.as_deref(), Some("#00BFA5"));
+    let call_id = custom_blocks::instantiate_call_block(&mut blocks, &def);
+    assert_eq!(custom_blocks::colors_for_block(&blocks[&def_id]).0, egui::Color32::from_rgb(0, 191, 165));
+    assert_eq!(custom_blocks::colors_for_block(&blocks[&call_id]).0, egui::Color32::from_rgb(0, 191, 165));
+    assert!(custom_blocks::apply_update_to_blocks_colored(&mut blocks, "pintar", "pintar", &[], true, Some("#8B5CF6")));
+    assert_eq!(custom_blocks::colors_for_block(&blocks[&def_id]).0, egui::Color32::from_rgb(139, 92, 246));
+    assert_eq!(custom_blocks::colors_for_block(&blocks[&call_id]).0, egui::Color32::from_rgb(139, 92, 246));
 }
 

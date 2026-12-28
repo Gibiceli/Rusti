@@ -238,16 +238,21 @@ impl RustiEngine {
                 let _ = self.instance_create(&obj, x, y);
             }
             "instance_destroy" => {
-                let raw = self.eval_str_input(inst_id, inputs, "ID");
-                let t = raw.trim().to_lowercase();
-                if t.is_empty() || t == "esta" || t == "self" || t == "_myself_" {
+                if !inputs.contains_key("ID") {
                     self.instance_destroy(inst_id);
-                } else if let Ok(v) = t.parse::<f32>() {
-                    if v > 0.0 {
-                        self.instance_destroy(v.round() as u64);
+                } else {
+                    let raw = self.eval_value_input(inst_id, inputs, "ID");
+                    let s = crate::vm_helpers::val_to_str(&raw);
+                    let t = s.trim();
+                    if t.is_empty() || t.eq_ignore_ascii_case("esta") || t.eq_ignore_ascii_case("self") || t.eq_ignore_ascii_case("_myself_") {
+                        self.instance_destroy(inst_id);
+                    } else {
+                        self.exec_instance_destroy_target(inst_id, &raw);
                     }
                 }
             }
+            "instance_set_var" => self.exec_instance_set_var(inst_id, inputs, fields),
+            "instance_set_attr" => self.exec_instance_set_attr(inst_id, inputs, fields),
             "instance_set_depth" => {
                 let depth = self.eval_num_input(inst_id, inputs, "DEPTH", 0.0).round() as i32;
                 self.instance_set_depth(inst_id, depth);
@@ -291,6 +296,7 @@ impl RustiEngine {
                     && !self.try_exec_surface_command(inst_id, opcode, inputs)
                     && !self.try_exec_collection_command(inst_id, opcode, inputs)
                     && !self.try_exec_sound_command(inst_id, opcode, inputs)
+                    && !self.try_exec_extension_command(inst_id, opcode, inputs)
                 {
                     self.exec_world_command(inst_id, opcode, inputs);
                 }

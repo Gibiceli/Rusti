@@ -51,7 +51,7 @@ impl RustiEditorApp {
         self.room_editor.dragging_item = None;
         self.room_editor.sync_bounds(&prev);
         let _ = room_io::save_room(&self.project_path, &prev);
-        self.dirty_state.dirty = true;
+        self.dirty_state.mark_room_dirty(&prev.name);
         self.sync_rooms_dropdown_and_engine();
         let verb = if is_undo { "Deshecho" } else { "Rehecho" };
         self.status = format!("{}: Escena ({}) (sin guardar)", verb, prev.name);
@@ -75,7 +75,7 @@ impl RustiEditorApp {
                             let act = self.object_tree.show(
                                 ctx, ui, &self.viewport.engine.project.objects,
                                 self.selected_idx, self.selected_node_id.as_deref(),
-                                |si| self.viewport.first_costume_texture(si),
+                                |si| self.tree_thumbs.get(si),
                             );
                             if let Some(a) = act {
                                 self.flush_active_draw_and_reload(Some(ctx));
@@ -227,7 +227,7 @@ impl RustiEditorApp {
             }
         }
         if out.changed || out.commit {
-            self.dirty_state.dirty = true;
+            self.dirty_state.mark_room_dirty(&room.name);
             if out.commit || (self.room_editor.dragging_item.is_none() && self.room_editor.pending_before.is_none()) {
                 if let Err(e) = room_io::save_room(&self.project_path, &room) { self.status = e; }
                 self.sync_rooms_dropdown_and_engine();

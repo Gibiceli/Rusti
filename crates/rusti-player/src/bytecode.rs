@@ -218,15 +218,18 @@ pub enum MathOp { Abs, Floor, Ceiling, Sqrt, Sin, Cos, Tan, Round }
 pub enum ExprOp {
     ConstNum(f64), ConstBool(bool), ConstStr(String),
     Add(ExprId, ExprId), Sub(ExprId, ExprId), Mul(ExprId, ExprId), Div(ExprId, ExprId), Mod(ExprId, ExprId),
-    Lt(ExprId, ExprId), Gt(ExprId, ExprId), Eq(ExprId, ExprId),
+    Lt(ExprId, ExprId), Gt(ExprId, ExprId), Lte(ExprId, ExprId), Gte(ExprId, ExprId), Eq(ExprId, ExprId), Neq(ExprId, ExprId),
     And(ExprId, ExprId), Or(ExprId, ExprId), Not(ExprId),
+    Join(ExprId, ExprId), LetterOf(ExprId, ExprId), StrLen(ExprId),
     Random(ExprId, ExprId), Math(MathOp, ExprId),
-    XPos, YPos, Direction, Size, Alpha, ScaleX, ScaleY,
+    XPos, YPos, Direction, Size, Alpha, ScaleX, ScaleY, MyId,
     GetGlobalVar(VarSlot), GetLocalVar(VarSlot),
+    MapGet(ExprId, ExprId), ObjectVar { target: ExprId, name: ExprId },
     KeyPressedConst(String), KeyPressed(ExprId),
+    KeyJustPressedConst(String), KeyJustPressed(ExprId), KeyJustReleased(ExprId),
     MouseX, MouseY, Timer, TouchingEdge,
     RoomCurrent, RoomWidth, RoomHeight, GetAntialiasing,
-    FallbackBlock(String),
+    FallbackBlock(Arc<crate::project::BlockDef>),
 }
 
 /// Instrucciones de bytecode con saltos por `pc: usize` y slots densos de variables.
@@ -248,8 +251,10 @@ pub enum Op {
     SetAlpha(ExprId), SetScaleXY(ExprId, ExprId),
     CreateInstanceIdx { tpl_idx: usize, x: ExprId, y: ExprId },
     DestroySelf,
+    MapSet(ExprId, ExprId, ExprId),
+    InstanceSetVar { name: ExprId, target: ExprId, val: ExprId },
     RoomGoto(ExprId), RoomRestart, SetAntialiasing(ExprId),
-    FallbackBlock { block_id: String },
+    FallbackBlock { block: Arc<crate::project::BlockDef> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -285,4 +290,23 @@ pub struct CompiledProgram {
     pub has_any_on_step: bool,
     pub has_any_draw_gui: bool,
     pub generation: u64,
+}
+
+pub(crate) fn script_requires_fallback(blocks: &HashMap<String, crate::project::BlockDef>, start_id: &str) -> bool {
+    let (mut stack, mut seen) = (vec![start_id.to_string()], std::collections::HashSet::new());
+    while let Some(bid) = stack.pop() {
+        if !seen.insert(bid.clone()) { continue; }
+        let Some(b) = blocks.get(&bid) else { continue };
+        if matches!(b.opcode.as_str(),
+            "procedures_definition" | "procedures_call" | "procedures_return" | "event_broadcast"
+                | "event_broadcast_data" | "event_broadcast_to" | "event_broadcastandwait"
+                | "event_broadcast_wait_v2" | "event_broadcast_data_wait" | "event_return"
+                | "control_for" | "control_switch" | "control_if_else_if"
+        ) { return true; }
+        if let Some(n) = &b.next { stack.push(n.clone()); }
+        for v in b.inputs.values() {
+            if let Some(id) = v.as_array().and_then(|a| a.get(1)).and_then(Value::as_str) { stack.push(id.to_string()); }
+        }
+    }
+    false
 }

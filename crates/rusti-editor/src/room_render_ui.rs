@@ -168,6 +168,16 @@ pub fn snap_world(val: f32, step: f32, enabled: bool) -> f32 {
     }
 }
 
+/// Cell-locked snap (`floor`) for placing objects/tiles without slippery mid-cell jumping.
+#[inline]
+pub fn snap_world_cell(val: f32, step: f32, enabled: bool) -> f32 {
+    if enabled && step > 0.0 {
+        (val / step).floor() * step
+    } else {
+        (val * 2.0).round() * 0.5
+    }
+}
+
 /// Renders an arbitrary rotated/flipped/alpha-blended textured quad via `egui::Mesh`.
 pub fn paint_textured_quad(
     painter: &Painter,

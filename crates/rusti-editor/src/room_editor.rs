@@ -9,8 +9,8 @@ use crate::room_render_ui::RoomTexCache;
 use crate::tilemap_canvas::{handle_tilemap_shortcuts, show_tilemap_toolbar_tools};
 use crate::tilemap_palette::TilemapEditorState;
 use crate::sprite_studio_theme::{
-    draw_v_sep, studio_badge, studio_toggle_pill, studio_tool_btn, top_bar_frame, zoom_control_pill,
-    ACCENT, ACCENT_TEXT, PILL_BG, TEAL, TEXT, TOP_BAR_H,
+    draw_v_sep, studio_badge, studio_toggle_pill, studio_tool_btn, top_bar_frame,
+    zoom_control_pill_bounds, ACCENT, ACCENT_TEXT, PILL_BG, TEAL, TEXT, TOP_BAR_H,
 };
 use eframe::egui::{self, Align, Key, Layout, Modifiers, RichText, Ui, Vec2};
 use rusti_player::rooms::{RoomDef, RoomLayerKind};
@@ -47,6 +47,10 @@ pub struct RoomEditorState {
     pub brush_alpha: f32,
     pub brush_flip_x: bool,
     pub brush_flip_y: bool,
+    pub allow_overlap: bool,
+    pub brush_search: String,
+    pub brush_folder: String,
+    pub paint_stroke_active: bool,
     pub renaming_layer: Option<usize>,
     pub layer_rename_buf: String,
     pub pending_modal: Option<RoomModalTarget>,
@@ -68,8 +72,8 @@ impl Default for RoomEditorState {
             fit_requested: true,
             panning: false,
             show_grid: true,
-            snap_enabled: false,
-            grid_step: 16.0,
+            snap_enabled: true,
+            grid_step: 32.0,
             brush_object: String::new(),
             brush_category: String::new(),
             brush_frame: 0,
@@ -79,6 +83,10 @@ impl Default for RoomEditorState {
             brush_alpha: 1.0,
             brush_flip_x: false,
             brush_flip_y: false,
+            allow_overlap: false,
+            brush_search: String::new(),
+            brush_folder: String::new(),
+            paint_stroke_active: false,
             renaming_layer: None,
             layer_rename_buf: String::new(),
             pending_modal: None,
@@ -169,6 +177,7 @@ fn handle_room_shortcuts(
         else if i.consume_key(Modifiers::NONE, Key::E) { state.tool = RoomTool::Erase; }
         else if i.consume_key(Modifiers::NONE, Key::G) { state.show_grid = !state.show_grid; }
         else if i.consume_key(Modifiers::NONE, Key::S) { state.snap_enabled = !state.snap_enabled; }
+        else if i.consume_key(Modifiers::NONE, Key::F) || i.consume_key(Modifiers::NONE, Key::Num0) { state.fit_requested = true; }
         else if i.consume_key(Modifiers::COMMAND, Key::D) || i.consume_key(Modifiers::CTRL, Key::D) { duplicate = true; }
         else if i.consume_key(Modifiers::NONE, Key::Delete) { delete = true; }
     });
@@ -261,7 +270,11 @@ pub fn show_room_editor(
                     if studio_tool_btn(ui, Some(StudioIcon::Eraser), "Borrar (E)", 24.0, state.tool == RoomTool::Erase, false, true, 80.0, "Borrar elemento bajo el cursor (E)").clicked() { state.tool = RoomTool::Erase; }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    zoom_control_pill(ui, &mut state.zoom, &mut state.fit_requested);
+                    zoom_control_pill_bounds(
+                        ui, &mut state.zoom, &mut state.fit_requested,
+                        crate::sprite_studio_canvas::MIN_ROOM_ZOOM,
+                        crate::sprite_studio_canvas::MAX_ROOM_ZOOM,
+                    );
                     if !active_is_tilemap {
                         egui::ComboBox::from_id_salt("room_grid_step")
                             .selected_text(format!("{:.0}px", state.grid_step))

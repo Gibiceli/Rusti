@@ -61,7 +61,7 @@ fn make_anim_engine(blocks: Value) -> RustiEngine {
         name: "AnimTest".into(),
         root_path: PathBuf::from("."),
         settings: Default::default(),
-        events: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(),
         sounds: Vec::new(),
         objects: vec![sprite],
         tilemaps: Vec::new(), rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),

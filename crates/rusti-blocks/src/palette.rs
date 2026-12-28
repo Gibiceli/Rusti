@@ -17,14 +17,24 @@ pub const PALETTE_WIDTH: f32 = 264.0;
 /// Devuelve el `Rect` ocupado por el panel (usado también como zona de papelera)
 /// y una solicitud opcional de globo de inspección si se hizo clic en un reporter/booleano.
 #[allow(clippy::too_many_arguments)]
-/// Filters palette specs by category, hiding legacy costume blocks when using `.rml`.
+/// Filters palette specs by category, hiding legacy costume blocks when using `.rml`
+/// and hiding extension blocks whose extension is not active in the project.
 pub fn filter_palette_specs<'a>(
     catalog: &'a BlockCatalog,
     selected_category: &str,
     hide_legacy_costume: bool,
 ) -> Vec<&'a BlockSpec> {
+    filter_palette_specs_ext(catalog, selected_category, hide_legacy_costume, &[])
+}
+
+pub fn filter_palette_specs_ext<'a>(
+    catalog: &'a BlockCatalog,
+    selected_category: &str,
+    hide_legacy_costume: bool,
+    active_extensions: &[String],
+) -> Vec<&'a BlockSpec> {
     catalog
-        .blocks_in_category(selected_category)
+        .blocks_in_category_for_extensions(selected_category, active_extensions)
         .into_iter()
         .filter(|s| {
             !(hide_legacy_costume && crate::searchable_dropdown::is_legacy_costume_opcode(&s.opcode))
@@ -54,9 +64,10 @@ pub fn show_palette_panel(
     active_blocks: &HashMap<String, BlockDef>,
     is_stage: bool,
     hide_legacy_costume: bool,
+    active_extensions: &[String],
     dragging_var_name: &mut Option<String>,
 ) -> (Rect, Option<crate::bubble::BubbleRequest>) {
-    let specs = filter_palette_specs(catalog, selected_category, hide_legacy_costume);
+    let specs = filter_palette_specs_ext(catalog, selected_category, hide_legacy_costume, active_extensions);
     let preview_zoom = 0.86;
     let font = FontId::proportional(10.6);
     let pill_font = FontId::proportional(9.8);

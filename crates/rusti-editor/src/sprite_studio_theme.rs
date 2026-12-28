@@ -1,5 +1,5 @@
 use crate::editor_icons::{draw_studio_icon, StudioIcon};
-use crate::sprite_studio_canvas::{fit_rect_in_box, zoom_in_step_max, zoom_out_step_max, MAX_STUDIO_ZOOM};
+use crate::sprite_studio_canvas::{fit_rect_in_box, MAX_STUDIO_ZOOM};
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Key, Layout, Margin, Painter, Pos2, Rect, RichText,
     Rounding, Sense, Stroke, TextureHandle, Ui, Vec2,
@@ -147,22 +147,31 @@ pub fn studio_toggle_pill(ui: &mut Ui, icon: StudioIcon, label: &str, active: bo
 
 /// Grouped dark zoom pill strictly ordered LEFT->RIGHT: `[-] · 59% · [+] · [Encajar]`.
 pub fn zoom_control_pill(ui: &mut Ui, zoom: &mut f32, fit_requested: &mut bool) {
-    zoom_control_pill_max(ui, zoom, fit_requested, MAX_STUDIO_ZOOM);
+    zoom_control_pill_bounds(ui, zoom, fit_requested, crate::sprite_studio_canvas::MIN_STUDIO_ZOOM, MAX_STUDIO_ZOOM);
 }
 
 pub fn zoom_control_pill_max(ui: &mut Ui, zoom: &mut f32, fit_requested: &mut bool, max_zoom: f32) {
+    zoom_control_pill_bounds(ui, zoom, fit_requested, crate::sprite_studio_canvas::MIN_STUDIO_ZOOM, max_zoom);
+}
+
+pub fn zoom_control_pill_bounds(ui: &mut Ui, zoom: &mut f32, fit_requested: &mut bool, min_zoom: f32, max_zoom: f32) {
     let max_pct = format!("Acercar (máx. {:.0}%)", max_zoom * 100.0);
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(180.0, 26.0), Sense::hover());
+    let min_pct = format!("Alejar (mín. {:.0}%)", min_zoom * 100.0);
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(200.0, 26.0), Sense::hover());
     ui.painter().rect(rect, Rounding::same(6.0), PILL_BG, Stroke::new(1.0_f32, CARD_BORDER));
-    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(3.0, 2.0))).layout(Layout::left_to_right(Align::Center)));
+    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(Vec2::new(4.0, 2.0))).layout(Layout::left_to_right(Align::Center)));
     inner.spacing_mut().item_spacing.x = 2.0;
-    if studio_icon_btn(&mut inner, StudioIcon::ZoomOut, 22.0, false, false, true, "Alejar (mín. 10%)").clicked() { *zoom = zoom_out_step_max(*zoom, max_zoom); }
-    let (lr, _) = inner.allocate_exact_size(Vec2::new(46.0, 22.0), Sense::hover());
-    inner.painter().text(lr.center(), Align2::CENTER_CENTER, format_zoom_percent(*zoom), FontId::monospace(11.0), TEXT);
-    if studio_icon_btn(&mut inner, StudioIcon::ZoomIn, 22.0, false, false, true, &max_pct).clicked() { *zoom = zoom_in_step_max(*zoom, max_zoom); }
-    let (sr, _) = inner.allocate_exact_size(Vec2::new(5.0, 16.0), Sense::hover());
+    if studio_icon_btn(&mut inner, StudioIcon::ZoomOut, 22.0, false, false, true, &min_pct).clicked() {
+        *zoom = crate::sprite_studio_canvas::clamp_zoom_bounds(*zoom / 1.25, min_zoom, max_zoom);
+    }
+    let (lr, _) = inner.allocate_exact_size(Vec2::new(50.0, 22.0), Sense::hover());
+    inner.painter().text(lr.center(), Align2::CENTER_CENTER, format_zoom_percent(*zoom), FontId::monospace(10.8), TEXT);
+    if studio_icon_btn(&mut inner, StudioIcon::ZoomIn, 22.0, false, false, true, &max_pct).clicked() {
+        *zoom = crate::sprite_studio_canvas::clamp_zoom_bounds(*zoom * 1.25, min_zoom, max_zoom);
+    }
+    let (sr, _) = inner.allocate_exact_size(Vec2::new(6.0, 16.0), Sense::hover());
     inner.painter().line_segment([sr.center_top(), sr.center_bottom()], Stroke::new(1.0_f32, BORDER));
-    if studio_tool_btn(&mut inner, Some(StudioIcon::Fit), "Encajar", 22.0, false, false, true, 70.0, "Ajustar a la vista").clicked() { *fit_requested = true; }
+    if studio_tool_btn(&mut inner, Some(StudioIcon::Fit), "Encajar", 22.0, false, false, true, 78.0, "Encajar y centrar en la vista (0 / F)").clicked() { *fit_requested = true; }
 }
 
 /// Semitransparent rounded dark pill for crisp text readability on top of any sprite pixels.

@@ -116,6 +116,7 @@ impl RustiEngine {
         };
         let (ops_slice, exprs) = (&script.ops, &script.exprs);
         let mut ops_executed = 0usize;
+        let mut loop_iters = 0usize;
 
         loop {
             if !self.pool.exists(inst_id) { self.bc_threads[bti].done = true; return; }
@@ -134,7 +135,14 @@ impl RustiEngine {
             ops_executed += 1;
 
             match op {
-                Op::Jump(target) => { self.bc_threads[bti].pc = *target; continue; }
+                Op::Jump(target) => {
+                    self.bc_threads[bti].pc = *target;
+                    if *target <= pc {
+                        loop_iters += 1;
+                        if loop_iters >= crate::vm::MAX_LOOP_ITERS_PER_TICK { return; }
+                    }
+                    continue;
+                }
                 Op::JumpIfFalse(cond, target) => {
                     let ok = self.eval_expr_bool(inst_id, exprs, *cond);
                     self.bc_threads[bti].pc = if ok { pc + 1 } else { *target };
@@ -235,6 +243,18 @@ impl RustiEngine {
                     if let Some(tpl_name) = self.templates.get(*target_idx).map(|t| t.name.clone()) { let _ = self.pool.queue_create(tpl_name, px, py); }
                 }
                 Op::DestroySelf => self.pool.queue_destroy(inst_id),
+                Op::MapSet(m, k, v) => {
+                    let mv = val_to_str(&self.eval_expr_value(inst_id, exprs, *m));
+                    let kv = val_to_str(&self.eval_expr_value(inst_id, exprs, *k));
+                    let vv = self.eval_expr_value(inst_id, exprs, *v);
+                    self.map_set(&mv, &kv, vv);
+                }
+                Op::InstanceSetVar { name, target, val } => {
+                    let nv = val_to_str(&self.eval_expr_value(inst_id, exprs, *name));
+                    let tv = self.eval_expr_value(inst_id, exprs, *target);
+                    let vv = self.eval_expr_value(inst_id, exprs, *val);
+                    self.exec_instance_set_var_val(inst_id, &tv, &nv, vv);
+                }
                 Op::RoomGoto(e) => {
                     let target = val_to_str(&self.eval_expr_value(inst_id, exprs, *e));
                     if self.goto_room(&target) { self.bc_threads[bti].done = true; return; }
@@ -247,11 +267,10 @@ impl RustiEngine {
                     let smooth = crate::vm_visuals::parse_antialiasing_flag(&raw, self.smooth_textures_runtime);
                     self.set_smooth_textures(smooth);
                 }
-                Op::FallbackBlock { block_id } => {
-                    if let Some(block) = self.templates.get(tpl_idx).and_then(|t| t.blocks.get(block_id)).cloned() {
-                        self.exec_command(inst_id, tpl_idx, &block.opcode, &block.inputs, &block.fields);
-                        if self.room_state.pending_room_goto.is_some() { self.bc_threads[bti].done = true; return; }
-                    }
+                Op::FallbackBlock { block } => {
+                    let b = Arc::clone(block);
+                    self.exec_command(inst_id, tpl_idx, &b.opcode, &b.inputs, &b.fields);
+                    if self.room_state.pending_room_goto.is_some() { self.bc_threads[bti].done = true; return; }
                 }
             }
             self.bc_threads[bti].pc = pc + 1;

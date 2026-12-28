@@ -60,6 +60,7 @@ fn make_engine(objects: Vec<SpriteDef>, events: Vec<&str>) -> RustiEngine {
         name: "TestV021b".to_string(),
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
+        extensions: Vec::new(),
         events: events.into_iter().map(|s| s.to_string()).collect(),
         sounds: Vec::new(),
         objects,

@@ -1,5 +1,5 @@
 use crate::bytecode::{
-    CompiledProgram, CompiledScript, CompiledTemplate, ExprId, ExprOp, MathOp, Op, ScriptKind, VarSlot, VarTable,
+    script_requires_fallback, CompiledProgram, CompiledScript, CompiledTemplate, ExprId, ExprOp, MathOp, Op, ScriptKind, VarSlot, VarTable,
 };
 use crate::input::normalize_key_name;
 use crate::instances::ObjectTemplate;
@@ -12,18 +12,19 @@ use std::sync::Arc;
 const MAX_EXPR_DEPTH: usize = 64;
 enum VarRef { Global(VarSlot), Local(VarSlot) }
 
-struct ScriptCompiler<'a> {
-    tpl: &'a ObjectTemplate,
+pub(super) struct ScriptCompiler<'a> {
+    pub(super) tpl: &'a ObjectTemplate,
     all_templates: &'a [ObjectTemplate],
     global_table: &'a VarTable,
     local_table: &'a mut VarTable,
-    ops: Vec<Op>,
+    pub(super) ops: Vec<Op>,
     exprs: Vec<ExprOp>,
+    loop_stack: Vec<(usize, Vec<usize>)>,
     max_warp_depth: u16,
 }
 
 impl<'a> ScriptCompiler<'a> {
-    #[inline] fn push_e(&mut self, node: ExprOp) -> ExprId {
+    #[inline] pub(super) fn push_e(&mut self, node: ExprOp) -> ExprId {
         let id = self.exprs.len() as ExprId;
         self.exprs.push(node);
         id
@@ -50,7 +51,7 @@ impl<'a> ScriptCompiler<'a> {
         }
     }
 
-    fn lit_str(&self, inputs: &HashMap<String, Value>, name: &str) -> Option<String> {
+    pub(super) fn lit_str(&self, inputs: &HashMap<String, Value>, name: &str) -> Option<String> {
         let payload = inputs.get(name)?.as_array()?.get(1)?;
         if let Some(bid) = payload.as_str() {
             let b = self.tpl.blocks.get(bid)?;
@@ -90,16 +91,16 @@ impl<'a> ScriptCompiler<'a> {
         self.lit_expr(payload, parse_str_num)
     }
 
-    #[inline] fn c_num(&mut self, ins: &HashMap<String, Value>, name: &str, def: f64, d: usize) -> ExprId {
+    #[inline] pub(super) fn c_num(&mut self, ins: &HashMap<String, Value>, name: &str, def: f64, d: usize) -> ExprId {
         if !ins.contains_key(name) { return self.push_e(ExprOp::ConstNum(def)); }
         self.c_in(ins, name, d, true)
     }
 
-    #[inline] fn c_val(&mut self, ins: &HashMap<String, Value>, name: &str, d: usize) -> ExprId { self.c_in(ins, name, d, false) }
+    #[inline] pub(super) fn c_val(&mut self, ins: &HashMap<String, Value>, name: &str, d: usize) -> ExprId { self.c_in(ins, name, d, false) }
 
     fn c_rep(&mut self, bid: &str, d: usize) -> ExprId {
-        if d > MAX_EXPR_DEPTH { return self.push_e(ExprOp::FallbackBlock(bid.to_string())); }
         let Some(b) = self.tpl.blocks.get(bid) else { return self.push_e(ExprOp::ConstNum(0.0)); };
+        if d > MAX_EXPR_DEPTH { return self.push_e(Self::fb_expr(b)); }
         let ins = &b.inputs;
         if matches!(
             b.opcode.as_str(),
@@ -134,7 +135,7 @@ impl<'a> ScriptCompiler<'a> {
                 };
                 match op {
                     Some(m) => ExprOp::Math(m, self.c_num(ins, "NUM", 0.0, d)),
-                    None => ExprOp::FallbackBlock(bid.to_string()),
+                    None => Self::fb_expr(b),
                 }
             }
             "motion_xposition" => ExprOp::XPos, "motion_yposition" => ExprOp::YPos, "motion_direction" => ExprOp::Direction,
@@ -152,9 +153,9 @@ impl<'a> ScriptCompiler<'a> {
             "looks_get_antialiasing" => ExprOp::GetAntialiasing,
             "sensing_touchingobject" => match self.lit_str(ins, "TOUCHINGOBJECTMENU") {
                 Some(t) if matches!(t.trim().to_lowercase().as_str(), "_edge_" | "edge" | "borde") => ExprOp::TouchingEdge,
-                _ => ExprOp::FallbackBlock(bid.to_string()),
+                _ => Self::fb_expr(b),
             },
-            _ => ExprOp::FallbackBlock(bid.to_string()),
+            _ => self.c_ext_rep(b, d).unwrap_or_else(|| Self::fb_expr(b)),
         };
         self.push_e(node)
     }
@@ -166,22 +167,42 @@ impl<'a> ScriptCompiler<'a> {
         while let Some(bid) = cur {
             if !active.insert(bid.clone()) { break; }
             let Some(b) = self.tpl.blocks.get(&bid) else { active.remove(&bid); break; };
-            self.c_stmt(&bid, b, warp, active);
+            self.c_stmt(b, warp, active);
             let next = b.next.clone();
             active.remove(&bid);
             cur = next;
         }
     }
 
-    fn c_stmt(&mut self, bid: &str, b: &BlockDef, warp: u16, active: &mut HashSet<String>) {
+    fn c_stmt(&mut self, b: &BlockDef, warp: u16, active: &mut HashSet<String>) {
         let ins = &b.inputs;
         match b.opcode.as_str() {
             "control_forever" => {
-                let lp = self.ops.len();
+                let lp = self.ops.len(); self.loop_stack.push((lp, Vec::new()));
                 self.c_chain(Self::sub(b, "SUBSTACK"), warp, active);
+                let (_, breaks) = self.loop_stack.pop().unwrap_or_default();
                 if warp == 0 { self.ops.push(Op::Yield); }
                 self.ops.push(Op::Jump(lp));
+                let end_pc = self.ops.len();
+                for bp in breaks { if let Op::Jump(t) = &mut self.ops[bp] { *t = end_pc; } }
             }
+            "control_while" | "control_repeat_until" => {
+                let is_until = b.opcode == "control_repeat_until";
+                let head_pc = self.ops.len();
+                let raw_c = if ins.contains_key("CONDITION") { self.c_val(ins, "CONDITION", 0) } else { self.push_e(ExprOp::ConstBool(is_until)) };
+                let cond = if is_until { self.push_e(ExprOp::Not(raw_c)) } else { raw_c };
+                let jf = self.ops.len(); self.ops.push(Op::JumpIfFalse(cond, 0));
+                self.loop_stack.push((head_pc, Vec::new()));
+                self.c_chain(Self::sub(b, "SUBSTACK"), warp, active);
+                let (_, breaks) = self.loop_stack.pop().unwrap_or_default();
+                if warp == 0 { self.ops.push(Op::Yield); }
+                self.ops.push(Op::Jump(head_pc));
+                let end_pc = self.ops.len();
+                if let Op::JumpIfFalse(_, t) = &mut self.ops[jf] { *t = end_pc; }
+                for bp in breaks { if let Op::Jump(t) = &mut self.ops[bp] { *t = end_pc; } }
+            }
+            "control_break" => if let Some((_, breaks)) = self.loop_stack.last_mut() { let jp = self.ops.len(); self.ops.push(Op::Jump(0)); breaks.push(jp); },
+            "control_continue" => if let Some(hp) = self.loop_stack.last().map(|x| x.0) { if warp == 0 { self.ops.push(Op::Yield); } self.ops.push(Op::Jump(hp)); },
             "control_repeat" => {
                 let count = self.c_num(ins, "TIMES", 0.0, 0);
                 let init_pc = self.ops.len(); self.ops.push(Op::RepeatInit { count, end_pc: 0 });
@@ -214,8 +235,7 @@ impl<'a> ScriptCompiler<'a> {
                 let opt = field_str(&b.fields, "STOP_OPTION").unwrap_or_default().to_lowercase();
                 self.ops.push(match opt.as_str() {
                     "this script" | "este programa" | "este script" => Op::StopThisScript,
-                    "other scripts in sprite" | "otros programas en el objeto" | "otros scripts" => Op::StopOtherScripts,
-                    _ => Op::StopAll,
+                    "other scripts in sprite" | "otros programas en el objeto" | "otros scripts" => Op::StopOtherScripts, _ => Op::StopAll,
                 });
             }
             "motion_setx" => { let e = self.c_num(ins, "X", 0.0, 0); self.ops.push(Op::SetX(e)); }
@@ -253,38 +273,18 @@ impl<'a> ScriptCompiler<'a> {
                 if let Some(ti) = self.lit_str(ins, "OBJECT").and_then(|o| { let t = o.trim(); self.all_templates.iter().position(|x| x.name.eq_ignore_ascii_case(t)) }) {
                     let (x, y) = (self.c_num(ins, "X", 0.0, 0), self.c_num(ins, "Y", 0.0, 0));
                     self.ops.push(Op::CreateInstanceIdx { tpl_idx: ti, x, y });
-                } else { self.ops.push(Op::FallbackBlock { block_id: bid.to_string() }); }
+                } else { self.ops.push(Self::fb_op(b)); }
             }
             "instance_destroy" => {
                 let is_self = !ins.contains_key("ID") || self.lit_str(ins, "ID").is_some_and(|s| matches!(s.trim().to_lowercase().as_str(), "" | "esta" | "self" | "_myself_"));
-                self.ops.push(if is_self { Op::DestroySelf } else { Op::FallbackBlock { block_id: bid.to_string() } });
+                self.ops.push(if is_self { Op::DestroySelf } else { Self::fb_op(b) });
             }
             "room_goto" => { let e = self.c_val(ins, "ROOM", 0); self.ops.push(Op::RoomGoto(e)); }
             "room_restart" => self.ops.push(Op::RoomRestart),
             "looks_set_antialiasing" => { let e = self.c_val(ins, "MODE", 0); self.ops.push(Op::SetAntialiasing(e)); }
-            _ => self.ops.push(Op::FallbackBlock { block_id: bid.to_string() }),
+            _ => if !self.c_ext_stmt(b) { self.ops.push(Self::fb_op(b)); },
         }
     }
-}
-
-fn script_requires_fallback(blocks: &HashMap<String, BlockDef>, start_id: &str) -> bool {
-    let (mut stack, mut seen) = (vec![start_id.to_string()], HashSet::new());
-    while let Some(bid) = stack.pop() {
-        if !seen.insert(bid.clone()) { continue; }
-        let Some(b) = blocks.get(&bid) else { continue };
-        if matches!(b.opcode.as_str(),
-            "procedures_definition" | "procedures_call" | "procedures_return" | "event_broadcast"
-                | "event_broadcast_data" | "event_broadcast_to" | "event_broadcastandwait"
-                | "event_broadcast_wait_v2" | "event_broadcast_data_wait" | "event_return"
-                | "control_for" | "control_switch" | "control_if_else_if"
-                | "control_break" | "control_continue" | "control_while" | "control_repeat_until"
-        ) { return true; }
-        if let Some(n) = &b.next { stack.push(n.clone()); }
-        for v in b.inputs.values() {
-            if let Some(id) = v.as_array().and_then(|a| a.get(1)).and_then(Value::as_str) { stack.push(id.to_string()); }
-        }
-    }
-    false
 }
 
 /// Compila todos los scripts de todas las plantillas en bytecode en < 1 ms.
@@ -328,7 +328,7 @@ pub fn compile_program(templates: &[ObjectTemplate], extra_globals: &[String], g
             let script = if script_requires_fallback(&tpl.blocks, first_id) {
                 CompiledScript { hat_id: hat_id.to_string(), first_block_id: first_id.to_string(), kind: kind.clone(), ops: Vec::new(), exprs: Vec::new(), fallback_only: true, max_warp_depth: 0 }
             } else {
-                let mut sc = ScriptCompiler { tpl, all_templates: templates, global_table: &global_table, local_table: &mut lt, ops: Vec::new(), exprs: Vec::new(), max_warp_depth: 0 };
+                let mut sc = ScriptCompiler { tpl, all_templates: templates, global_table: &global_table, local_table: &mut lt, ops: Vec::new(), exprs: Vec::new(), loop_stack: Vec::new(), max_warp_depth: 0 };
                 let mut active = HashSet::new();
                 sc.c_chain(Some(first_id), 0, &mut active);
                 CompiledScript { hat_id: hat_id.to_string(), first_block_id: first_id.to_string(), kind: kind.clone(), ops: sc.ops, exprs: sc.exprs, fallback_only: false, max_warp_depth: sc.max_warp_depth }

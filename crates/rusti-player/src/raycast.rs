@@ -204,10 +204,7 @@ pub fn collision_line(
             if !matches {
                 continue;
             }
-            let hb_other = physics::effective_hitbox_for_instance(other);
-            let hbs = physics::active_hitboxes_world(
-                other.x, other.y, other.size_pct, &hb_other, other.hitbox_enabled, &other.hitboxes,
-            );
+            let hbs = crate::physics_scale::instance_active_hitboxes_world(other);
             for (_, _, is_trigger, hw) in hbs {
                 if is_solid && is_trigger {
                     continue;

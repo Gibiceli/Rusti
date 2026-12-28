@@ -60,6 +60,7 @@ fn spawn_resolved_player(primary: PathBuf, is_release: bool, project_root: &Path
         .ok_or_else(|| "No se encontró rusti-player. Compílalo con: cargo build -p rusti-player --bin rusti-player".to_string())?;
     let child = Command::new(&exe)
         .arg(project_root)
+        .arg("--maximized")
         .spawn()
         .map_err(|e| format!("Error iniciando rusti-player: {}", e))?;
     let pid = child.id();

@@ -37,8 +37,10 @@ impl SoundTreeState {
 
         ui.separator();
         ui.horizontal(|ui| {
-            let arrow = if self.section_collapsed { "▸" } else { "▾" };
-            if ui.selectable_label(false, RichText::new(format!("{} Sonidos ({})", arrow, sounds.len())).strong()).clicked() {
+            let (ar, aresp) = ui.allocate_exact_size(egui::vec2(14.0, 18.0), egui::Sense::click());
+            draw_vec_triangle(ui.painter(), ar.center(), self.section_collapsed, ui.visuals().text_color());
+            let txt = ui.selectable_label(false, RichText::new(format!("Sonidos ({})", sounds.len())).strong());
+            if aresp.clicked() || txt.clicked() {
                 self.section_collapsed = !self.section_collapsed;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -77,8 +79,13 @@ impl SoundTreeState {
             }
             for (folder, items) in by_folder {
                 let closed = query.is_empty() && self.collapsed_folders.contains(&folder);
-                let label = format!("{} {} ({})", if closed { "▸" } else { "▾" }, folder, items.len());
-                if ui.selectable_label(false, RichText::new(label).color(Color32::from_rgb(207, 150, 207))).clicked() {
+                let clicked = ui.horizontal(|ui| {
+                    let (ar, aresp) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), egui::Sense::click());
+                    draw_vec_triangle(ui.painter(), ar.center(), closed, Color32::from_rgb(207, 150, 207));
+                    let lbl = ui.selectable_label(false, RichText::new(format!("{} ({})", folder, items.len())).color(Color32::from_rgb(207, 150, 207)));
+                    aresp.clicked() || lbl.clicked()
+                }).inner;
+                if clicked {
                     if closed {
                         self.collapsed_folders.remove(&folder);
                     } else {
@@ -98,6 +105,16 @@ impl SoundTreeState {
     }
 }
 
+fn draw_vec_triangle(painter: &egui::Painter, center: egui::Pos2, collapsed: bool, color: Color32) {
+    use egui::Pos2;
+    let pts = if collapsed {
+        vec![Pos2::new(center.x - 2.5, center.y - 4.0), Pos2::new(center.x + 3.5, center.y), Pos2::new(center.x - 2.5, center.y + 4.0)]
+    } else {
+        vec![Pos2::new(center.x - 4.0, center.y - 2.5), Pos2::new(center.x + 4.0, center.y - 2.5), Pos2::new(center.x, center.y + 3.5)]
+    };
+    painter.add(egui::Shape::convex_polygon(pts, color, Stroke::NONE));
+}
+
 fn draw_sound_row(
     ui: &mut Ui,
     sound: &SoundAsset,
@@ -113,8 +130,8 @@ fn draw_sound_row(
     } else {
         ui.visuals().text_color()
     };
-    let badge = if sound.looping { "∞" } else { "♪" };
-    let resp = ui.selectable_label(selected, RichText::new(format!("{} {}", badge, sound.key)).color(text_col).size(12.0));
+    let badge = if sound.looping { "[loop]" } else { "[sfx]" };
+    let resp = ui.selectable_label(selected, RichText::new(format!("{} {}", badge, sound.key)).color(text_col).size(11.5));
     if highlight {
         ui.painter().rect_stroke(resp.rect, Rounding::same(3.0), Stroke::new(1.0_f32, Color32::from_rgb(207, 99, 207)));
     }

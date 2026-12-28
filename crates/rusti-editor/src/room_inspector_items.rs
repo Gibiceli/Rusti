@@ -84,50 +84,116 @@ pub fn show_asset_brush_controls(ui: &mut Ui, state: &mut RoomEditorState, proje
 }
 
 pub fn show_instances_palette(ui: &mut Ui, state: &mut RoomEditorState, project: &RustiProject) {
-    let objs: Vec<(usize, String, usize)> = project
+    let objs: Vec<(usize, String, String, usize)> = project
         .objects
         .iter()
         .enumerate()
         .filter(|(_, o)| !o.is_stage)
-        .map(|(i, o)| (i, o.name.clone(), o.current_costume.min(o.costumes.len().saturating_sub(1))))
+        .map(|(i, o)| (i, o.name.clone(), o.folder.clone(), o.current_costume.min(o.costumes.len().saturating_sub(1))))
         .collect();
     if objs.is_empty() {
         ui.label(RichText::new("Sin objetos en el proyecto.").small().color(TEXT_DIM));
         return;
     }
-    if !objs.iter().any(|(_, n, _)| n.eq_ignore_ascii_case(&state.brush_object)) {
+    if !state.brush_object.is_empty() && !objs.iter().any(|(_, n, _, _)| n.eq_ignore_ascii_case(&state.brush_object)) {
         state.brush_object = objs[0].1.clone();
     }
-    ui.label(RichText::new("Objeto a colocar:").small().color(TEXT_MUTED));
-    for (oi, name, ci) in objs {
-        let sel = state.brush_object.eq_ignore_ascii_case(&name);
-        let (rr, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::click());
-        ui.painter().rect(
-            rr,
-            Rounding::same(4.0),
-            if sel { CARD_SEL_BG } else { CARD_BG },
-            Stroke::new(1.0_f32, if sel { ACCENT } else { CARD_BORDER }),
-        );
-        let thumb = egui::Rect::from_min_size(egui::Pos2::new(rr.left() + 4.0, rr.center().y - 12.0), Vec2::splat(24.0));
-        if let Some((tex, _)) = state.tex_cache.costume_texture(oi, ci) {
-            let sz = tex.size_vec2();
-            let fit = crate::sprite_studio_canvas::fit_rect_in_box(thumb, sz.x, sz.y);
-            ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)), Color32::WHITE);
-        } else {
-            ui.painter().rect_stroke(thumb.shrink(3.0), Rounding::same(2.0), Stroke::new(1.0_f32, TEXT_DIM));
-        }
-        ui.painter().text(
-            egui::Pos2::new(thumb.right() + 7.0, rr.center().y),
-            egui::Align2::LEFT_CENTER,
-            &name,
-            egui::FontId::proportional(11.5),
-            if sel { TEXT } else { TEXT_MUTED },
-        );
-        if resp.clicked() {
-            state.brush_object = name;
-        }
-        ui.add_space(2.0);
+    let mut folders: Vec<String> = Vec::new();
+    for (_, _, f, _) in &objs {
+        let key = if f.trim().is_empty() { "(Raíz)".to_string() } else { f.trim().to_string() };
+        if !folders.iter().any(|x| x.eq_ignore_ascii_case(&key)) { folders.push(key); }
     }
+    folders.sort();
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Objeto a colocar:").small().color(TEXT_MUTED));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.checkbox(&mut state.allow_overlap, "Superponer")
+                .on_hover_text("Permitir apilar objetos encima de otros en la misma capa");
+        });
+    });
+    ui.horizontal(|ui| {
+        ui.add(
+            egui::TextEdit::singleline(&mut state.brush_search)
+                .hint_text("Buscar objeto...")
+                .desired_width((ui.available_width() - 48.0).max(80.0)),
+        );
+        if ui.small_button("Ning.").on_hover_text("Deseleccionar pincel de objeto").clicked() {
+            state.brush_object.clear();
+        }
+    });
+    if folders.len() > 1 {
+        let cur_f = if state.brush_folder.is_empty() { "Todas las carpetas".to_string() } else { state.brush_folder.clone() };
+        egui::ComboBox::from_id_salt("room_inst_folder_filter")
+            .selected_text(cur_f)
+            .width(ui.available_width())
+            .show_ui(ui, |ui| {
+                if ui.selectable_label(state.brush_folder.is_empty(), "Todas las carpetas").clicked() {
+                    state.brush_folder.clear();
+                }
+                for f in &folders {
+                    if ui.selectable_label(state.brush_folder.eq_ignore_ascii_case(f), f).clicked() {
+                        state.brush_folder = f.clone();
+                    }
+                }
+            });
+    }
+    let q = state.brush_search.trim().to_ascii_lowercase();
+    let f_filter = state.brush_folder.trim().to_ascii_lowercase();
+    let filtered: Vec<_> = objs
+        .into_iter()
+        .filter(|(_, name, folder, _)| {
+            let fkey = if folder.trim().is_empty() { "(raíz)".to_string() } else { folder.trim().to_ascii_lowercase() };
+            let match_folder = f_filter.is_empty() || fkey == f_filter;
+            let match_q = q.is_empty() || name.to_ascii_lowercase().contains(&q) || fkey.contains(&q);
+            match_folder && match_q
+        })
+        .collect();
+    ui.add_space(3.0);
+    egui::ScrollArea::vertical().id_salt("room_inst_palette_scroll").max_height(210.0).auto_shrink([false, true]).show(ui, |ui| {
+        if filtered.is_empty() {
+            ui.label(RichText::new("Sin coincidencias.").small().color(TEXT_DIM));
+            return;
+        }
+        for (oi, name, folder, ci) in filtered {
+            let sel = state.brush_object.eq_ignore_ascii_case(&name);
+            let (rr, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), Sense::click());
+            ui.painter().rect(
+                rr,
+                Rounding::same(4.0),
+                if sel { CARD_SEL_BG } else { CARD_BG },
+                Stroke::new(1.0_f32, if sel { ACCENT } else { CARD_BORDER }),
+            );
+            let thumb = egui::Rect::from_min_size(egui::Pos2::new(rr.left() + 4.0, rr.center().y - 12.0), Vec2::splat(24.0));
+            if let Some((tex, _)) = state.tex_cache.costume_texture(oi, ci) {
+                let sz = tex.size_vec2();
+                let fit = crate::sprite_studio_canvas::fit_rect_in_box(thumb, sz.x, sz.y);
+                ui.painter().image(tex.id(), fit, egui::Rect::from_min_max(egui::Pos2::ZERO, egui::Pos2::new(1.0, 1.0)), Color32::WHITE);
+            } else {
+                ui.painter().rect_stroke(thumb.shrink(3.0), Rounding::same(2.0), Stroke::new(1.0_f32, TEXT_DIM));
+            }
+            ui.painter().text(
+                egui::Pos2::new(thumb.right() + 7.0, rr.center().y),
+                egui::Align2::LEFT_CENTER,
+                &name,
+                egui::FontId::proportional(11.5),
+                if sel { TEXT } else { TEXT_MUTED },
+            );
+            if !folder.trim().is_empty() {
+                ui.painter().text(
+                    egui::Pos2::new(rr.right() - 6.0, rr.center().y),
+                    egui::Align2::RIGHT_CENTER,
+                    crate::sprite_studio_theme::truncate_label(folder.trim(), 10),
+                    egui::FontId::monospace(9.0),
+                    TEXT_DIM,
+                );
+            }
+            if resp.clicked() {
+                state.brush_object = name;
+            }
+            ui.add_space(2.0);
+        }
+    });
 }
 
 pub fn show_selected_item_card(

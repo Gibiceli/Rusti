@@ -163,7 +163,11 @@ pub fn create_new_project_with_settings(
             "targetFps": 60,
             "stageWidth": w,
             "stageHeight": h,
-            "smoothTextures": smooth_textures
+            "smoothTextures": smooth_textures,
+            "vsync": false,
+            "renderScale": 1.0,
+            "antialiasingStrength": 1.0,
+            "fullscreen": false
         }
     });
     fs::write(
@@ -237,6 +241,7 @@ pub fn update_project_resolution(project_root: &Path, width: u32, height: u32) -
 }
 
 /// Actualiza `stageWidth`, `stageHeight` y `smoothTextures` en `project.rusti.json` preservando el resto.
+#[cfg(test)]
 pub fn update_project_settings(
     project_root: &Path, width: u32, height: u32, smooth_textures: bool,
 ) -> Result<(u32, u32, bool), String> {
@@ -255,6 +260,51 @@ pub fn update_project_settings(
     fs::write(&manifest_path, serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?)
         .map_err(|e| format!("Error guardando '{}': {}", manifest_path.display(), e))?;
     Ok((w, h, smooth_textures))
+}
+
+/// Persists all editable `ProjectSettings` fields in `project.rusti.json` while preserving unknown keys.
+pub fn update_project_settings_full(
+    project_root: &Path,
+    next: &rusti_player::project_types::ProjectSettings,
+) -> Result<(), String> {
+    let manifest_path = project_root.join("project.rusti.json");
+    let raw = fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("No se pudo leer '{}': {}", manifest_path.display(), e))?;
+    let mut val: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("JSON inválido en '{}': {}", manifest_path.display(), e))?;
+    let (w, h) = clamp_resolution(next.stage_width, next.stage_height);
+    let target_fps = if next.target_fps == 0 { 0 } else { next.target_fps.clamp(10, 240) };
+    let render_scale = if next.render_scale.is_finite() { next.render_scale.clamp(0.25, 1.0) } else { 1.0 };
+    let aa_strength = if next.antialiasing_strength.is_finite() { next.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
+    let root = val.as_object_mut().ok_or_else(|| "project.rusti.json debe ser un objeto".to_string())?;
+    let settings = root.entry("settings".to_string()).or_insert_with(|| json!({}));
+    let smap = settings.as_object_mut().ok_or_else(|| "settings debe ser un objeto".to_string())?;
+    smap.insert("fpsMode".to_string(), json!(next.fps_mode));
+    smap.insert("targetFps".to_string(), json!(target_fps));
+    smap.insert("stageWidth".to_string(), json!(w));
+    smap.insert("stageHeight".to_string(), json!(h));
+    smap.insert("smoothTextures".to_string(), json!(next.smooth_textures));
+    smap.insert("vsync".to_string(), json!(next.vsync));
+    smap.insert("renderScale".to_string(), json!(render_scale));
+    smap.insert("antialiasingStrength".to_string(), json!(aa_strength));
+    smap.insert("fullscreen".to_string(), json!(next.fullscreen));
+    fs::write(&manifest_path, serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Error guardando '{}': {}", manifest_path.display(), e))?;
+    Ok(())
+}
+
+/// Persists active extension IDs in `project.rusti.json["extensions"]`.
+pub fn update_project_extensions(project_root: &Path, extensions: &[String]) -> Result<(), String> {
+    let manifest_path = project_root.join("project.rusti.json");
+    let raw = fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("No se pudo leer '{}': {}", manifest_path.display(), e))?;
+    let mut val: Value = serde_json::from_str(&raw)
+        .map_err(|e| format!("JSON inválido en '{}': {}", manifest_path.display(), e))?;
+    let root = val.as_object_mut().ok_or_else(|| "project.rusti.json debe ser un objeto".to_string())?;
+    root.insert("extensions".to_string(), json!(extensions));
+    fs::write(&manifest_path, serde_json::to_string_pretty(&val).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("Error guardando '{}': {}", manifest_path.display(), e))?;
+    Ok(())
 }
 
 #[cfg(test)]

@@ -234,7 +234,8 @@ fn build_default_font() -> Arc<BitmapFont> {
         base_size: DEFAULT_CHAR_H as f32,
         line_height: DEFAULT_CHAR_H as f32 * 1.25,
         ascent: DEFAULT_CHAR_H as f32,
-        smooth: None,
+        // Built-in 8x8 bitmap font must stay crisp (GL_NEAREST) even when HD sprites use GL_LINEAR.
+        smooth: Some(false),
     })
 }
 

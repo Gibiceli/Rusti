@@ -45,7 +45,7 @@ fn make_project(objects: Vec<SpriteDef>) -> RustiProject {
         name: "InstanceTest".to_string(),
         root_path: Path::new(".").to_path_buf(),
         settings: project::ProjectSettings::default(),
-        events: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(),
         sounds: Vec::new(),
         objects,
         tilemaps: Vec::new(),

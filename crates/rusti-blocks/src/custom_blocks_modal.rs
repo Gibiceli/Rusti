@@ -1,7 +1,7 @@
 use crate::catalog::{BlockCatalog, BlockShape};
 use crate::custom_blocks::{
     self, CustomBlockAction, CustomBlockDef, CustomBlockDrag, CustomParam, ParamKind,
-    MYBLOCKS_FILL, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE, MYBLOCKS_STROKE,
+    MYBLOCKS_FILL, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE,
 };
 use crate::drag;
 use crate::reporters::{self, SlotDropTarget};
@@ -17,7 +17,7 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub enum CustomBlockModal {
-    Edit { old_name: Option<String>, def_block_id: Option<String>, name: String, params: Vec<CustomParam>, warp: bool, error: Option<String> },
+    Edit { old_name: Option<String>, def_block_id: Option<String>, name: String, params: Vec<CustomParam>, warp: bool, color: String, error: Option<String> },
     ConfirmDelete { name: String, def_block_id: String, call_count: usize },
 }
 
@@ -30,10 +30,11 @@ pub struct CustomBlocksUiState {
 
 impl CustomBlocksUiState {
     pub fn open_create(&mut self) {
-        self.modal = Some(CustomBlockModal::Edit { old_name: None, def_block_id: None, name: String::new(), params: Vec::new(), warp: false, error: None });
+        self.modal = Some(CustomBlockModal::Edit { old_name: None, def_block_id: None, name: String::new(), params: Vec::new(), warp: false, color: custom_blocks::MYBLOCKS_DEFAULT_HEX.into(), error: None });
     }
     pub fn open_edit(&mut self, def: &CustomBlockDef) {
-        self.modal = Some(CustomBlockModal::Edit { old_name: Some(def.name.clone()), def_block_id: Some(def.def_block_id.clone()), name: def.name.clone(), params: def.params.clone(), warp: def.warp, error: None });
+        let color = def.color.clone().unwrap_or_else(|| custom_blocks::MYBLOCKS_DEFAULT_HEX.into());
+        self.modal = Some(CustomBlockModal::Edit { old_name: Some(def.name.clone()), def_block_id: Some(def.def_block_id.clone()), name: def.name.clone(), params: def.params.clone(), warp: def.warp, color, error: None });
     }
     pub fn open_delete(&mut self, def: &CustomBlockDef, call_count: usize) {
         self.modal = Some(CustomBlockModal::ConfirmDelete { name: def.name.clone(), def_block_id: def.def_block_id.clone(), call_count });
@@ -56,16 +57,17 @@ pub fn show_myblocks_palette_section(
     } else {
         ui.add_space(5.0);
         let zoom = 0.84;
-        let stroke = Stroke::new(1.1_f32, MYBLOCKS_STROKE);
         let font = FontId::proportional(10.2);
         for def in custom_blocks {
             let calls = custom_blocks::count_calls(active_blocks, &def.name);
             let call_w = measure_palette_call_w(def, zoom);
+            let (bf, bs, pf, ps) = custom_blocks::colors_for_hex(def.color.as_deref());
+            let stroke = Stroke::new(1.1_f32, bs);
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
                 let (rect, resp) = ui.allocate_exact_size(Vec2::new(call_w, 26.0), Sense::click_and_drag());
                 let p = ui.painter_at(rect.expand(4.0));
-                shapes::draw_block_shape(&p, rect, BlockShape::Stack, zoom, MYBLOCKS_FILL, stroke);
+                shapes::draw_block_shape(&p, rect, BlockShape::Stack, zoom, bf, stroke);
                 paint_palette_call_preview(&p, rect, def, &font, zoom);
                 if resp.drag_started() {
                     state.dragging = Some(CustomBlockDrag::Call { def: def.clone() });
@@ -105,7 +107,7 @@ pub fn show_myblocks_palette_section(
                         let (r, resp) = ui.allocate_exact_size(Vec2::new(cw, ch), Sense::click_and_drag());
                         custom_blocks::draw_param_chip(
                             ui.painter(), r, &param.name, param.kind, 0.86,
-                            MYBLOCKS_PARAM_FILL, Stroke::new(1.0_f32, MYBLOCKS_PARAM_STROKE),
+                            pf, Stroke::new(1.0_f32, ps),
                         );
                         if resp.drag_started() {
                             state.dragging = Some(CustomBlockDrag::Param {
@@ -175,25 +177,44 @@ pub fn show_custom_block_modal(ctx: &Context, state: &mut CustomBlocksUiState, e
         .show(ctx, |ui| {
             ui.set_min_width(340.0);
             match modal {
-                CustomBlockModal::Edit { old_name, def_block_id, name, params, warp, error } => {
+                CustomBlockModal::Edit { old_name, def_block_id, name, params, warp, color, error } => {
+                    let (bf, bs, _, _) = custom_blocks::colors_for_hex(Some(color.as_str()));
                     let preview_def = CustomBlockDef {
                         def_block_id: String::new(),
                         name: if name.trim().is_empty() { "mi bloque".into() } else { name.trim().to_string() },
                         params: params.clone(),
                         warp: *warp,
+                        color: Some(color.clone()),
                     };
                     let (pw, ph) = custom_blocks::measure_def_header(&preview_def, 0.92);
                     let overhang = shapes::top_overhang(BlockShape::Hat, 0.92);
                     let (area_r, _) = ui.allocate_exact_size(Vec2::new(pw.max(280.0) + 16.0, ph + overhang + 14.0), Sense::hover());
                     ui.painter().rect_filled(area_r, Rounding::same(6.0), ui.visuals().extreme_bg_color);
                     let hdr = Rect::from_min_size(Pos2::new(area_r.min.x + 8.0, area_r.min.y + overhang + 6.0), Vec2::new(pw, ph));
-                    shapes::draw_block_shape(ui.painter(), hdr, BlockShape::Hat, 0.92, MYBLOCKS_FILL, Stroke::new(1.2_f32, MYBLOCKS_STROKE));
+                    shapes::draw_block_shape(ui.painter(), hdr, BlockShape::Hat, 0.92, bf, Stroke::new(1.2_f32, bs));
                     let mut dummy_hits = Vec::new();
                     custom_blocks::paint_def_header(ui.painter(), "", hdr, &preview_def, 0.92, &mut dummy_hits);
                     ui.add_space(6.0);
 
                     ui.label("Nombre del bloque:");
                     if ui.text_edit_singleline(name).changed() { *error = None; }
+                    ui.add_space(4.0);
+
+                    ui.label(RichText::new("Color del bloque:").strong().small());
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        for &hex in custom_blocks::MYBLOCKS_PRESET_COLORS {
+                            let c = crate::catalog::parse_hex(hex).unwrap_or(MYBLOCKS_FILL);
+                            let selected = color.eq_ignore_ascii_case(hex);
+                            let (sr, sresp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
+                            ui.painter().rect(sr, Rounding::same(4.0), c, Stroke::new(if selected { 2.2_f32 } else { 1.0_f32 }, if selected { Color32::WHITE } else { Color32::from_black_alpha(90) }));
+                            if sresp.on_hover_text(hex).clicked() { *color = hex.to_string(); }
+                        }
+                        let mut rgb = [bf.r(), bf.g(), bf.b()];
+                        if ui.color_edit_button_srgb(&mut rgb).changed() {
+                            *color = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);
+                        }
+                    });
                     ui.add_space(4.0);
 
                     ui.horizontal(|ui| {
@@ -236,9 +257,10 @@ pub fn show_custom_block_modal(ctx: &Context, state: &mut CustomBlocksUiState, e
                                         let pn = if p.name.trim().is_empty() { format!("arg{}", i + 1) } else { p.name.trim().to_string() };
                                         CustomParam { id: p.id.clone(), name: pn, kind: p.kind }
                                     }).collect();
+                                    let chosen_color = (!color.trim().is_empty()).then(|| color.trim().to_ascii_uppercase());
                                     state.pending_action = Some(match (old_name.clone(), def_block_id.clone()) {
-                                        (Some(on), Some(did)) => CustomBlockAction::Update { old_name: on, def_block_id: did, name: clean_name, params: clean_params, warp: *warp },
-                                        _ => CustomBlockAction::Create { name: clean_name, params: clean_params, warp: *warp },
+                                        (Some(on), Some(did)) => CustomBlockAction::Update { old_name: on, def_block_id: did, name: clean_name, params: clean_params, warp: *warp, color: chosen_color },
+                                        _ => CustomBlockAction::Create { name: clean_name, params: clean_params, warp: *warp, color: chosen_color },
                                     });
                                     close = true;
                                 }
@@ -271,10 +293,11 @@ pub fn draw_custom_drag_ghost(ctx: &Context, drag_item: &CustomBlockDrag, pointe
     let painter = ctx.layer_painter(LayerId::new(Order::Tooltip, Id::new("rusti_custom_block_ghost")));
     match drag_item {
         CustomBlockDrag::Call { def } => {
+            let (bf, bs, _, _) = custom_blocks::colors_for_hex(def.color.as_deref());
             let w = measure_palette_call_w(def, zoom).max(110.0 * zoom);
             let h = (28.0 * zoom).clamp(22.0, 42.0);
             let r = Rect::from_min_size(pointer_pos - Vec2::new(24.0, h * 0.5), Vec2::new(w, h));
-            shapes::draw_block_shape(&painter, r, BlockShape::Stack, zoom, MYBLOCKS_FILL.gamma_multiply(0.92), Stroke::new(1.3_f32, MYBLOCKS_STROKE));
+            shapes::draw_block_shape(&painter, r, BlockShape::Stack, zoom, bf.gamma_multiply(0.92), Stroke::new(1.3_f32, bs));
             paint_palette_call_preview(&painter, r, def, &FontId::proportional((10.8 * zoom).clamp(9.0, 16.0)), zoom);
         }
         CustomBlockDrag::Param { name, kind } => {

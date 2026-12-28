@@ -45,7 +45,7 @@ pub fn show_canvas_header(
     });
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        for cat in &catalog.categories {
+        for cat in catalog.visible_categories(&canvas.active_extensions) {
             let sample = catalog
                 .blocks_in_category(&cat.id)
                 .first()
@@ -62,6 +62,18 @@ pub fn show_canvas_header(
             if ui.add(btn).clicked() {
                 canvas.selected_category = cat.id.clone();
             }
+        }
+        let add_ext_btn = egui::Button::new(
+            egui::RichText::new("+").size(13.0).strong().color(Color32::WHITE),
+        )
+        .fill(Color32::from_rgb(56, 132, 98))
+        .rounding(Rounding::same(5.0));
+        if ui
+            .add(add_ext_btn)
+            .on_hover_text("Catálogo de Extensiones (activar o desactivar módulos extra)")
+            .clicked()
+        {
+            canvas.open_extensions_requested = true;
         }
     });
     ui.add_space(4.0);
@@ -166,7 +178,7 @@ pub fn finish_frame_interactions(
     if quick_add::show_quick_add_popup(
         ctx, &mut canvas.quick_add, catalog, blocks,
         &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id,
-        canvas.uses_rml_sprites,
+        canvas.uses_rml_sprites, &canvas.active_extensions,
     ) {
         if let Some(ref new_id) = canvas.selected_block_id {
             crate::searchable_dropdown::apply_context_defaults(new_id, blocks, &canvas.available_costumes, &canvas.available_animations);
@@ -200,7 +212,12 @@ pub fn paint_layouts(
         let Some(block) = blocks.get(&item.id) else {
             continue;
         };
-        let (fill, stroke_col) = catalog.colors_for_opcode(&block.opcode);
+        let (fill, stroke_col) = if matches!(block.opcode.as_str(), "procedures_definition" | "procedures_call" | "procedures_call_reporter") {
+            let (bf, bs, _, _) = crate::custom_blocks::colors_for_block(block);
+            (bf, bs)
+        } else {
+            catalog.colors_for_opcode(&block.opcode)
+        };
         let hdr = Rect::from_min_size(item.pos, Vec2::new(item.width, item.header_h));
         let stroke = Stroke::new(1.2_f32, stroke_col);
         let collapsible = collapse::is_collapsible(item.shape);

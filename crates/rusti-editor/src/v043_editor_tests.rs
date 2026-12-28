@@ -153,15 +153,15 @@ fn fit_hitbox_formula_apply_all_and_undo_redo_work_for_center_and_bottom_center(
 
 #[test]
 fn compute_fit_zoom_handles_32x32_and_1000x1000_within_10_to_800_percent() {
-    assert_eq!((MIN_STUDIO_ZOOM, MAX_STUDIO_ZOOM), (0.10, 8.0));
+    assert_eq!((MIN_STUDIO_ZOOM, MAX_STUDIO_ZOOM), (0.10, 32.0));
     let z_small = compute_fit_zoom(800.0, 600.0, 32.0, 32.0);
-    assert_eq!(z_small, 8.0);
+    assert!((z_small - 16.5).abs() < 0.05 && z_small <= 32.0);
     let z_large = compute_fit_zoom(800.0, 600.0, 1000.0, 1000.0);
-    assert!((z_large - 0.48).abs() < 0.01 && z_large >= 0.10 && z_large < 1.0);
+    assert!((z_large - 0.528).abs() < 0.01 && z_large >= 0.10 && z_large < 1.0);
     let z_huge = compute_fit_zoom(400.0, 300.0, 10000.0, 10000.0);
     assert_eq!(z_huge, 0.10);
     assert_eq!(clamp_studio_zoom(0.05), 0.10);
-    assert_eq!(clamp_studio_zoom(12.0), 8.0);
+    assert_eq!(clamp_studio_zoom(50.0), 32.0);
     // Ensure legacy hitbox_editor module uses the exact same clamp bounds.
     let _ = hitbox_editor::apply_magnetic_snap(0.0, 0.0, z_large, false);
 }
@@ -205,7 +205,7 @@ fn zoom_steps_order_and_theme_format_helpers_behave_safely() {
     assert_eq!(zoom_out_step(MIN_STUDIO_ZOOM), MIN_STUDIO_ZOOM);
     assert_eq!(zoom_in_step(MAX_STUDIO_ZOOM), MAX_STUDIO_ZOOM);
     assert_eq!(zoom_out_step(0.01), MIN_STUDIO_ZOOM);
-    assert_eq!(zoom_in_step(20.0), MAX_STUDIO_ZOOM);
+    assert_eq!(zoom_in_step(50.0), MAX_STUDIO_ZOOM);
     assert!((zoom_in_step(zoom_out_step(0.59)) - 0.59).abs() < 1e-4);
 
     assert_eq!(format_frame_badge(0), "0f");

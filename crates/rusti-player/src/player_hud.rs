@@ -149,14 +149,21 @@ pub fn show_bottom_hud(ctx: &egui::Context, engine: &RustiEngine) {
                         .iter()
                         .find(|s| s.is_stage)
                         .map(|st| {
+                            const MAX_VARS: usize = 6;
                             let mut pairs: Vec<(&String, &serde_json::Value)> =
                                 st.variables.iter().collect();
+                            let total = pairs.len();
                             pairs.sort_by(|a, b| a.0.cmp(b.0));
-                            pairs
+                            let mut summary = pairs
                                 .into_iter()
+                                .take(MAX_VARS)
                                 .map(|(k, v)| format!("{}: {}", k, v))
                                 .collect::<Vec<_>>()
-                                .join(" · ")
+                                .join(" · ");
+                            if total > MAX_VARS {
+                                summary.push_str(&format!(" · (+{} más)", total - MAX_VARS));
+                            }
+                            summary
                         })
                         .unwrap_or_default();
                     let cam_str = format!(
@@ -166,16 +173,15 @@ pub fn show_bottom_hud(ctx: &egui::Context, engine: &RustiEngine) {
                         engine.camera.scale * 100.0,
                         player_info
                     );
-                    if !stage_vars.is_empty() {
-                        ui.label(
-                            RichText::new(format!("{}  |  {}", stage_vars, cam_str))
-                                .monospace()
-                                .small()
-                                .color(Color32::from_rgb(255, 217, 131)),
-                        );
+                    let label_text = if !stage_vars.is_empty() {
+                        RichText::new(format!("{}  |  {}", stage_vars, cam_str))
+                            .monospace()
+                            .small()
+                            .color(Color32::from_rgb(255, 217, 131))
                     } else {
-                        ui.label(RichText::new(cam_str).monospace().small().color(text_main));
-                    }
+                        RichText::new(cam_str).monospace().small().color(text_main)
+                    };
+                    ui.add(egui::Label::new(label_text).truncate());
                 });
             });
         });

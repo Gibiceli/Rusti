@@ -143,12 +143,7 @@ pub(crate) fn field_str(fields: &HashMap<String, Value>, name: &str) -> Option<S
 }
 
 pub(crate) fn extract_field_val(val: &Value) -> Value {
-    if let Some(arr) = val.as_array() {
-        if let Some(first) = arr.first() {
-            return first.clone();
-        }
-    }
-    val.clone()
+    val.as_array().and_then(|a| a.first()).cloned().unwrap_or_else(|| val.clone())
 }
 
 pub(crate) fn val_to_f32(v: &Value, fallback: f32) -> f32 {
@@ -165,7 +160,14 @@ pub(crate) fn val_to_f32(v: &Value, fallback: f32) -> f32 {
 pub(crate) fn val_to_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
-        Value::Number(n) => n.to_string(),
+        Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                if f.is_finite() && f.fract() == 0.0 && f.abs() < 9_007_199_254_740_992.0 {
+                    return if f == 0.0 { "0".to_string() } else { format!("{:.0}", f) };
+                }
+            }
+            n.to_string()
+        }
         Value::Bool(b) => b.to_string(),
         Value::Null => String::new(),
         other => other.to_string(),
@@ -185,10 +187,18 @@ pub(crate) fn val_to_bool(v: &Value) -> bool {
     }
 }
 
-pub(crate) fn val_equals(a: &Value, b: &Value) -> bool {
-    if let (Ok(na), Ok(nb)) = (val_to_str(a).parse::<f64>(), val_to_str(b).parse::<f64>()) {
-        return (na - nb).abs() < 1e-6;
+#[inline]
+pub(crate) fn val_as_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Number(n) => n.as_f64(),
+        Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+        Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
     }
+}
+
+pub(crate) fn val_equals(a: &Value, b: &Value) -> bool {
+    if let (Some(na), Some(nb)) = (val_as_f64(a), val_as_f64(b)) { return (na - nb).abs() < 1e-6; }
     val_to_str(a).eq_ignore_ascii_case(&val_to_str(b))
 }
 
@@ -214,12 +224,8 @@ pub(crate) fn format_preview_value(v: &Value) -> Option<String> {
 }
 
 pub(crate) fn wrap_dir(mut d: f32) -> f32 {
-    while d > 180.0 {
-        d -= 360.0;
-    }
-    while d <= -180.0 {
-        d += 360.0;
-    }
+    while d > 180.0 { d -= 360.0; }
+    while d <= -180.0 { d += 360.0; }
     d
 }
 

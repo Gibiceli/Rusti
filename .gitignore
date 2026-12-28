@@ -5,5 +5,8 @@
 *.pdb
 .DS_Store
 Thumbs.db
+/projects/
+.env
+.env.*
 
 

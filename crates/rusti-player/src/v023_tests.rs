@@ -87,7 +87,7 @@ fn make_engine(objects: Vec<SpriteDef>, tilemaps: Vec<TilemapData>) -> RustiEngi
         name: "TestV023".into(),
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
-        events: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(),
         sounds: Vec::new(),
         objects,
         tilemaps,

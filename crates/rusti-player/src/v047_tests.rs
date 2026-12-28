@@ -207,7 +207,7 @@ fn solid_tiles_collision_parity_with_room_offset() {
     };
     let proj = RustiProject {
         name: "P".into(), root_path: Path::new(".").to_path_buf(), settings: ProjectSettings::default(),
-        events: Vec::new(), sounds: Vec::new(), objects: vec![sprite], tilemaps: vec![tm],
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: vec![sprite], tilemaps: vec![tm],
         rooms_order: vec!["r1".into()], initial_room: Some("r1".into()), rooms: vec![room],
     };
     let mut eng = RustiEngine::from_project(proj);

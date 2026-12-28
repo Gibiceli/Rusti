@@ -93,7 +93,7 @@ fn monotonic_ids_clean_bytecode_stop_and_sprites_mirror_on_room_load() {
     ];
     let proj = RustiProject {
         name: "Flow".into(), root_path: PathBuf::from("."), settings: ProjectSettings::default(),
-        events: Vec::new(), sounds: Vec::new(), objects: vec![stage, door, npc],
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: vec![stage, door, npc],
         tilemaps: vec![mk_tilemap("tm1", vec![1, 1, 1, 1])],
         rooms_order: vec!["sala_1".into(), "sala_2".into(), "sala_3".into()],
         initial_room: Some("sala_1".into()), rooms,
@@ -141,7 +141,7 @@ fn room_tilemap_offset_collision_and_background_batch_tiling_cap() {
     ] };
     let proj = RustiProject {
         name: "Off".into(), root_path: PathBuf::from("."), settings: ProjectSettings::default(),
-        events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: vec![tm],
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: vec![tm],
         rooms_order: vec!["off".into()], initial_room: Some("off".into()), rooms: vec![room.clone()],
     };
     let eng = RustiEngine::from_project(proj);
@@ -211,7 +211,7 @@ fn viewport_and_gui_stay_invariant_across_different_room_sizes() {
     let r_big = RoomDef { name: "sala_b".into(), width: 1600, height: 900, background_color: None, clamp_camera: false, layers: Vec::new() };
     let proj = RustiProject {
         name: "VpInv".into(), root_path: PathBuf::from("."), settings,
-        events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
         rooms_order: vec!["sala_a".into(), "sala_b".into()],
         initial_room: Some("sala_a".into()), rooms: vec![r_small, r_big],
     };
@@ -240,7 +240,7 @@ fn clamp_camera_keeps_viewport_inside_room_bounds() {
     let r = RoomDef { name: "wide".into(), width: 1280, height: 480, background_color: None, clamp_camera: true, layers: Vec::new() };
     let proj = RustiProject {
         name: "Clamp".into(), root_path: PathBuf::from("."), settings,
-        events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: Vec::new(), tilemaps: Vec::new(),
         rooms_order: vec!["wide".into()], initial_room: Some("wide".into()), rooms: vec![r],
     };
     let mut eng = RustiEngine::from_project(proj);

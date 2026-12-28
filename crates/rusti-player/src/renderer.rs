@@ -6,8 +6,9 @@ use crate::perf_stats::{pace_frame_deadline, PerfStats};
 use crate::physics::{self, HitboxShape};
 use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
 use crate::renderer_batch::SceneBatchScratch;
-use crate::renderer_batch_gl::render_scene_batched;
+use crate::renderer_batch_gl::render_scene_batched_scaled;
 use crate::renderer_primitives::StageCameraView;
+use crate::renderer_scale_gl::StageScaleGlCache;
 use crate::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use crate::renderer_surfaces::SurfaceGlCache;
 use crate::renderer_text::TextGlCache;
@@ -31,6 +32,7 @@ pub struct RustiPlayerApp {
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
     room_bg_cache: Arc<Mutex<crate::room_bg_gl::RoomBgGlCache>>,
+    scale_cache: Arc<Mutex<StageScaleGlCache>>,
     svg_cache: DynamicSvgCache,
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
@@ -49,8 +51,9 @@ pub struct RustiPlayerApp {
 impl RustiPlayerApp {
     pub fn new(mut engine: RustiEngine, initial_fps: Option<u32>, show_all_hitboxes: bool) -> Self {
         let fps_cap = match initial_fps {
-            Some(0) => FpsCap::Unlimited,
+            Some(0) => { engine.target_fps = 0; FpsCap::Unlimited }
             Some(f) => { let c = f.clamp(10, 240); engine.target_fps = c; FpsCap::Fixed(c) }
+            None if engine.target_fps == 0 => FpsCap::Unlimited,
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         let vsync = engine.project.settings.vsync;
@@ -60,7 +63,7 @@ impl RustiPlayerApp {
             FpsCap::Fixed(f) => now + Duration::from_secs_f64(1.0 / (f as f64)),
             FpsCap::Unlimited => now,
         };
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), room_bg_cache: crate::room_bg_gl::RoomBgGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), room_bg_cache: crate::room_bg_gl::RoomBgGlCache::new_shared(), scale_cache: StageScaleGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -163,8 +166,9 @@ impl RustiPlayerApp {
         if sp.is_stage || !sp.visible || (!self.show_all_hitboxes && !sp.hitbox.debug_visible && sp.hitboxes.is_empty()) { return false; }
         let show_primary = sp.hitbox.debug_visible || self.show_all_hitboxes;
         let hb_eff = physics::effective_hitbox_for_instance(sp);
-        let active = physics::active_hitboxes_world(
-            sp.x, sp.y, sp.size_pct, &hb_eff, sp.hitbox_enabled && show_primary, &sp.hitboxes,
+        let active = crate::physics_scale::active_hitboxes_world_scaled(
+            sp.x, sp.y, sp.size_pct, sp.scale_x, sp.scale_y, sp.flip_x_lr(),
+            &hb_eff, sp.hitbox_enabled && show_primary, &sp.hitboxes,
         );
         let mut drew = false;
         for (name, is_primary, is_trigger, hw) in active {
@@ -213,12 +217,46 @@ impl RustiPlayerApp {
         }
     }
     pub fn render_frame(&mut self, ctx: &egui::Context) {
-        if self.maximize_on_start && self.startup_frames < 2 {
-            if self.startup_frames == 1 { ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true)); }
-            else { ctx.request_repaint(); }
+        if self.startup_frames < 4 {
+            if self.startup_frames == 3 {
+                if self.engine.fullscreen_runtime {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                } else if self.maximize_on_start {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+            } else if self.maximize_on_start || self.engine.fullscreen_runtime {
+                ctx.request_repaint();
+            }
             self.startup_frames += 1;
         }
+        if let Some(fps) = self.engine.pending_fps_cap.take() {
+            let cap = if fps == 0 { FpsCap::Unlimited } else { FpsCap::Fixed(fps.clamp(10, 240)) };
+            self.apply_hud_action(HudAction::SetFps(cap));
+        }
+        if let Some(fs) = self.engine.pending_fullscreen.take() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(fs));
+        }
+        if let Some(v) = self.engine.pending_vsync.take() {
+            self.vsync = v;
+        }
+        if let Some(p) = self.engine.pending_perf_hud.take() {
+            self.show_perf = p;
+        }
         self.ensure_textures(ctx);
+        // Upload at most 1 pre-decoded costume image per frame (avoids frame hitches on big rooms).
+        if let Some((key, img)) = self.engine.loading_screen.take_one_preloaded_costume() {
+            if img.width > 0 && img.height > 0 {
+                let sp_smooth = crate::vm_visuals::effective_sprite_smooth(&self.engine.project, key.0, self.engine.smooth_textures_runtime);
+                let opts = if sp_smooth { egui::TextureOptions::LINEAR } else { egui::TextureOptions::NEAREST };
+                let ci = egui::ColorImage::from_rgba_unmultiplied([img.width, img.height], &img.rgba);
+                let handle = ctx.load_texture(format!("rusti_preload_{}_{}", key.0, key.1), ci, opts);
+                self.engine.set_costume_texture_metrics(key.0, key.1, img.width, img.height);
+                self.raw_images.insert(key, Arc::new(RawSpriteImage { width: img.width, height: img.height, rgba: img.rgba }));
+                self.textures.insert(key, handle);
+            }
+        }
 
         let mut pending = None;
         let mut toggle_perf = false;
@@ -299,20 +337,21 @@ impl RustiPlayerApp {
                     textures: &self.textures, raw_images: &self.raw_images,
                     gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
                 };
+                let scale_opt = Some((&self.scale_cache, self.engine.render_scale, self.engine.antialiasing_strength));
                 let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
                     let vp_sz = (self.engine.stage_w, self.engine.stage_h);
                     let rm_sz = (self.engine.room_width(), self.engine.room_height());
-                    crate::renderer_room_gl::render_room_scene_batched(
+                    crate::renderer_room_gl::render_room_scene_batched_scaled(
                         &painter, stage_rect, room, vp_sz, rm_sz, &self.engine.templates, &self.engine.tilemaps,
                         &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
                         self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                        view, gui_view, &assets, &self.room_bg_cache,
+                        view, gui_view, &assets, &self.room_bg_cache, scale_opt,
                     )
                 } else {
-                    render_scene_batched(
+                    render_scene_batched_scaled(
                         &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
                         self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                        view, gui_view, &assets,
+                        view, gui_view, &assets, scale_opt,
                     )
                 };
                 self.draw_tilemap_hitboxes(&painter, stage_center, base_scale);
@@ -321,6 +360,9 @@ impl RustiPlayerApp {
                     for &id in &order {
                         self.draw_hitbox_overlay(&painter, &self.engine.pool.items[&id], stage_center, base_scale);
                     }
+                }
+                if self.engine.loading_screen.overlay_active {
+                    draw_loading_screen_overlay(&painter, stage_rect, &self.engine.loading_screen);
                 }
                 if self.show_hud {
                     painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
@@ -343,4 +385,40 @@ impl eframe::App for RustiPlayerApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.render_frame(ctx);
     }
+}
+
+fn draw_loading_screen_overlay(
+    painter: &egui::Painter,
+    stage_rect: Rect,
+    ls: &crate::loading_screen::LoadingScreenState,
+) {
+    let bg = Color32::from_rgb(ls.bg_color[0], ls.bg_color[1], ls.bg_color[2]);
+    let bar = Color32::from_rgb(ls.bar_color[0], ls.bar_color[1], ls.bar_color[2]);
+    painter.rect_filled(stage_rect, 0.0, bg);
+    let c = stage_rect.center();
+    painter.text(
+        c - Vec2::new(0.0, 42.0), egui::Align2::CENTER_CENTER,
+        &ls.title, egui::FontId::proportional(24.0), Color32::WHITE,
+    );
+    if !ls.subtitle.is_empty() {
+        painter.text(
+            c - Vec2::new(0.0, 14.0), egui::Align2::CENTER_CENTER,
+            &ls.subtitle, egui::FontId::proportional(14.0), Color32::from_rgb(190, 200, 208),
+        );
+    }
+    let bw = (stage_rect.width() * 0.56).clamp(180.0, 520.0);
+    let track = Rect::from_center_size(c + Vec2::new(0.0, 20.0), Vec2::new(bw, 16.0));
+    painter.rect_filled(track, 6.0, Color32::from_rgba_unmultiplied(255, 255, 255, 32));
+    let frac = (ls.progress / 100.0).clamp(0.0, 1.0);
+    let fill = Rect::from_min_size(track.min, Vec2::new(track.width() * frac, track.height()));
+    if fill.width() > 1.0 { painter.rect_filled(fill, 6.0, bar); }
+    let pct_txt = if ls.status_label.is_empty() {
+        format!("{:.0}%", ls.progress)
+    } else {
+        format!("{} ({:.0}%)", ls.status_label, ls.progress)
+    };
+    painter.text(
+        c + Vec2::new(0.0, 48.0), egui::Align2::CENTER_CENTER,
+        pct_txt, egui::FontId::proportional(12.5), Color32::from_rgb(210, 218, 224),
+    );
 }

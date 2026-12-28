@@ -1,6 +1,6 @@
 use crate::catalog::BlockShape;
 use crate::custom_blocks::{
-    self, CustomBlockDef, ParamKind, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE,
+    self, CustomBlockDef, ParamKind,
 };
 use crate::inline_inputs::{self, InlineKind, InputSlotHit};
 use crate::join_controls::build_hex_rect;
@@ -55,10 +55,11 @@ pub fn paint_def_header(painter: &Painter, def_block_id: &str, hdr: Rect, def: &
     painter.text(Pos2::new(x, cy), Align2::LEFT_CENTER, &def.name, font.clone(), Color32::WHITE);
     x += g_name.size().x + gap;
     let safe_hdr = hdr.shrink2(Vec2::new(2.0 * zoom, 1.5 * zoom));
+    let (_, _, pf, ps) = custom_blocks::colors_for_hex(def.color.as_deref());
     for p in &def.params {
         let (cw, ch) = measure_param_chip(&p.name, p.kind, zoom);
         let r = Rect::from_min_size(Pos2::new(x, cy - ch * 0.5), Vec2::new(cw, ch));
-        draw_param_chip(painter, r, &p.name, p.kind, zoom, MYBLOCKS_PARAM_FILL, Stroke::new(1.0_f32, MYBLOCKS_PARAM_STROKE));
+        draw_param_chip(painter, r, &p.name, p.kind, zoom, pf, Stroke::new(1.0_f32, ps));
         let hit_r = r.intersect(safe_hdr);
         if hit_r.is_positive() {
             chip_hits.push(ParamChipHit { def_block_id: def_block_id.to_string(), rect: hit_r, name: p.name.clone(), kind: p.kind });

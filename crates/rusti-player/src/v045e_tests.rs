@@ -31,7 +31,7 @@ fn make_engine(smooth_init: bool, blocks: HashMap<String, BlockDef>, rml_smooth:
     RustiEngine::from_project(RustiProject {
         name: "AA".into(), root_path: PathBuf::from("."),
         settings: ProjectSettings { smooth_textures: smooth_init, ..Default::default() },
-        events: Vec::new(), sounds: Vec::new(), objects: vec![obj], tilemaps: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(), objects: vec![obj], tilemaps: Vec::new(),
         rooms_order: Vec::new(), initial_room: None, rooms: Vec::new(),
     })
 }

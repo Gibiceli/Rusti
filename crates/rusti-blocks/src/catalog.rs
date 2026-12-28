@@ -26,6 +26,8 @@ pub struct CategoryDef {
     pub color: String,
     #[serde(rename = "colorSecondary")]
     pub color_secondary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,6 +61,8 @@ pub struct BlockSpec {
     pub inputs: Vec<InputSpec>,
     #[serde(default)]
     pub hidden: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extension: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,10 +125,50 @@ impl BlockCatalog {
         )
     }
 
+    pub fn is_extension_active(ext: Option<&str>, active_extensions: &[String]) -> bool {
+        match ext {
+            None => true,
+            Some(id) => active_extensions.iter().any(|a| a.eq_ignore_ascii_case(id)),
+        }
+    }
+
+    pub fn visible_categories(&self, active_extensions: &[String]) -> Vec<&CategoryDef> {
+        self.categories
+            .iter()
+            .filter(|c| Self::is_extension_active(c.extension.as_deref(), active_extensions))
+            .collect()
+    }
+
+    pub fn is_block_visible_for_extensions(&self, spec: &BlockSpec, active_extensions: &[String]) -> bool {
+        if spec.hidden {
+            return false;
+        }
+        if !Self::is_extension_active(spec.extension.as_deref(), active_extensions) {
+            return false;
+        }
+        if let Some(cat) = self.categories.iter().find(|c| c.id == spec.category) {
+            if !Self::is_extension_active(cat.extension.as_deref(), active_extensions) {
+                return false;
+            }
+        }
+        true
+    }
+
     pub fn blocks_in_category(&self, category_id: &str) -> Vec<&BlockSpec> {
         self.blocks
             .iter()
             .filter(|b| b.category == category_id && !b.hidden)
+            .collect()
+    }
+
+    pub fn blocks_in_category_for_extensions(
+        &self,
+        category_id: &str,
+        active_extensions: &[String],
+    ) -> Vec<&BlockSpec> {
+        self.blocks
+            .iter()
+            .filter(|b| b.category == category_id && self.is_block_visible_for_extensions(b, active_extensions))
             .collect()
     }
 }

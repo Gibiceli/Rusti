@@ -1,16 +1,18 @@
 //! Central interactive room canvas with 1:1 `rusti-player` coordinate & depth parity.
 
 use crate::room_canvas_draw::{
-    draw_camera_viewport_guide, draw_invisible_marker, draw_room_grid, hit_test_active_layer,
-    paint_background_layer,
+    draw_camera_viewport_guide, draw_invisible_marker, draw_room_grid, draw_snap_cell_highlight,
+    hit_test_active_layer, is_placement_occupied, paint_background_layer,
 };
 use crate::room_editor::{RoomEditorState, RoomTool};
 use crate::room_io::layer_indices_back_to_front;
 use crate::room_render_ui::{
     invisible_instance_rect, paint_textured_quad, quad_bounding_rect, resolve_asset_visual,
-    resolve_instance_visual, screen_to_world, snap_world, world_to_screen,
+    resolve_instance_visual, screen_to_world, snap_world, snap_world_cell, world_to_screen,
 };
-use crate::sprite_studio_canvas::{clamp_studio_zoom, compute_fit_zoom};
+use crate::sprite_studio_canvas::{
+    clamp_zoom_bounds, compute_fit_zoom_bounds, MAX_ROOM_ZOOM, MIN_ROOM_ZOOM,
+};
 use crate::sprite_studio_theme::{
     canvas_frame, draw_canvas_pill, ACCENT, AMBER, BG_CANVAS, TEAL, TEXT_MUTED,
 };
@@ -48,8 +50,8 @@ pub fn show_room_canvas(
     let mut out = RoomCanvasOutcome::default();
     egui::CentralPanel::default().frame(canvas_frame()).show_inside(ui, |ui| {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size().max(Vec2::splat(64.0)), Sense::click_and_drag());
-        if state.fit_requested {
-            state.zoom = compute_fit_zoom(rect.width(), rect.height(), room.width as f32, room.height as f32);
+        if state.fit_requested && rect.width() > 32.0 && rect.height() > 32.0 {
+            state.zoom = compute_fit_zoom_bounds(rect.width(), rect.height(), room.width as f32, room.height as f32, MIN_ROOM_ZOOM, MAX_ROOM_ZOOM);
             state.pan = Vec2::ZERO;
             state.fit_requested = false;
         }
@@ -76,7 +78,7 @@ pub fn show_room_canvas(
                 let ptr = ui.ctx().pointer_hover_pos().unwrap_or(center);
                 let (wx, wy) = screen_to_world(ptr, center, state.pan, state.zoom);
                 let factor = if scroll > 0.0 { 1.10 } else { 1.0 / 1.10 };
-                state.zoom = clamp_studio_zoom(state.zoom * factor);
+                state.zoom = clamp_zoom_bounds(state.zoom * factor, MIN_ROOM_ZOOM, MAX_ROOM_ZOOM);
                 let after = world_to_screen(wx, wy, center, state.pan, state.zoom);
                 state.pan += ptr - after;
             }
@@ -94,7 +96,13 @@ pub fn show_room_canvas(
 
         let ptr = ui.ctx().pointer_hover_pos().filter(|p| rect.contains(*p));
         let cursor_raw_w = ptr.map(|p| screen_to_world(p, center, state.pan, state.zoom));
-        let cursor_w = cursor_raw_w.map(|(wx, wy)| (snap_world(wx, state.grid_step, state.snap_enabled), snap_world(wy, state.grid_step, state.snap_enabled)));
+        let cursor_w = cursor_raw_w.map(|(wx, wy)| {
+            if state.tool == RoomTool::Place {
+                (snap_world_cell(wx, state.grid_step, state.snap_enabled), snap_world_cell(wy, state.grid_step, state.snap_enabled))
+            } else {
+                (snap_world(wx, state.grid_step, state.snap_enabled), snap_world(wy, state.grid_step, state.snap_enabled))
+            }
+        });
 
         let active_tm_meta = room.layers.get(state.selected_layer).and_then(|l| match &l.kind {
             RoomLayerKind::Tilemap { tilemap, offset_x, offset_y } => {
@@ -149,7 +157,7 @@ pub fn show_room_canvas(
             if let Some((ti, ox, oy)) = active_tm_meta {
                 draw_active_tilemap_grid(&painter, &tilemaps[ti], ox, oy, center, state.pan, state.zoom);
             } else {
-                draw_room_grid(&painter, room_rect, room.width as f32, room.height as f32, center, state.pan, state.zoom, state.grid_step);
+                draw_room_grid(&painter, room_rect, rect, room.width as f32, room.height as f32, center, state.pan, state.zoom, state.grid_step);
             }
         }
         painter.rect_stroke(room_rect, Rounding::ZERO, Stroke::new(1.5_f32, Color32::from_rgb(90, 108, 134)));
@@ -161,14 +169,34 @@ pub fn show_room_canvas(
             }
         }
 
+        let mut hover_occupied = false;
         let active_is_placeable = room.layers.get(state.selected_layer).is_some_and(|l| matches!(l.kind, RoomLayerKind::Instances { .. } | RoomLayerKind::Assets { .. }));
         if state.tool == RoomTool::Place && active_is_placeable && !state.brush_object.is_empty() && !state.panning && !space {
             if let Some((gx, gy)) = cursor_w {
+                let cand_rect = match room.layers[state.selected_layer].kind {
+                    RoomLayerKind::Instances { .. } => {
+                        let g = RoomInstanceDef { object: state.brush_object.clone(), x: gx, y: gy, scale_x: None, scale_y: None, rotation: None, visible: Some(true) };
+                        resolve_instance_visual(&g, project, &state.tex_cache, center, state.pan, state.zoom)
+                            .map(|(_, q, _)| quad_bounding_rect(q))
+                            .or_else(|| Some(invisible_instance_rect(&g, center, state.pan, state.zoom)))
+                    }
+                    RoomLayerKind::Assets { .. } => {
+                        let cat = (!state.brush_category.is_empty()).then(|| state.brush_category.clone());
+                        let g = RoomAssetStamp { object: state.brush_object.clone(), category: cat, frame: Some(state.brush_frame), x: gx, y: gy, scale_x: state.brush_scale_x, scale_y: state.brush_scale_y, rotation: state.brush_rotation, alpha: state.brush_alpha, flip_x: state.brush_flip_x, flip_y: state.brush_flip_y };
+                        resolve_asset_visual(&g, templates, &state.tex_cache, center, state.pan, state.zoom).map(|(_, q, _)| quad_bounding_rect(q))
+                    }
+                    _ => None,
+                };
+                hover_occupied = !state.allow_overlap && is_placement_occupied(room, state.selected_layer, gx, gy, cand_rect, project, templates, &state.tex_cache, center, state.pan, state.zoom);
+                if state.snap_enabled {
+                    draw_snap_cell_highlight(&painter, gx, gy, state.grid_step, hover_occupied, center, state.pan, state.zoom);
+                }
+                let ghost_a = if hover_occupied { 0.22 } else { 0.45 };
                 match room.layers[state.selected_layer].kind {
                     RoomLayerKind::Instances { .. } => {
                         let ghost = RoomInstanceDef { object: state.brush_object.clone(), x: gx, y: gy, scale_x: None, scale_y: None, rotation: None, visible: Some(true) };
                         if let Some((tid, quad, _)) = resolve_instance_visual(&ghost, project, &state.tex_cache, center, state.pan, state.zoom) {
-                            paint_textured_quad(&painter, tid, quad, 0.45);
+                            paint_textured_quad(&painter, tid, quad, ghost_a);
                         } else { draw_invisible_marker(&painter, invisible_instance_rect(&ghost, center, state.pan, state.zoom), &ghost.object, false, true); }
                     }
                     RoomLayerKind::Assets { .. } => {
@@ -176,7 +204,7 @@ pub fn show_room_canvas(
                         let ghost = RoomAssetStamp {
                             object: state.brush_object.clone(), category: cat, frame: Some(state.brush_frame),
                             x: gx, y: gy, scale_x: state.brush_scale_x, scale_y: state.brush_scale_y,
-                            rotation: state.brush_rotation, alpha: (state.brush_alpha * 0.5).clamp(0.1, 0.6),
+                            rotation: state.brush_rotation, alpha: (state.brush_alpha * ghost_a).clamp(0.1, 0.6),
                             flip_x: state.brush_flip_x, flip_y: state.brush_flip_y,
                         };
                         if let Some((tid, quad, alpha)) = resolve_asset_visual(&ghost, templates, &state.tex_cache, center, state.pan, state.zoom) {
@@ -184,6 +212,9 @@ pub fn show_room_canvas(
                         }
                     }
                     _ => {}
+                }
+                if hover_occupied {
+                    draw_canvas_pill(&painter, world_to_screen(gx, gy, center, state.pan, state.zoom) + Vec2::new(0.0, -20.0), Align2::CENTER_BOTTOM, "Ocupado", Color32::from_rgb(252, 165, 165), 10.0);
                 }
             }
         }
@@ -199,57 +230,68 @@ pub fn show_room_canvas(
                 if tout.commit { out.tilemap_commit = true; }
                 if tout.before_tilemap.is_some() { out.before_tilemap = tout.before_tilemap; }
             }
-        } else if !active_is_tilemap_layer && !state.panning && !space && resp.hovered() {
-            let pressed = ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Primary));
+        } else if !active_is_tilemap_layer && !state.panning && !space {
+            let pressed = resp.hovered() && ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Primary));
+            let primary_down = ui.ctx().input(|i| i.pointer.button_down(PointerButton::Primary));
             let released = ui.ctx().input(|i| i.pointer.button_released(PointerButton::Primary));
+            let shift_held = ui.ctx().input(|i| i.modifiers.shift);
+            if state.paint_stroke_active && !primary_down {
+                state.paint_stroke_active = false;
+                if let Some((_, before)) = state.pending_before.take() {
+                    if before != *room { out.before_room = Some(before); out.changed = true; out.commit = true; }
+                }
+            }
             match state.tool {
-                RoomTool::Place if pressed => {
+                RoomTool::Place if pressed || (resp.hovered() && shift_held && primary_down) => {
                     if let (Some((wx, wy)), Some(layer)) = (cursor_w, room.layers.get(state.selected_layer)) {
-                        if !state.brush_object.is_empty() {
-                            match &layer.kind {
-                                RoomLayerKind::Instances { .. } => {
-                                    out.before_room = Some(room.clone());
-                                    if let RoomLayerKind::Instances { items } = &mut room.layers[state.selected_layer].kind {
-                                        items.push(RoomInstanceDef { object: state.brush_object.clone(), x: wx, y: wy, scale_x: None, scale_y: None, rotation: None, visible: None });
-                                        state.selected_item = Some(items.len() - 1);
-                                        out.changed = true; out.commit = true;
-                                    }
+                        if state.brush_object.is_empty() {
+                            if pressed { out.status = Some("Elige un objeto en el panel derecho para colocar".into()); }
+                        } else if hover_occupied {
+                            if pressed { out.status = Some("Ya hay un objeto en esa posición (activa 'Superponer' si quieres apilar)".into()); }
+                        } else if matches!(layer.kind, RoomLayerKind::Instances { .. } | RoomLayerKind::Assets { .. }) {
+                            if !state.paint_stroke_active {
+                                state.pending_before = Some((room.name.clone(), room.clone()));
+                                state.paint_stroke_active = true;
+                            }
+                            match &mut room.layers[state.selected_layer].kind {
+                                RoomLayerKind::Instances { items } => {
+                                    items.push(RoomInstanceDef { object: state.brush_object.clone(), x: wx, y: wy, scale_x: None, scale_y: None, rotation: None, visible: None });
+                                    state.selected_item = Some(items.len() - 1);
+                                    out.changed = true;
                                 }
-                                RoomLayerKind::Assets { .. } => {
-                                    out.before_room = Some(room.clone());
+                                RoomLayerKind::Assets { items } => {
                                     let cat = (!state.brush_category.is_empty()).then(|| state.brush_category.clone());
-                                    if let RoomLayerKind::Assets { items } = &mut room.layers[state.selected_layer].kind {
-                                        items.push(RoomAssetStamp {
-                                            object: state.brush_object.clone(), category: cat, frame: Some(state.brush_frame),
-                                            x: wx, y: wy, scale_x: state.brush_scale_x, scale_y: state.brush_scale_y,
-                                            rotation: state.brush_rotation, alpha: state.brush_alpha,
-                                            flip_x: state.brush_flip_x, flip_y: state.brush_flip_y,
-                                        });
-                                        state.selected_item = Some(items.len() - 1);
-                                        out.changed = true; out.commit = true;
-                                    }
+                                    items.push(RoomAssetStamp {
+                                        object: state.brush_object.clone(), category: cat, frame: Some(state.brush_frame),
+                                        x: wx, y: wy, scale_x: state.brush_scale_x, scale_y: state.brush_scale_y,
+                                        rotation: state.brush_rotation, alpha: state.brush_alpha,
+                                        flip_x: state.brush_flip_x, flip_y: state.brush_flip_y,
+                                    });
+                                    state.selected_item = Some(items.len() - 1);
+                                    out.changed = true;
                                 }
                                 _ => {}
                             }
-                        } else {
-                            out.status = Some("Elige un objeto en el panel derecho para colocar".into());
                         }
                     }
                 }
-                RoomTool::Erase if pressed => {
+                RoomTool::Erase if pressed || (resp.hovered() && shift_held && primary_down) => {
                     if let Some(p) = ptr {
                         if let Some(ii) = hit_test_active_layer(p, room, state.selected_layer, project, templates, &state.tex_cache, center, state.pan, state.zoom) {
-                            out.before_room = Some(room.clone());
+                            if !state.paint_stroke_active {
+                                state.pending_before = Some((room.name.clone(), room.clone()));
+                                state.paint_stroke_active = true;
+                            }
                             match &mut room.layers[state.selected_layer].kind {
                                 RoomLayerKind::Instances { items } => { items.remove(ii); }
                                 RoomLayerKind::Assets { items } => { items.remove(ii); }
                                 _ => {}
                             }
-                            state.selected_item = None; out.changed = true; out.commit = true;
+                            state.selected_item = None; out.changed = true;
                         }
                     }
                 }
-                RoomTool::Select => {
+                RoomTool::Select if resp.hovered() || released => {
                     if pressed {
                         if let Some(p) = ptr {
                             let hit = hit_test_active_layer(p, room, state.selected_layer, project, templates, &state.tex_cache, center, state.pan, state.zoom);
@@ -307,8 +349,8 @@ pub fn show_room_canvas(
             format!("({}, {}) · Tile #{} · {} · B/E/F/U/I · H/V/R · G Rejilla", cc, rr, state.tilemap.brush.tile_id, tilemaps[ti].name)
         } else {
             match cursor_w {
-                Some((x, y)) => format!("({:.0}, {:.0}) · Capa: {} · V/B/E · G Rejilla · S Imán · Espacio+Arrastrar", x, y, layer_name),
-                None => format!("Capa: {} · V/B/E · G Rejilla · S Imán · Rueda Zoom", layer_name),
+                Some((x, y)) => format!("({:.0}, {:.0}) · Capa: {} · V/B/E · Shift+arrastrar: pintar · G Rejilla · S Imán · F Encajar", x, y, layer_name),
+                None => format!("Capa: {} · V/B/E · Shift+arrastrar: pintar · G Rejilla · S Imán · F Encajar", layer_name),
             }
         };
         draw_canvas_pill(&painter, Pos2::new(rect.center().x, rect.bottom() - 10.0), Align2::CENTER_BOTTOM, &coord_txt, TEXT_MUTED, 10.5);

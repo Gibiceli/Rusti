@@ -1,7 +1,8 @@
 use crate::nodes_io;
 use crate::object_io::find_object_dir;
-use crate::project_create::update_project_settings;
+use crate::project_create::{update_project_extensions, update_project_settings_full};
 use rusti_player::project::{BlockDef, CostumeRef, SpriteDef};
+use rusti_player::project_types::ProjectSettings;
 use rusti_player::{NodeDef, NodeKind};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -13,14 +14,21 @@ use std::path::Path;
 pub struct ProjectDirtyState {
     pub dirty: bool,
     pub dirty_objects: HashSet<String>,
+    pub dirty_rooms: HashSet<String>,
     pub dirty_scripts: HashMap<(String, String), (HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>)>,
-    pub dirty_settings: Option<(u32, u32, bool)>,
+    pub dirty_settings: Option<ProjectSettings>,
+    pub dirty_extensions: Option<Vec<String>>,
 }
 
 impl ProjectDirtyState {
     pub fn mark_object_dirty(&mut self, obj_name: &str) {
         self.dirty = true;
         self.dirty_objects.insert(obj_name.to_string());
+    }
+
+    pub fn mark_room_dirty(&mut self, room_name: &str) {
+        self.dirty = true;
+        self.dirty_rooms.insert(room_name.to_string());
     }
 
     pub fn mark_script_dirty(
@@ -45,9 +53,14 @@ impl ProjectDirtyState {
         self.dirty_scripts.get(&(obj_name.to_string(), rel_file.to_string()))
     }
 
-    pub fn mark_settings_dirty(&mut self, width: u32, height: u32, smooth_textures: bool) {
+    pub fn mark_settings_dirty(&mut self, settings: ProjectSettings) {
         self.dirty = true;
-        self.dirty_settings = Some((width, height, smooth_textures));
+        self.dirty_settings = Some(settings);
+    }
+
+    pub fn mark_extensions_dirty(&mut self, extensions: Vec<String>) {
+        self.dirty = true;
+        self.dirty_extensions = Some(extensions);
     }
 
     /// Writes all pending JSON and `.rml` edits into `dest_root` without clearing dirty flags.
@@ -60,8 +73,11 @@ impl ProjectDirtyState {
         for ((obj_name, rel_file), (blocks, positions)) in &self.dirty_scripts {
             nodes_io::save_script_with_positions(dest_root, obj_name, rel_file, blocks, positions)?;
         }
-        if let Some((w, h, smooth)) = self.dirty_settings {
-            update_project_settings(dest_root, w, h, smooth)?;
+        if let Some(ref settings) = self.dirty_settings {
+            update_project_settings_full(dest_root, settings)?;
+        }
+        if let Some(ref exts) = self.dirty_extensions {
+            update_project_extensions(dest_root, exts)?;
         }
         Ok(())
     }
@@ -89,8 +105,10 @@ impl ProjectDirtyState {
     pub fn clear_and_cleanup(&mut self) {
         self.dirty = false;
         self.dirty_objects.clear();
+        self.dirty_rooms.clear();
         self.dirty_scripts.clear();
         self.dirty_settings = None;
+        self.dirty_extensions = None;
     }
 }
 

@@ -83,14 +83,33 @@ impl HitboxEditorState {
         }
         let (ww, wh, px, py) = compute_sprite_world_metrics(obj, tex);
 
+        if let Some((dx, dy)) = crate::hitbox_presets::read_nudge_delta(ui.ctx()) {
+            if obj.hitbox.shape != "none" {
+                obj.hitbox.offset_x = round_half(obj.hitbox.offset_x + dx);
+                obj.hitbox.offset_y = round_half(obj.hitbox.offset_y + dy);
+                res.changed = true;
+                res.committed = true;
+            }
+        }
         ui.horizontal(|ui| {
             ui.strong(format!("Hitbox · {} / {}", obj.name, node_name));
             ui.separator();
             ui.label(RichText::new(format!("Forma: {}", obj.hitbox.shape)).small().color(ACCENT_SAGE));
-            if ui.button("Ajustar al sprite").on_hover_text("Auto-fit al tamaño real del disfraz con offset (0, 0)").clicked() {
+            if ui.button("Ajustar").on_hover_text("Auto-fit al tamaño real del disfraz").clicked() {
                 auto_fit_hitbox(obj, ww, wh);
-                res.changed = true;
-                res.committed = true;
+                res.changed = true; res.committed = true;
+            }
+            if ui.small_button("Pies").on_hover_text("Franja inferior para suelo").clicked() {
+                let (w, h, ox, oy) = crate::hitbox_presets::preset_rect(crate::hitbox_presets::HitboxPreset::Feet, ww, wh, px, py);
+                if obj.hitbox.shape == "none" { obj.hitbox.shape = "box".into(); }
+                obj.hitbox.width = w; obj.hitbox.height = h; obj.hitbox.offset_x = ox; obj.hitbox.offset_y = oy;
+                res.changed = true; res.committed = true;
+            }
+            if ui.small_button("Cuerpo").on_hover_text("80% ancho × 92% alto").clicked() {
+                let (w, h, ox, oy) = crate::hitbox_presets::preset_rect(crate::hitbox_presets::HitboxPreset::Body80, ww, wh, px, py);
+                if obj.hitbox.shape == "none" { obj.hitbox.shape = "box".into(); }
+                obj.hitbox.width = w; obj.hitbox.height = h; obj.hitbox.offset_x = ox; obj.hitbox.offset_y = oy;
+                res.changed = true; res.committed = true;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("Encajar").clicked() { self.fit_requested = true; }
@@ -140,7 +159,7 @@ impl HitboxEditorState {
             self.interact_and_paint_hitbox(ui, &painter, rect, &resp, origin, obj, &mut res);
         }
         painter.rect_stroke(rect, Rounding::same(6.0), Stroke::new(1.2_f32, ui.visuals().widgets.noninteractive.bg_stroke.color));
-        ui.label(RichText::new("Rueda: zoom (10%–800%) · Clic central/derecho: pan · Arrastra interior (imán a ejes, Alt desactiva) o asas").small().weak());
+        ui.label(RichText::new("Rueda: zoom (10%–3200%) · Clic central/derecho: pan · Arrastra interior (imán, Alt libre) o asas · Flechas: mover").small().weak());
         res
     }
 
@@ -331,8 +350,8 @@ mod tests {
         obj.hitbox.shape = "none".into();
         auto_fit_hitbox(&mut obj, 64.0, 48.0);
         assert_eq!((obj.hitbox.shape.as_str(), obj.hitbox.width, obj.hitbox.height, obj.hitbox.offset_x, obj.hitbox.offset_y), ("box", 64.0, 48.0, 0.0, 0.0));
-        assert_eq!((crate::sprite_studio_canvas::MIN_STUDIO_ZOOM, crate::sprite_studio_canvas::MAX_STUDIO_ZOOM), (0.10, 8.0));
+        assert_eq!((crate::sprite_studio_canvas::MIN_STUDIO_ZOOM, crate::sprite_studio_canvas::MAX_STUDIO_ZOOM), (0.10, 32.0));
         assert_eq!(clamp_studio_zoom(0.01), 0.10);
-        assert_eq!(clamp_studio_zoom(20.0), 8.0);
+        assert_eq!(clamp_studio_zoom(50.0), 32.0);
     }
 }

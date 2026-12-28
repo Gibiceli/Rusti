@@ -82,40 +82,25 @@ impl Instance {
         inst
     }
 
-    pub fn add_tag(&mut self, tag: &str) {
-        let t = tag.trim();
-        if !t.is_empty() && !self.has_tag(t) { self.tags.push(t.to_string()); }
-    }
-
-    pub fn remove_tag(&mut self, tag: &str) {
-        let t = tag.trim();
-        self.tags.retain(|s| !s.eq_ignore_ascii_case(t));
-    }
-
-    pub fn has_tag(&self, tag: &str) -> bool {
-        let t = tag.trim();
-        !t.is_empty() && self.tags.iter().any(|s| s.eq_ignore_ascii_case(t))
-    }
+    pub fn add_tag(&mut self, tag: &str) { let t = tag.trim(); if !t.is_empty() && !self.has_tag(t) { self.tags.push(t.to_string()); } }
+    pub fn remove_tag(&mut self, tag: &str) { let t = tag.trim(); self.tags.retain(|s| !s.eq_ignore_ascii_case(t)); }
+    pub fn has_tag(&self, tag: &str) -> bool { let t = tag.trim(); !t.is_empty() && self.tags.iter().any(|s| s.eq_ignore_ascii_case(t)) }
+    #[inline]
+    pub fn flip_x_lr(&self) -> bool { self.rotation_style == "left-right" && self.direction < 0.0 }
 }
-
 #[derive(Debug, Clone)]
 pub enum DeferredOp {
-    Create {
-        id: u64,
-        template_name: String,
-        x: f32,
-        y: f32,
-    },
-    Destroy {
-        id: u64,
-    },
+    Create { id: u64, template_name: String, x: f32, y: f32 },
+    Destroy { id: u64 },
 }
 
 #[derive(Debug, Clone)]
 pub struct InstancePool {
     pub items: HashMap<u64, Instance>,
+    by_template: HashMap<usize, Vec<u64>>,
     next_id: u64,
     pub deferred: Vec<DeferredOp>,
+    pub pending_init: HashMap<u64, Vec<(bool, String, Value)>>,
     pub last_created_id: u64,
 }
 
@@ -127,26 +112,36 @@ impl Default for InstancePool {
 
 impl InstancePool {
     pub fn new() -> Self {
-        Self {
-            items: HashMap::new(),
-            next_id: 1,
-            deferred: Vec::new(),
-            last_created_id: 0,
-        }
+        Self { items: HashMap::new(), by_template: HashMap::new(), next_id: 1, deferred: Vec::new(), pending_init: HashMap::new(), last_created_id: 0 }
     }
 
     pub fn clear(&mut self) {
-        self.items.clear();
-        self.next_id = 1;
-        self.deferred.clear();
-        self.last_created_id = 0;
+        self.items.clear(); self.by_template.clear(); self.next_id = 1; self.deferred.clear(); self.pending_init.clear(); self.last_created_id = 0;
     }
 
     /// Clears active instances and deferred ops while keeping `next_id` monotonic across room changes.
     pub fn clear_keep_ids(&mut self) {
-        self.items.clear();
-        self.deferred.clear();
-        self.last_created_id = 0;
+        self.items.clear(); self.by_template.clear(); self.deferred.clear(); self.pending_init.clear(); self.last_created_id = 0;
+    }
+
+    #[inline]
+    fn track_template(&mut self, tpl_idx: usize, id: u64) {
+        let bucket = self.by_template.entry(tpl_idx).or_default();
+        if let Err(pos) = bucket.binary_search(&id) { bucket.insert(pos, id); }
+    }
+
+    #[inline]
+    pub fn remove(&mut self, id: u64) -> Option<Instance> {
+        let inst = self.items.remove(&id)?;
+        if let Some(bucket) = self.by_template.get_mut(&inst.template_idx) {
+            if let Ok(pos) = bucket.binary_search(&id) { bucket.remove(pos); }
+        }
+        Some(inst)
+    }
+
+    #[inline]
+    pub fn live_ids_by_template(&self, tpl_idx: usize) -> &[u64] {
+        self.by_template.get(&tpl_idx).map(Vec::as_slice).unwrap_or(&[])
     }
 
     pub fn alloc_id(&mut self) -> u64 {
@@ -158,12 +153,20 @@ impl InstancePool {
     pub fn spawn_immediate(&mut self, tpl: &ObjectTemplate, x: f32, y: f32) -> u64 {
         let id = self.alloc_id();
         self.items.insert(id, Instance::from_template(id, tpl, x, y));
+        self.track_template(tpl.template_idx, id);
         self.last_created_id = id;
         id
     }
 
     pub fn insert_reserved(&mut self, id: u64, tpl: &ObjectTemplate, x: f32, y: f32) {
-        self.items.insert(id, Instance::from_template(id, tpl, x, y));
+        if let Some(prev) = self.items.insert(id, Instance::from_template(id, tpl, x, y)) {
+            if prev.template_idx != tpl.template_idx {
+                if let Some(b) = self.by_template.get_mut(&prev.template_idx) {
+                    if let Ok(p) = b.binary_search(&id) { b.remove(p); }
+                }
+            }
+        }
+        self.track_template(tpl.template_idx, id);
     }
 
     pub fn queue_create(&mut self, template_name: String, x: f32, y: f32) -> u64 {

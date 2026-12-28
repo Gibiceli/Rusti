@@ -203,6 +203,19 @@ impl RustiProject {
         }
         settings.stage_width = settings.stage_width.clamp(160, 4096);
         settings.stage_height = settings.stage_height.clamp(160, 4096);
+        settings.target_fps = if settings.target_fps == 0 { 0 } else { settings.target_fps.clamp(10, 240) };
+        settings.render_scale = if settings.render_scale.is_finite() { settings.render_scale.clamp(0.25, 1.0) } else { 1.0 };
+        settings.antialiasing_strength = if settings.antialiasing_strength.is_finite() { settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
+        let extensions: Vec<String> = manifest
+            .get("extensions")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default();
         let events: Vec<String> = manifest
             .get("events")
             .and_then(|v| v.as_array())
@@ -297,6 +310,6 @@ impl RustiProject {
             .filter(|s| !s.is_empty());
         let rooms = crate::rooms::load_rooms_from_folder(&root_path, &rooms_order)?;
 
-        Ok(Self { name, root_path, settings, events, sounds, objects, tilemaps, rooms_order, initial_room, rooms })
+        Ok(Self { name, root_path, settings, extensions, events, sounds, objects, tilemaps, rooms_order, initial_room, rooms })
     }
 }

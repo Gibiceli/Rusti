@@ -8,20 +8,29 @@ use eframe::egui::{
 use rusti_player::rml::{RmlHitbox, RmlSensor, RmlSensorShape};
 
 pub const MIN_STUDIO_ZOOM: f32 = 0.10;
-pub const MAX_STUDIO_ZOOM: f32 = 8.0;
-pub const MAX_DRAW_ZOOM: f32 = 16.0;
+pub const MAX_STUDIO_ZOOM: f32 = 32.0;
+pub const MAX_DRAW_ZOOM: f32 = 32.0;
+pub const MIN_ROOM_ZOOM: f32 = 0.02;
+pub const MAX_ROOM_ZOOM: f32 = 16.0;
+
+#[inline]
+pub fn clamp_zoom_bounds(z: f32, min_z: f32, max_z: f32) -> f32 {
+    if z.is_finite() { z.clamp(min_z, max_z) } else { 1.0 }
+}
 
 #[inline]
 pub fn clamp_zoom_range(z: f32, max_z: f32) -> f32 {
-    if z.is_finite() { z.clamp(MIN_STUDIO_ZOOM, max_z) } else { 1.0 }
+    clamp_zoom_bounds(z, MIN_STUDIO_ZOOM, max_z)
 }
 
 #[inline]
 pub fn clamp_studio_zoom(z: f32) -> f32 { clamp_zoom_range(z, MAX_STUDIO_ZOOM) }
 
+#[cfg(test)]
 #[inline]
 pub fn zoom_in_step_max(z: f32, max_z: f32) -> f32 { clamp_zoom_range(z * 1.25, max_z) }
 
+#[cfg(test)]
 #[inline]
 pub fn zoom_out_step_max(z: f32, max_z: f32) -> f32 { clamp_zoom_range(z / 1.25, max_z) }
 
@@ -35,12 +44,16 @@ pub fn zoom_out_step(z: f32) -> f32 { zoom_out_step_max(z, MAX_STUDIO_ZOOM) }
 
 /// Computes auto-fit zoom leaving comfortable padding inside `(viewport_w, viewport_h)`,
 /// clamped to `10%..max_z`. Works for `32×32` and `1000×1000` sprites alike.
-pub fn compute_fit_zoom_max(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32, max_z: f32) -> f32 {
-    let vw = (viewport_w * 0.80).max(24.0);
-    let vh = (viewport_h * 0.80).max(24.0);
+pub fn compute_fit_zoom_bounds(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32, min_z: f32, max_z: f32) -> f32 {
+    let vw = (viewport_w * 0.88).max(24.0);
+    let vh = (viewport_h * 0.88).max(24.0);
     let fw = frame_w.max(1.0);
     let fh = frame_h.max(1.0);
-    clamp_zoom_range((vw / fw).min(vh / fh), max_z)
+    clamp_zoom_bounds((vw / fw).min(vh / fh), min_z, max_z)
+}
+
+pub fn compute_fit_zoom_max(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32, max_z: f32) -> f32 {
+    compute_fit_zoom_bounds(viewport_w, viewport_h, frame_w, frame_h, MIN_STUDIO_ZOOM, max_z)
 }
 
 pub fn compute_fit_zoom(viewport_w: f32, viewport_h: f32, frame_w: f32, frame_h: f32) -> f32 {

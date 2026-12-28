@@ -122,6 +122,27 @@
       "name": "Tiempo (DT)",
       "color": "#6F7F56",
       "colorSecondary": "#475236"
+    },
+    {
+      "id": "sys_files",
+      "name": "Archivos / Sistema",
+      "color": "#2F855A",
+      "colorSecondary": "#225E3F",
+      "extension": "sys_files"
+    },
+    {
+      "id": "debug_engine",
+      "name": "Debug / Motor",
+      "color": "#B83280",
+      "colorSecondary": "#8A225F",
+      "extension": "debug_engine"
+    },
+    {
+      "id": "loading_screen",
+      "name": "Pantalla de Carga",
+      "color": "#4A5568",
+      "colorSecondary": "#2D3748",
+      "extension": "loading_screen"
     }
   ],
   "blocks": [
@@ -496,6 +517,70 @@
           "name": "TAG",
           "kind": "string",
           "default": "enemigo"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_set_var",
+      "category": "instances",
+      "shape": "stack",
+      "label": "fijar variable [NAME] de [TARGET] a [VALUE]",
+      "inputs": [
+        {
+          "name": "NAME",
+          "kind": "string",
+          "default": "hp"
+        },
+        {
+          "name": "TARGET",
+          "kind": "string",
+          "default": "esta"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_set_attr",
+      "category": "instances",
+      "shape": "stack",
+      "label": "fijar atributo [ATTR] de [TARGET] a [VALUE]",
+      "inputs": [
+        {
+          "name": "ATTR",
+          "kind": "string",
+          "default": "depth"
+        },
+        {
+          "name": "TARGET",
+          "kind": "string",
+          "default": "esta"
+        },
+        {
+          "name": "VALUE",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "instance_nth_id",
+      "category": "instances",
+      "shape": "reporter",
+      "label": "ID de instancia # [INDEX] de [OBJECT]",
+      "inputs": [
+        {
+          "name": "INDEX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "OBJECT",
+          "kind": "menu",
+          "default": ""
         }
       ]
     },
@@ -3881,6 +3966,382 @@
       "category": "deltatime",
       "shape": "stack",
       "label": "reiniciar reloj dt",
+      "inputs": []
+    },
+    {
+      "opcode": "sys_open_file_dialog",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "abrir explorador título [TITLE] tipos [EXTENSIONS] varios [MULTIPLE]",
+      "inputs": [
+        { "name": "TITLE", "kind": "string", "default": "Elegir archivo" },
+        { "name": "EXTENSIONS", "kind": "string", "default": "json,txt" },
+        { "name": "MULTIPLE", "kind": "string", "default": "no" }
+      ]
+    },
+    {
+      "opcode": "sys_open_folder_dialog",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "abrir selector de carpeta título [TITLE]",
+      "inputs": [
+        { "name": "TITLE", "kind": "string", "default": "Elegir carpeta" }
+      ]
+    },
+    {
+      "opcode": "sys_save_file_dialog",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "guardar como título [TITLE] nombre [DEFAULT_NAME] tipos [EXTENSIONS]",
+      "inputs": [
+        { "name": "TITLE", "kind": "string", "default": "Guardar archivo" },
+        { "name": "DEFAULT_NAME", "kind": "string", "default": "datos.json" },
+        { "name": "EXTENSIONS", "kind": "string", "default": "json,txt" }
+      ]
+    },
+    {
+      "opcode": "sys_file_dialog_ready",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "boolean",
+      "label": "¿explorador terminó?",
+      "inputs": []
+    },
+    {
+      "opcode": "sys_file_dialog_count",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "reporter",
+      "label": "cantidad de rutas elegidas",
+      "inputs": []
+    },
+    {
+      "opcode": "sys_file_dialog_path",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "reporter",
+      "label": "ruta elegida nº [INDEX]",
+      "inputs": [
+        { "name": "INDEX", "kind": "number", "default": "1" }
+      ]
+    },
+    {
+      "opcode": "sys_read_text_file",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "reporter",
+      "label": "leer texto de archivo [PATH]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "sys_write_text_file",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "guardar en archivo [PATH] texto [CONTENT]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" },
+        { "name": "CONTENT", "kind": "string", "default": "{}" }
+      ]
+    },
+    {
+      "opcode": "sys_file_exists",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "boolean",
+      "label": "¿existe archivo [PATH]?",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "engine_set_fps",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "fijar FPS límite a [FPS]",
+      "inputs": [
+        { "name": "FPS", "kind": "number", "default": "60" }
+      ]
+    },
+    {
+      "opcode": "engine_get_fps",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "FPS reales del motor",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_fullscreen",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "pantalla completa [ENABLED]",
+      "inputs": [
+        { "name": "ENABLED", "kind": "string", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "engine_is_fullscreen",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿en pantalla completa?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_render_scale",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "fijar resolución interna [SCALE]",
+      "inputs": [
+        { "name": "SCALE", "kind": "number", "default": "0.75" }
+      ]
+    },
+    {
+      "opcode": "engine_get_render_scale",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "resolución interna actual",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_aa_strength",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "fuerza de antialiasing [STRENGTH] %",
+      "inputs": [
+        { "name": "STRENGTH", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "engine_set_pixel_perfect",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "pixel perfect [ENABLED]",
+      "inputs": [
+        { "name": "ENABLED", "kind": "string", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "engine_is_pixel_perfect",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿pixel perfect activo?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_vsync",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "fijar VSync [ENABLED]",
+      "inputs": [
+        { "name": "ENABLED", "kind": "string", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "engine_set_time_scale",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "velocidad del tiempo [SCALE]",
+      "inputs": [
+        { "name": "SCALE", "kind": "number", "default": "1" }
+      ]
+    },
+    {
+      "opcode": "engine_toggle_perf_hud",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "mostrar perfilador F3 [ENABLED]",
+      "inputs": [
+        { "name": "ENABLED", "kind": "string", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "engine_os_name",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "sistema operativo actual",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_reset",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "reiniciar cola de carga",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_add_room",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "añadir recursos de escena [ROOM] a la carga",
+      "inputs": [
+        { "name": "ROOM", "kind": "menu", "default": "" }
+      ]
+    },
+    {
+      "opcode": "loading_add_file",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "añadir archivo [PATH] a la carga",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "loading_add_custom",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "añadir paso personalizado [LABEL] a la carga",
+      "inputs": [
+        { "name": "LABEL", "kind": "string", "default": "generar_mapa" }
+      ]
+    },
+    {
+      "opcode": "loading_complete_custom",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "completar paso de carga [LABEL]",
+      "inputs": [
+        { "name": "LABEL", "kind": "string", "default": "generar_mapa" }
+      ]
+    },
+    {
+      "opcode": "loading_start",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "iniciar carga real en segundo plano",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_progress",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "reporter",
+      "label": "carga: porcentaje (0-100)",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_current_item",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "reporter",
+      "label": "carga: archivo o paso actual",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_loaded_count",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "reporter",
+      "label": "carga: elementos cargados",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_total_count",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "reporter",
+      "label": "carga: total a cargar",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_is_done",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "boolean",
+      "label": "¿carga terminada?",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_file_content",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "reporter",
+      "label": "carga: texto de archivo [PATH]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "loading_show",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "mostrar pantalla de carga título [TITLE] subtítulo [SUBTITLE]",
+      "inputs": [
+        { "name": "TITLE", "kind": "string", "default": "Cargando..." },
+        { "name": "SUBTITLE", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "loading_set_progress",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "progreso de carga [PERCENT] % texto [LABEL]",
+      "inputs": [
+        { "name": "PERCENT", "kind": "number", "default": "50" },
+        { "name": "LABEL", "kind": "string", "default": "Cargando recursos..." }
+      ]
+    },
+    {
+      "opcode": "loading_set_style",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "estilo carga fondo [BG_COLOR] barra [BAR_COLOR]",
+      "inputs": [
+        { "name": "BG_COLOR", "kind": "color", "default": "#101418" },
+        { "name": "BAR_COLOR", "kind": "color", "default": "#4C97FF" }
+      ]
+    },
+    {
+      "opcode": "loading_hide",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "ocultar pantalla de carga",
+      "inputs": []
+    },
+    {
+      "opcode": "loading_preload_room",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "stack",
+      "label": "precargar e ir a escena [ROOM]",
+      "inputs": [
+        { "name": "ROOM", "kind": "menu", "default": "" }
+      ]
+    },
+    {
+      "opcode": "loading_is_active",
+      "category": "loading_screen",
+      "extension": "loading_screen",
+      "shape": "boolean",
+      "label": "¿pantalla de carga activa?",
       "inputs": []
     }
   ]

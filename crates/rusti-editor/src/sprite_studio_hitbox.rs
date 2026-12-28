@@ -2,7 +2,7 @@ use crate::editor_icons::StudioIcon;
 use crate::sprite_rml_io::{apply_hitbox_to_all_categories, fit_hitbox_to_frame, resolve_frame_and_pivot, round_half};
 use crate::sprite_studio::SpriteStudioState;
 use crate::sprite_studio_canvas::{
-    box_handle_positions, draw_canvas_hint, draw_dark_checkerboard, draw_info_pill,
+    box_handle_positions, draw_canvas_hint, draw_dark_checkerboard, draw_grid, draw_info_pill,
     draw_pivot_cross, draw_rml_hitbox, draw_rml_sensor, snap_offset, SpriteStudioCanvas,
 };
 use crate::sprite_studio_theme::{
@@ -51,9 +51,36 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
     let Some(rml) = obj.rml_sprite.clone() else { return out };
     let mut edited = rml.clone();
     let active_cat = edited.categories.get(st.selected_cat).cloned();
-    let tex = active_cat.as_ref().and_then(|c| c.frames.first()).and_then(|r| tex_lookup(r));
+    let frame_rel = active_cat.as_ref().and_then(|c| c.frames.first()).cloned();
+    let tex = frame_rel.as_deref().and_then(|r| tex_lookup(r));
+    let frame_full_path = frame_rel.as_deref().and_then(|rel| {
+        let obj_dir = crate::object_io::find_object_dir(&work_dir.join("objects"), &obj.name)?;
+        Some(obj_dir.join(rel.replace('\\', "/")))
+    });
     let tsz = tex.map(|t| { let v = t.size_vec2(); (v.x, v.y) });
     let (fw, fh, px, py) = active_cat.as_ref().map(|c| resolve_frame_and_pivot(work_dir, obj, c, 0, tsz)).unwrap_or((64.0, 64.0, 32.0, 32.0));
+    if !ui.ctx().wants_keyboard_input() {
+        ui.input(|i| if !i.modifiers.ctrl && !i.modifiers.command && !i.modifiers.alt {
+            if i.key_pressed(egui::Key::G) { st.canvas.show_grid = !st.canvas.show_grid; }
+            else if i.key_pressed(egui::Key::S) { st.canvas.snap_enabled = !st.canvas.snap_enabled; }
+        });
+    }
+    if let Some((dx, dy)) = crate::hitbox_presets::read_nudge_delta(ui.ctx()) {
+        if let Some(cat) = edited.categories.get_mut(st.selected_cat) {
+            out.before_rml = Some(rml.clone());
+            if let Some(si) = st.selected_sensor.filter(|&i| i < cat.sensors.len()) {
+                match &mut cat.sensors[si].shape {
+                    RmlSensorShape::Rect { ox, oy, .. } | RmlSensorShape::Circle { ox, oy, .. } => { *ox = round_half(*ox + dx); *oy = round_half(*oy + dy); }
+                }
+            } else {
+                match &mut cat.hitbox {
+                    RmlHitbox::Rect { ox, oy, .. } | RmlHitbox::Circle { ox, oy, .. } => { *ox = round_half(*ox + dx); *oy = round_half(*oy + dy); }
+                    RmlHitbox::None => {}
+                }
+            }
+            out.changed = true; out.commit = true;
+        }
+    }
 
     egui::TopBottomPanel::top("rml_hb_top").exact_height(TOP_BAR_H).frame(top_bar_frame()).show_inside(ui, |ui| {
         ui.horizontal_centered(|ui| {
@@ -63,9 +90,11 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             ui.label(RichText::new("Hitbox").strong().size(12.5).color(TEXT));
             if let Some(c) = active_cat.as_ref() { studio_badge(ui, &c.name, ACCENT_TEXT, PILL_BG); }
             studio_badge(ui, &format!("{:.0}×{:.0} px", fw, fh), TEXT_MUTED, PILL_BG);
+            if studio_toggle_pill(ui, StudioIcon::Grid, "Rejilla", st.canvas.show_grid, ACCENT, "Mostrar rejilla (G)").clicked() { st.canvas.show_grid = !st.canvas.show_grid; }
+            if studio_toggle_pill(ui, StudioIcon::Magnet, "Imán", st.canvas.snap_enabled, crate::sprite_studio_theme::TEAL, "Ajustar al pivote/ejes (S)").clicked() { st.canvas.snap_enabled = !st.canvas.snap_enabled; }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if studio_toggle_pill(ui, StudioIcon::PanelRight, "Escena", *show_scene, ACCENT, "Mostrar u ocultar panel Escena e Inspector").clicked() { *show_scene = !*show_scene; }
+                if studio_toggle_pill(ui, StudioIcon::PanelRight, "Escena", *show_scene, ACCENT, "Mostrar u ocultar panel Vista previa e Inspector").clicked() { *show_scene = !*show_scene; }
                 zoom_control_pill(ui, &mut st.canvas.zoom, &mut st.canvas.fit_requested);
             });
         });
@@ -80,7 +109,7 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
 
     egui::SidePanel::right("rml_hb_props").resizable(false).exact_width(RIGHT_PROPS_W).frame(side_panel_frame()).show_inside(ui, |ui| {
         egui::ScrollArea::vertical().id_salt("rml_hb_props_scroll").auto_shrink([false, false]).show(ui, |ui| {
-            show_hitbox_cards(ui, st, &obj.name, &rml, &mut edited, fw, fh, px, py, &mut out);
+            show_hitbox_cards(ui, st, &obj.name, &rml, &mut edited, fw, fh, px, py, frame_full_path.as_deref(), &mut out);
         });
     });
 
@@ -95,13 +124,14 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             let sr = st.canvas.sprite_rect(rect, fw, fh);
             let piv = st.canvas.pivot_screen_pos(sr, px, py);
             if let Some(t) = tex { painter.image(t.id(), sr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE); }
+            if st.canvas.show_grid { draw_grid(&painter, sr, fw, fh, st.canvas.grid_step.min(fw.min(fh).max(1.0)).max(1.0), st.canvas.zoom); }
             painter.rect_stroke(sr, Rounding::ZERO, Stroke::new(1.0_f32, Color32::from_white_alpha(42)));
             if !pan_used { interact_canvas_shapes(ui, st, &rml, &obj.name, cat, &resp, piv, &mut out); }
             for (si, s) in cat.sensors.iter().enumerate() { draw_rml_sensor(&painter, piv, s, st.canvas.zoom, st.selected_sensor == Some(si)); }
             draw_rml_hitbox(&painter, piv, &cat.hitbox, st.canvas.zoom, true);
             draw_pivot_cross(&painter, piv, true, Some((px, py)));
-            draw_info_pill(&painter, rect, &format!("{} · {:.0}×{:.0} px", cat.name, fw, fh));
-            draw_canvas_hint(&painter, rect, "Arrastra hitbox roja o sensor cian · Rueda: zoom · Espacio+arrastrar: mover");
+            draw_info_pill(&painter, rect, &format!("{} · {:.0}×{:.0} px · Piv ({:.0},{:.0})", cat.name, fw, fh, px, py));
+            draw_canvas_hint(&painter, rect, "Arrastra · Flechas: mover 1px (Shift 4px, Alt 0.5px) · Rueda: zoom hasta 3200% · G Rejilla");
         } else {
             painter.text(rect.center(), Align2::CENTER_CENTER, "Crea una categoría en Editar primero", FontId::proportional(13.0), TEXT_MUTED);
         }
@@ -115,7 +145,8 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
 #[allow(clippy::too_many_arguments)]
 fn show_hitbox_cards(
     ui: &mut Ui, st: &mut SpriteStudioState, obj_name: &str, rml: &RmlSprite,
-    edited: &mut RmlSprite, fw: f32, fh: f32, px: f32, py: f32, out: &mut HitboxScreenOutcome,
+    edited: &mut RmlSprite, fw: f32, fh: f32, px: f32, py: f32,
+    frame_full_path: Option<&Path>, out: &mut HitboxScreenOutcome,
 ) {
     let Some(cat) = edited.categories.get_mut(st.selected_cat) else {
         studio_card(ui, "Hitbox principal", |ui| { ui.label(RichText::new("Sin categoría").small().color(TEXT_MUTED)); });
@@ -145,12 +176,28 @@ fn show_hitbox_cards(
                 if ui.checkbox(trigger, "Sensor / Trigger").changed() || ui.checkbox(debug, "Mostrar en debug").changed() { out.before_rml = Some(rml.clone()); out.changed = true; out.commit = true; }
             }
         }
-        ui.add_space(8.0);
-        if studio_tool_btn(ui, Some(StudioIcon::Fit), "Ajustar al sprite", 24.0, false, false, true, ui.available_width(), "Envuelve exactamente el frame respetando el pivote").clicked() {
-            out.before_rml = Some(rml.clone()); cat.hitbox = fit_hitbox_to_frame(fw, fh, px, py, &cat.hitbox); out.changed = true; out.commit = true; out.status = Some("Hitbox ajustada al sprite".into());
+        ui.add_space(6.0);
+        if let Some(p) = crate::hitbox_presets::show_preset_buttons(ui) {
+            out.before_rml = Some(rml.clone());
+            let r = crate::hitbox_presets::preset_rect(p, fw, fh, px, py);
+            cat.hitbox = crate::hitbox_presets::apply_rect_to_rml_hitbox(&cat.hitbox, r);
+            out.changed = true; out.commit = true;
+            out.status = Some("Preset de hitbox aplicado".into());
+        }
+        ui.add_space(6.0);
+        if studio_tool_btn(ui, Some(StudioIcon::Fit), "Ajustar a píxeles visibles", 24.0, false, false, frame_full_path.is_some(), ui.available_width(), "Recorta automáticamente a los píxeles no transparentes").clicked() {
+            if let Some(fp) = frame_full_path {
+                if let Some(r) = crate::hitbox_presets::fit_rect_to_opaque_pixels(fp, fw, fh, px, py) {
+                    out.before_rml = Some(rml.clone());
+                    cat.hitbox = crate::hitbox_presets::apply_rect_to_rml_hitbox(&cat.hitbox, r);
+                    out.changed = true; out.commit = true; out.status = Some("Hitbox ajustada a píxeles visibles".into());
+                } else { out.status = Some("La imagen está vacía o totalmente transparente".into()); }
+            }
         }
         ui.add_space(4.0);
         if studio_tool_btn(ui, None, "Aplicar a todas las categorías", 26.0, false, true, true, ui.available_width(), "Copia posición, forma y tamaño a todas las categorías").clicked() { apply_all_hb = Some(cat.hitbox.clone()); }
+        ui.add_space(3.0);
+        ui.label(RichText::new("La hitbox se escala y voltea junto al sprite desde el pivote.").small().weak());
     });
     if let Some(hb) = apply_all_hb {
         out.before_rml = Some(rml.clone()); apply_hitbox_to_all_categories(edited, &hb);
@@ -213,15 +260,17 @@ fn show_sensors_card(ui: &mut Ui, st: &mut SpriteStudioState, obj_name: &str, rm
         }
         let Some(si) = st.selected_sensor.filter(|&i| i < sensors.len()) else { return };
         let mut del = false;
+        let mut dup = false;
         ui.add_space(6.0);
         egui::Frame::none().fill(PILL_BG).stroke(Stroke::new(1.0_f32, CARD_BORDER)).rounding(Rounding::same(5.0)).inner_margin(8.0).show(ui, |ui| {
             let s = &mut sensors[si];
             ui.horizontal(|ui| {
                 ui.label(RichText::new("Nombre").small().color(TEXT_MUTED));
-                let te = ui.add(egui::TextEdit::singleline(&mut s.name).desired_width((ui.available_width() - 28.0).max(70.0)));
+                let te = ui.add(egui::TextEdit::singleline(&mut s.name).desired_width((ui.available_width() - 52.0).max(52.0)));
                 if te.gained_focus() { st.capture_pending(obj_name, rml); }
                 if te.changed() { st.capture_pending(obj_name, rml); out.changed = true; }
                 if te.lost_focus() { out.commit = true; }
+                if studio_icon_btn(ui, StudioIcon::Copy, 22.0, false, false, true, "Duplicar zona").clicked() { dup = true; }
                 if studio_icon_btn(ui, StudioIcon::Trash, 22.0, false, true, true, "Eliminar zona").clicked() { del = true; }
             });
             ui.add_space(4.0);
@@ -246,7 +295,14 @@ fn show_sensors_card(ui: &mut Ui, st: &mut SpriteStudioState, obj_name: &str, rm
             }
             if ui.checkbox(&mut s.enabled, "Activa al iniciar").changed() || ui.checkbox(&mut s.trigger, "Trigger").changed() { out.before_rml = Some(rml.clone()); out.changed = true; out.commit = true; }
         });
-        if del {
+        if dup {
+            out.before_rml = Some(rml.clone());
+            let mut copy = sensors[si].clone();
+            copy.name = format!("{}_copia", copy.name);
+            sensors.insert(si + 1, copy);
+            st.selected_sensor = Some(si + 1);
+            out.changed = true; out.commit = true; out.status = Some("Zona sensor duplicada".into());
+        } else if del {
             out.before_rml = Some(rml.clone()); sensors.remove(si);
             st.selected_sensor = if sensors.is_empty() { None } else { Some(si.min(sensors.len() - 1)) };
             out.changed = true; out.commit = true; out.status = Some("Zona sensor eliminada".into());

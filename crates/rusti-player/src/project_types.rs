@@ -22,6 +22,16 @@ pub struct ProjectSettings {
     pub smooth_textures: bool,
     #[serde(default)]
     pub vsync: bool,
+    #[serde(rename = "renderScale", default = "default_one_f32")]
+    pub render_scale: f32,
+    #[serde(rename = "antialiasingStrength", default = "default_one_f32")]
+    pub antialiasing_strength: f32,
+    #[serde(default)]
+    pub fullscreen: bool,
+}
+
+fn default_one_f32() -> f32 {
+    1.0
 }
 
 fn default_fps_mode() -> String {
@@ -56,6 +66,9 @@ impl Default for ProjectSettings {
             stage_height: default_stage_height(),
             smooth_textures: default_smooth_textures(),
             vsync: false,
+            render_scale: 1.0,
+            antialiasing_strength: 1.0,
+            fullscreen: false,
         }
     }
 }
@@ -165,7 +178,7 @@ impl CostumeRef {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct BlockDef {
     pub opcode: String,
     pub next: Option<String>,
@@ -217,6 +230,7 @@ pub struct RustiProject {
     pub name: String,
     pub root_path: PathBuf,
     pub settings: ProjectSettings,
+    pub extensions: Vec<String>,
     pub events: Vec<String>,
     pub sounds: Vec<SoundAsset>,
     pub objects: Vec<SpriteDef>,

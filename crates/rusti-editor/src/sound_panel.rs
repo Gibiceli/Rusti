@@ -63,7 +63,7 @@ impl RustiEditorApp {
                                     self.selected_node_id = None;
                                     let p = self.project_path.clone();
                                     let msg = match imp.warning {
-                                        Some(w) => format!("Importado '{}' (sin guardar). ⚠ {}", created.key, w),
+                                        Some(w) => format!("Importado '{}' (sin guardar). [!] {}", created.key, w),
                                         None => format!("Importado '{}' (sin guardar)", created.key),
                                     };
                                     self.load_folder(p, &msg);

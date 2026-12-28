@@ -78,7 +78,7 @@ fn sensing_object_attr_and_var_by_name_and_id_and_missing_safe_and_bytecode() {
     enemy_vars.insert("hp".into(), json!(42));
     let proj = RustiProject {
         name: "SenseTest".into(), root_path: PathBuf::from("."), settings: Default::default(),
-        events: Vec::new(), sounds: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(), sounds: Vec::new(),
         objects: vec![
             make_sprite("Obs", 0.0, 0.0, HashMap::new(), observer_blocks),
             make_sprite("Enemigo", 120.0, -35.0, enemy_vars, json!({})),

@@ -185,14 +185,14 @@ impl SoundEditorState {
 
             if importing {
                 ui.add_space(4.0);
-                ui.label(RichText::new("⏳ Importando / convirtiendo audio...").small().color(ACCENT_SAGE));
+                ui.label(RichText::new("Importando / convirtiendo audio...").small().color(ACCENT_SAGE));
             } else if asset.file.is_empty() && self.status_note.is_none() {
                 ui.add_space(4.0);
                 ui.label(RichText::new("Sin archivo de audio aún. Pulsa 'Importar audio...' para añadir .wav, .ogg o .mp3.").small().weak());
             }
             if let Some(warn) = &self.warning_note {
                 ui.add_space(4.0);
-                ui.label(RichText::new(format!("⚠ {}", warn)).small().color(Color32::from_rgb(245, 198, 92)));
+                ui.label(RichText::new(format!("[!] {}", warn)).small().color(Color32::from_rgb(245, 198, 92)));
             }
             if let Some(note) = &self.status_note {
                 if !importing {
@@ -214,15 +214,15 @@ impl SoundEditorState {
                 || self.workers.is_loading_waveform(&sound_full_path(project_root, &asset.file));
             ui.horizontal(|ui| {
                 let has_file = !asset.file.is_empty() && sound_full_path(project_root, &asset.file).is_file();
-                let play_btn = egui::Button::new(RichText::new("▶ Reproducir").color(Color32::WHITE))
+                let play_btn = egui::Button::new(RichText::new("Reproducir").color(Color32::WHITE))
                     .fill(ACCENT_PLAY).rounding(Rounding::same(5.0));
                 if ui.add_enabled(has_file && !importing, play_btn).clicked() {
                     if let Err(e) = self.preview_audio.play(&asset.key) { self.warning_note = Some(e); }
                 }
-                if ui.add_enabled(has_file, egui::Button::new("⏸ Pausar")).clicked() {
+                if ui.add_enabled(has_file, egui::Button::new("Pausar")).clicked() {
                     if playing { self.preview_audio.pause(&asset.key); } else { self.preview_audio.resume(&asset.key); }
                 }
-                let stop_btn = egui::Button::new(RichText::new("■ Detener").color(Color32::WHITE))
+                let stop_btn = egui::Button::new(RichText::new("Detener").color(Color32::WHITE))
                     .fill(ACCENT_STOP).rounding(Rounding::same(5.0));
                 if ui.add(stop_btn).clicked() { self.preview_audio.stop(&asset.key); }
                 ui.separator();

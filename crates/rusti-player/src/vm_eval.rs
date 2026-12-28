@@ -15,6 +15,10 @@ impl RustiEngine {
         else {
             return Value::Null;
         };
+        self.eval_reporter_block(inst_id, tpl_idx, &block)
+    }
+
+    pub(crate) fn eval_reporter_block(&mut self, inst_id: u64, tpl_idx: usize, block: &crate::project::BlockDef) -> Value {
 
         if let Some(v) = block.fields.values().next() {
             if matches!(
@@ -124,13 +128,12 @@ impl RustiEngine {
             "instance_my_id" => json!(inst_id),
             "instance_last_created" => json!(self.pool.last_created_id),
             "instance_exists" => {
-                let raw = self.eval_num_input(inst_id, &block.inputs, "ID", 0.0);
-                let id = if raw > 0.0 { raw.round() as u64 } else { 0 };
-                json!(id > 0 && self.pool.exists(id))
+                let raw = self.eval_value_input(inst_id, &block.inputs, "ID");
+                json!(self.eval_instance_exists_any(inst_id, &raw))
             }
             "instance_count" => {
                 let obj = self.eval_str_input(inst_id, &block.inputs, "OBJECT");
-                json!(self.pool.count_by_template(&obj))
+                json!(self.eval_instance_count_any(&obj))
             }
             "instance_has_tag" => {
                 let tag = self.eval_str_input(inst_id, &block.inputs, "TAG");
@@ -238,7 +241,7 @@ impl RustiEngine {
             "rustiTilemap_isTouchingSolid" => {
                 let hit = self.pool.items.get(&inst_id).is_some_and(|sp| {
                     let hb = physics::effective_hitbox_for_instance(sp);
-                    self.any_active_tilemap(|m, ox, oy| physics::is_any_hitbox_touching_solid(sp.x - ox, sp.y - oy, sp.size_pct, &hb, sp.hitbox_enabled, &sp.hitboxes, m))
+                    self.any_active_tilemap(|m, ox, oy| crate::physics_scale::is_any_hitbox_touching_solid_scaled(sp.x - ox, sp.y - oy, sp.size_pct, sp.scale_x, sp.scale_y, sp.flip_x_lr(), &hb, sp.hitbox_enabled, &sp.hitboxes, m))
                 });
                 json!(hit)
             }
@@ -281,6 +284,9 @@ impl RustiEngine {
                     return v;
                 }
                 if let Some(v) = self.try_eval_sound_reporter(inst_id, other, &block.inputs) {
+                    return v;
+                }
+                if let Some(v) = self.try_eval_extension_reporter(inst_id, other, &block.inputs) {
                     return v;
                 }
                 if let Some(v) = self.try_eval_math_operator(inst_id, other, &block.inputs) {

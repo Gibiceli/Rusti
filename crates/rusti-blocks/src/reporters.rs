@@ -153,7 +153,12 @@ pub fn paint_block_header(
                     let c_shape = if crate::custom_blocks::is_callable_expr(&child.opcode) { BlockShape::Reporter } else { catalog.get_block(&child.opcode).map(|s| s.shape).unwrap_or(BlockShape::Reporter) };
                     let (cw, ch) = measure_block_header(&cid, catalog, blocks, zoom, depth + 1);
                     let cr = Rect::from_min_size(Pos2::new(x, cy - ch * 0.5), Vec2::new(cw, ch));
-                    let (cf, cs) = catalog.colors_for_opcode(&child.opcode);
+                    let (cf, cs) = if crate::custom_blocks::is_callable_expr(&child.opcode) {
+                        let (bf, bs, _, _) = crate::custom_blocks::colors_for_block(child);
+                        (bf, bs)
+                    } else {
+                        catalog.colors_for_opcode(&child.opcode)
+                    };
                     shapes::draw_block_shape(painter, cr, c_shape, zoom, cf, Stroke::new(1.15_f32, cs));
                     exprs.embedded_hits.push(EmbeddedExprHit {
                         block_id: cid.clone(), parent_id: block_id.to_string(),

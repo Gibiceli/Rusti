@@ -12,6 +12,7 @@ use rusti_player::{ObjectTemplate, RustiProject};
 pub fn draw_room_grid(
     painter: &Painter,
     room_rect: Rect,
+    view_rect: Rect,
     rw: f32,
     rh: f32,
     center: Pos2,
@@ -20,26 +21,47 @@ pub fn draw_room_grid(
     step: f32,
 ) {
     let s = step.max(4.0);
+    // Avoid ultra-dense moiré when zoomed far out on huge levels by doubling visual step.
+    let mut draw_s = s;
+    while draw_s * zoom < 8.0 && draw_s < 4096.0 {
+        draw_s *= 2.0;
+    }
     let col = Color32::from_white_alpha(26);
-    let axis_col = Color32::from_rgba_unmultiplied(120, 170, 240, 62);
+    let axis_col = Color32::from_rgba_unmultiplied(120, 170, 240, 68);
     let (hw, hh) = (rw * 0.5, rh * 0.5);
-    let (mut x, mut y) = (-(hw / s).floor() * s, -(hh / s).floor() * s);
-    let clip = painter.with_clip_rect(room_rect);
+    let vis = room_rect.intersect(view_rect);
+    if !vis.is_positive() { return; }
+    let inv = 1.0 / zoom.max(0.01);
+    let wx_min = ((vis.left() - center.x - pan.x) * inv).max(-hw);
+    let wx_max = ((vis.right() - center.x - pan.x) * inv).min(hw);
+    let wy_min = (-(vis.bottom() - center.y - pan.y) * inv).max(-hh);
+    let wy_max = (-(vis.top() - center.y - pan.y) * inv).min(hh);
+    let mut x = (wx_min / draw_s).floor() * draw_s;
+    let mut y = (wy_min / draw_s).floor() * draw_s;
+    let clip = painter.with_clip_rect(vis);
     let mut guard = 0;
-    while x <= hw && guard < 512 {
+    while x <= wx_max + draw_s && guard < 1024 {
         let sx = world_to_screen(x, 0.0, center, pan, zoom).x;
-        let st = if x.abs() < 0.01 { Stroke::new(1.0_f32, axis_col) } else { Stroke::new(1.0_f32, col) };
-        clip.line_segment([Pos2::new(sx, room_rect.top()), Pos2::new(sx, room_rect.bottom())], st);
-        x += s;
+        let st = if x.abs() < 0.01 { Stroke::new(1.2_f32, axis_col) } else { Stroke::new(1.0_f32, col) };
+        clip.line_segment([Pos2::new(sx, vis.top()), Pos2::new(sx, vis.bottom())], st);
+        x += draw_s;
         guard += 1;
     }
     guard = 0;
-    while y <= hh && guard < 512 {
+    while y <= wy_max + draw_s && guard < 1024 {
         let sy = world_to_screen(0.0, y, center, pan, zoom).y;
-        let st = if y.abs() < 0.01 { Stroke::new(1.0_f32, axis_col) } else { Stroke::new(1.0_f32, col) };
-        clip.line_segment([Pos2::new(room_rect.left(), sy), Pos2::new(room_rect.right(), sy)], st);
-        y += s;
+        let st = if y.abs() < 0.01 { Stroke::new(1.2_f32, axis_col) } else { Stroke::new(1.0_f32, col) };
+        clip.line_segment([Pos2::new(vis.left(), sy), Pos2::new(vis.right(), sy)], st);
+        y += draw_s;
         guard += 1;
+    }
+    if wx_min <= 0.0 && wx_max >= 0.0 {
+        let sx = world_to_screen(0.0, 0.0, center, pan, zoom).x;
+        clip.line_segment([Pos2::new(sx, vis.top()), Pos2::new(sx, vis.bottom())], Stroke::new(1.2_f32, axis_col));
+    }
+    if wy_min <= 0.0 && wy_max >= 0.0 {
+        let sy = world_to_screen(0.0, 0.0, center, pan, zoom).y;
+        clip.line_segment([Pos2::new(vis.left(), sy), Pos2::new(vis.right(), sy)], Stroke::new(1.2_f32, axis_col));
     }
 }
 
@@ -142,6 +164,75 @@ pub fn paint_background_layer(
             }
         }
     }
+}
+
+/// Checks whether placing an object at `(wx, wy)` on the active layer overlaps an existing item.
+/// Touching edges are allowed (0.5 px tolerance), while stacking on top of another object is rejected.
+#[allow(clippy::too_many_arguments)]
+pub fn is_placement_occupied(
+    room: &RoomDef,
+    layer_idx: usize,
+    wx: f32,
+    wy: f32,
+    candidate_rect: Option<Rect>,
+    project: &RustiProject,
+    templates: &[ObjectTemplate],
+    tex_cache: &RoomTexCache,
+    center: Pos2,
+    pan: Vec2,
+    zoom: f32,
+) -> bool {
+    let Some(layer) = room.layers.get(layer_idx) else { return false };
+    let overlaps = |existing_x: f32, existing_y: f32, existing_rect: Option<Rect>| -> bool {
+        if (existing_x - wx).abs() < 0.5 && (existing_y - wy).abs() < 0.5 {
+            return true;
+        }
+        if let (Some(a), Some(b)) = (candidate_rect, existing_rect) {
+            let sa = a.shrink(1.0);
+            let sb = b.shrink(1.0);
+            if sa.is_positive() && sb.is_positive() && sa.intersects(sb) {
+                return true;
+            }
+        }
+        false
+    };
+    match &layer.kind {
+        RoomLayerKind::Instances { items } => items.iter().any(|it| {
+            let er = resolve_instance_visual(it, project, tex_cache, center, pan, zoom)
+                .map(|(_, q, _)| quad_bounding_rect(q))
+                .or_else(|| Some(invisible_instance_rect(it, center, pan, zoom)));
+            overlaps(it.x, it.y, er)
+        }),
+        RoomLayerKind::Assets { items } => items.iter().any(|it| {
+            let er = resolve_asset_visual(it, templates, tex_cache, center, pan, zoom)
+                .map(|(_, q, _)| quad_bounding_rect(q));
+            overlaps(it.x, it.y, er)
+        }),
+        _ => false,
+    }
+}
+
+pub fn draw_snap_cell_highlight(
+    painter: &Painter,
+    gx: f32,
+    gy: f32,
+    step: f32,
+    occupied: bool,
+    center: Pos2,
+    pan: Vec2,
+    zoom: f32,
+) {
+    let s = step.max(4.0);
+    let r = Rect::from_min_max(
+        world_to_screen(gx, gy + s, center, pan, zoom),
+        world_to_screen(gx + s, gy, center, pan, zoom),
+    );
+    let (fill, border) = if occupied {
+        (Color32::from_rgba_unmultiplied(239, 68, 68, 38), Color32::from_rgba_unmultiplied(248, 113, 113, 210))
+    } else {
+        (Color32::from_rgba_unmultiplied(0, 191, 165, 28), Color32::from_rgba_unmultiplied(104, 240, 224, 190))
+    };
+    painter.rect(r, Rounding::ZERO, fill, Stroke::new(1.3_f32, border));
 }
 
 fn draw_dashed_segment(painter: &Painter, a: Pos2, b: Pos2, dash: f32, gap: f32, stroke: Stroke) {

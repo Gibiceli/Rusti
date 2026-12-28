@@ -96,8 +96,8 @@ pub fn show_room_inspector(
                 let before_scene = room.clone();
                 studio_card(ui, "Escena", |ui| {
                     ui.horizontal(|ui| {
-                        let rw = ui.add(DragValue::new(&mut room.width).prefix("Ancho ").speed(4).range(160..=4096));
-                        let rh = ui.add(DragValue::new(&mut room.height).prefix("Alto ").speed(4).range(160..=4096));
+                        let rw = ui.add(DragValue::new(&mut room.width).prefix("Ancho ").speed(8).range(160..=32768));
+                        let rh = ui.add(DragValue::new(&mut room.height).prefix("Alto ").speed(8).range(160..=32768));
                         track_drag(&rw, &before_scene, room, &mut state.pending_before, &mut out);
                         track_drag(&rh, &before_scene, room, &mut state.pending_before, &mut out);
                     });

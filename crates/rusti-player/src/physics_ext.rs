@@ -70,10 +70,7 @@ fn collect_solid_hitboxes(
         if !instance_matches_filter(other, target, filter) {
             continue;
         }
-        let hb_other = physics::effective_hitbox_for_instance(other);
-        for (_, _, is_trigger, hw) in physics::active_hitboxes_world(
-            other.x, other.y, other.size_pct, &hb_other, other.hitbox_enabled, &other.hitboxes,
-        ) {
+        for (_, _, is_trigger, hw) in crate::physics_scale::instance_active_hitboxes_world(other) {
             if !is_trigger {
                 out.push((other.id, hw));
             }
@@ -269,12 +266,7 @@ pub fn move_and_collide(
     let Some(sp) = items.get(&inst_id) else {
         return MoveCollideResult { x: 0.0, y: 0.0, collided_x: false, collided_y: false, collided: false };
     };
-    let primary = if sp.hitbox_enabled {
-        let hb = physics::effective_hitbox_for_instance(sp);
-        physics::get_hitbox_world(sp.x, sp.y, sp.size_pct, &hb)
-    } else {
-        None
-    };
+    let primary = crate::physics_scale::instance_primary_hitbox_world(sp);
     let Some(hw) = primary else {
         return MoveCollideResult {
             x: sp.x + dx,
@@ -309,10 +301,7 @@ pub fn is_touching_group(inst_id: u64, tag: &str, items: &HashMap<u64, Instance>
         return false;
     }
     let Some(sp) = items.get(&inst_id) else { return false };
-    let hb_sp = physics::effective_hitbox_for_instance(sp);
-    let mine = physics::active_hitboxes_world(
-        sp.x, sp.y, sp.size_pct, &hb_sp, sp.hitbox_enabled, &sp.hitboxes,
-    );
+    let mine = crate::physics_scale::instance_active_hitboxes_world(sp);
     if mine.is_empty() {
         return false;
     }
@@ -320,10 +309,7 @@ pub fn is_touching_group(inst_id: u64, tag: &str, items: &HashMap<u64, Instance>
         if other.id == inst_id || other.is_stage || !other.has_tag(t) {
             continue;
         }
-        let hb_other = physics::effective_hitbox_for_instance(other);
-        let others = physics::active_hitboxes_world(
-            other.x, other.y, other.size_pct, &hb_other, other.hitbox_enabled, &other.hitboxes,
-        );
+        let others = crate::physics_scale::instance_active_hitboxes_world(other);
         if mine.iter().any(|(_, _, _, a)| others.iter().any(|(_, _, _, b)| physics::hitboxes_intersect(*a, *b))) {
             return true;
         }

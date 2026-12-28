@@ -343,3 +343,36 @@ fn project_smooth_textures_persists_and_reloads() {
     let _ = fs::remove_dir_all(&parent);
 }
 
+#[test]
+fn project_settings_full_and_extensions_persist_round_trip() {
+    use crate::project_create::{
+        create_new_project_with_settings, update_project_extensions, update_project_settings_full,
+    };
+    use rusti_player::project_types::ProjectSettings;
+
+    let parent = temp_dir("settings_full_ext");
+    let proj_dir = create_new_project_with_settings(&parent, "FullSettings", 640, 480, false, true).unwrap();
+    let next = ProjectSettings {
+        fps_mode: "fixed".into(),
+        target_fps: 144,
+        stage_width: 1280,
+        stage_height: 720,
+        smooth_textures: true,
+        vsync: true,
+        render_scale: 0.65,
+        antialiasing_strength: 0.4,
+        fullscreen: true,
+    };
+    update_project_settings_full(&proj_dir, &next).unwrap();
+    update_project_extensions(&proj_dir, &["sys_files".into(), "debug_engine".into()]).unwrap();
+    let reloaded = RustiProject::load_from_folder(&proj_dir).unwrap();
+    assert_eq!(reloaded.settings.fps_mode, "fixed");
+    assert_eq!(reloaded.settings.target_fps, 144);
+    assert!(reloaded.settings.vsync);
+    assert!(reloaded.settings.fullscreen);
+    assert!((reloaded.settings.render_scale - 0.65).abs() < 1e-4);
+    assert!((reloaded.settings.antialiasing_strength - 0.4).abs() < 1e-4);
+    assert_eq!(reloaded.extensions, vec!["sys_files", "debug_engine"]);
+    let _ = fs::remove_dir_all(&parent);
+}
+

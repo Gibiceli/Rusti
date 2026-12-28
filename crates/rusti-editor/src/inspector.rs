@@ -178,7 +178,7 @@ pub fn show_inspector(
         if sprite.hitbox.shape == "pixel_perfect" {
             ui.add_space(4.0);
             ui.label(
-                RichText::new("⚠ Pixel-Perfect consume más CPU que box/circle/capsule.")
+                RichText::new("[!] Pixel-Perfect consume más CPU que box/circle/capsule.")
                     .small()
                     .color(Color32::from_rgb(245, 195, 108)),
             );

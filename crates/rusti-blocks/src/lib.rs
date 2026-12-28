@@ -83,6 +83,7 @@ mod tests {
             name: "DemoMem".into(),
             root_path: std::path::PathBuf::from("."),
             settings: Default::default(),
+            extensions: Vec::new(),
             events: Vec::new(),
             sounds: Vec::new(),
             objects: vec![rusti_player::project::SpriteDef {

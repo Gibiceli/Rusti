@@ -197,8 +197,8 @@ pub fn load_rooms_from_folder(root: &Path, rooms_order: &[String]) -> Result<Vec
         if room.name.trim().is_empty() {
             room.name = stem.clone();
         }
-        room.width = room.width.clamp(160, 4096);
-        room.height = room.height.clamp(160, 4096);
+        room.width = room.width.clamp(160, 32768);
+        room.height = room.height.clamp(160, 32768);
         loaded.push((stem, room));
     }
 

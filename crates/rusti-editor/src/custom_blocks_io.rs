@@ -44,9 +44,9 @@ pub fn apply_custom_block_action(
     action: CustomBlockAction,
 ) -> Result<String, String> {
     match action {
-        CustomBlockAction::Create { name, params, warp } => {
+        CustomBlockAction::Create { name, params, warp, color } => {
             let rel = active_rel.ok_or_else(|| "Selecciona un nodo Script para crear un bloque.".to_string())?;
-            let id = custom_blocks::create_definition_block(active_blocks, &name, &params, warp);
+            let id = custom_blocks::create_definition_block_colored(active_blocks, &name, &params, warp, color.as_deref());
             let offset = (dropped_positions.len() as f32) * 28.0;
             dropped_positions.insert(id.clone(), eframe::egui::Pos2::new(36.0 + offset, 36.0 + offset));
             rusti_blocks::drag::bring_to_front(z_order, &id);
@@ -54,10 +54,10 @@ pub fn apply_custom_block_action(
             nodes_io::save_script_with_positions(project_root, obj_name, rel, active_blocks, dropped_positions)?;
             Ok(format!("Bloque creado: {}", name))
         }
-        CustomBlockAction::Update { old_name, name, params, warp, .. } => {
+        CustomBlockAction::Update { old_name, name, params, warp, color, .. } => {
             let mut active_changed = false;
             if active_rel.is_some() {
-                active_changed = custom_blocks::apply_update_to_blocks(active_blocks, &old_name, &name, &params, warp);
+                active_changed = custom_blocks::apply_update_to_blocks_colored(active_blocks, &old_name, &name, &params, warp, color.as_deref());
                 if active_changed {
                     nodes_io::save_script_with_positions(project_root, obj_name, active_rel.unwrap(), active_blocks, dropped_positions)?;
                 }
@@ -66,7 +66,7 @@ pub fn apply_custom_block_action(
                 for rel in script_files_for_object(&obj_dir) {
                     if active_rel == Some(rel.as_str()) { continue; }
                     if let Some(mut map) = load_blocks_raw(&obj_dir.join(&rel)) {
-                        if custom_blocks::apply_update_to_blocks(&mut map, &old_name, &name, &params, warp) {
+                        if custom_blocks::apply_update_to_blocks_colored(&mut map, &old_name, &name, &params, warp, color.as_deref()) {
                             let _ = nodes_io::save_script_blocks(project_root, obj_name, &rel, &map);
                         }
                     }

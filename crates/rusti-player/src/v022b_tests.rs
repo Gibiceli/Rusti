@@ -62,7 +62,7 @@ fn make_engine(vars: HashMap<String, Value>, blocks_json: Value) -> RustiEngine 
         name: "TestV022b".to_string(),
         root_path: Path::new(".").to_path_buf(),
         settings: ProjectSettings::default(),
-        events: Vec::new(),
+        extensions: Vec::new(), events: Vec::new(),
         sounds: Vec::new(),
         objects: vec![sprite],
         tilemaps: Vec::new(),

@@ -121,7 +121,9 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([1024.0, 700.0])
             .with_min_inner_size([640.0, 480.0])
             .with_resizable(true)
-            .with_maximize_button(true),
+            .with_maximize_button(true)
+            .with_minimize_button(true)
+            .with_active(true),
         ..Default::default()
     };
 

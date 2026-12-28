@@ -326,6 +326,7 @@ pub fn empty_fallback_project(root: &PathBuf) -> rusti_player::RustiProject {
         name: "Sin proyecto".to_string(),
         root_path: root.clone(),
         settings: Default::default(),
+        extensions: Vec::new(),
         events: Vec::new(),
         sounds: Vec::new(),
         objects: Vec::new(),

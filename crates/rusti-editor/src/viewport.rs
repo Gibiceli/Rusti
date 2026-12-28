@@ -162,10 +162,6 @@ impl StageViewport {
         tick_dynamic_svgs(ctx, &mut self.engine, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, 1.0, 1.0, "ed_tex", Some((key, needed_px)));
     }
 
-    pub fn first_costume_texture(&self, si: usize) -> Option<&TextureHandle> {
-        self.textures.get(&(si, 0))
-    }
-
     pub fn costume_texture(&self, si: usize, ci: usize) -> Option<&TextureHandle> {
         self.textures.get(&(si, ci))
     }

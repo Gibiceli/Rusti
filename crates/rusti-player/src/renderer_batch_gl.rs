@@ -202,6 +202,23 @@ pub fn render_scene_batched(
     gui_view: StageCameraView,
     assets: &SceneRenderAssets<'_>,
 ) -> BatchFrameStats {
+    render_scene_batched_scaled(painter, stage_rect, surfaces, instances, scratch, world_cmds, gui_cmds, world_view, gui_view, assets, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn render_scene_batched_scaled(
+    painter: &egui::Painter,
+    stage_rect: Rect,
+    surfaces: &mut SurfaceManager,
+    instances: &HashMap<u64, Instance>,
+    scratch: &mut SceneBatchScratch,
+    world_cmds: &[DrawCommand],
+    gui_cmds: &[DrawCommand],
+    world_view: StageCameraView,
+    gui_view: StageCameraView,
+    assets: &SceneRenderAssets<'_>,
+    scale_opt: Option<(&std::sync::Arc<std::sync::Mutex<crate::renderer_scale_gl::StageScaleGlCache>>, f32, f32)>,
+) -> BatchFrameStats {
     let surf_pass = prepare_surface_pass(surfaces, assets);
 
     let batch_arc = Arc::clone(&scratch.batch_list);
@@ -278,6 +295,7 @@ pub fn render_scene_batched(
         .map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth))
         .collect();
 
+    let scale_cb = scale_opt.map(|(c, rs, aa)| (Arc::clone(c), rs, aa));
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         unsafe {
@@ -292,9 +310,18 @@ pub fn render_scene_batched(
             surfs.flush_pending_clear(gl);
             let Ok(batch_list) = batch_arc.lock() else { return };
             if batch_list.is_empty() { return; }
+            let mut scaled_active = false;
+            if let Some((ref sc_cache, rs, _)) = scale_cb {
+                if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin(gl, &info, rs); }
+            }
             let vp = info.viewport;
             let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
             if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {
+                if scaled_active {
+                    if let Some((ref sc_cache, _, aa)) = scale_cb {
+                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
+                    }
+                }
                 return;
             }
             let mut cur_key: Option<&BatchTextureKey> = None;
@@ -332,6 +359,11 @@ pub fn render_scene_batched(
                 gl.draw_arrays(glow::TRIANGLES, batch.vert_start as i32, batch.vert_count as i32);
             }
             sc.finish_batch_draw(gl);
+            if scaled_active {
+                if let Some((ref sc_cache, _, aa)) = scale_cb {
+                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
+                }
+            }
         }
     });
     painter.add(PaintCallback { rect: stage_rect, callback: Arc::new(cb) });
