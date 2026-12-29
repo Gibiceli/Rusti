@@ -1,4 +1,4 @@
-mod custom_blocks_io; mod edit_menu; mod editor_icons; mod editor_sync; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
+mod custom_blocks_io; mod edit_menu; mod editor_icons; mod editor_sync; mod events_io; mod export_targets; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
 mod folder_io; mod font_io; mod font_modal; mod font_panel; mod history; mod history_sync; mod hitbox_editor; mod hitbox_editor_geom; mod hitbox_presets; mod inspector; mod mcp_sync;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;

@@ -198,9 +198,9 @@ pub fn poll_async_launch(
 
 pub fn stop_external_player(child_slot: &mut Option<Child>) {
     if let Some(mut c) = child_slot.take() {
-        let pid = c.id();
         #[cfg(windows)]
         {
+            let pid = c.id();
             let _ = Command::new("taskkill")
                 .args(["/PID", &pid.to_string(), "/T", "/F"])
                 .output();

@@ -40,7 +40,23 @@ for bin in rusti-player rusti-editor rusti-mcp; do
   chmod 0755 "${DIST_DIR}/${bin}"
 done
 
+VER="$("${DIST_DIR}/rusti-player" --version)"
+
+TPL_DIST="${DIST_DIR}/export_templates/linux-x64"
+mkdir -p "$TPL_DIST"
+cp -f "${DIST_DIR}/rusti-player" "${TPL_DIST}/rusti-player"
+chmod 0755 "${TPL_DIST}/rusti-player"
+printf '%s\n' "$VER" > "${TPL_DIST}/version.txt"
+
+if [ -d "${PWD}/export_templates" ]; then
+  TPL_REPO="${PWD}/export_templates/linux-x64"
+  mkdir -p "$TPL_REPO"
+  cp -f "${DIST_DIR}/rusti-player" "${TPL_REPO}/rusti-player"
+  chmod 0755 "${TPL_REPO}/rusti-player"
+  printf '%s\n' "$VER" > "${TPL_REPO}/version.txt"
+fi
+
 echo "==> Binarios listos en ${DIST_DIR}:"
-ls -lh "${DIST_DIR}/rusti-player" "${DIST_DIR}/rusti-editor" "${DIST_DIR}/rusti-mcp"
-echo "==> Versión: $("${DIST_DIR}/rusti-player" --version)"
+ls -lh "${DIST_DIR}/rusti-player" "${DIST_DIR}/rusti-editor" "${DIST_DIR}/rusti-mcp" "${TPL_DIST}/rusti-player"
+echo "==> Versión: ${VER}"
 

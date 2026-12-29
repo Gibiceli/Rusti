@@ -1,4 +1,7 @@
 /target
+/dist/
+/export_templates/
+export_templates/
 /penguinmod-vanilla
 /rusti-mod
 **/*.rs.bk

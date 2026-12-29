@@ -105,9 +105,11 @@ Abre la pestaña **`Escenas`** del panel izquierdo para editar `rooms/*.room.jso
 ## 7. Sync MCP por archivo y Exportador standalone
 
 - **Sync MCP por archivo:** el editor vigila la carpeta `saved_path` por archivo individual. Cuando `rusti-mcp` modifica archivos sin conflicto con tus borradores locales, los recarga automáticamente; si hay conflicto (por ejemplo sobre una escena en `dirty_rooms` o script editado), muestra una **barra de conflicto** superior y marca `*` en el título sin sobrescribir tu trabajo.
-- **Exportador standalone (`Exportar` en la barra superior):**
-  - Muestra claramente el **Objetivo** actual (`Windows (.exe)` o `Linux (binario nativo)`).
-  - Permite elegir nombre, carpeta de destino (excluyendo `exports/`, `.git/`, `target/` y `node_modules/`), perfil (`Release` optimizado o `Debug` rápido), **`Forzar recompilación del motor`** (normalmente reutiliza `rusti-player` instantáneamente si `--version` coincide) y empaquetado opcional:
-    - En **Windows**: genera `<Nombre>.exe` + `game/` y opcionalmente `<Nombre>.zip` (PowerShell `Compress-Archive`).
-    - En **Linux**: genera `<Nombre>` (sin `.exe`, con permisos **`0o755`**) + `game/` y opcionalmente `<Nombre>.zip` (o fallback automático a **`<Nombre>.tar.gz`** si `zip` no está instalado).
+- **Exportador standalone cruzado por plantillas (`Exportar` en la barra superior, `v0.4.7m`):**
+  - Selector de plataforma destino: **`Windows (.exe)`**, **`Linux (x64)`** y **`HTML5 / WASM (próximamente)`** (preselecciona tu SO actual).
+  - Muestra el estado en vivo de la plantilla (**Lista** con ruta y versión / advertencia si `version.txt` difiere, o **Falta plantilla**) y botón **`Importar plantilla...`** para instalar `rusti-player.exe` o `rusti-player` en `export_templates/<target>/` validando cabecera binaria (`MZ` / `\x7FELF`) sin ejecutar nunca binarios de otro SO.
+  - Si falta la plantilla del SO externo, deshabilita **`Exportar juego`** con un aviso claro.
+  - Permite elegir nombre, carpeta de destino (excluyendo `exports/`, `.git/`, `target/`, `node_modules/`, `projects/` y `export_templates/`), perfil local (`Release` / `Debug`), **`Forzar recompilación del motor`** (solo para SO actual) y empaquetado opcional (`<Nombre>_windows.zip` / `<Nombre>_linux.zip`, o `.tar.gz` si falta `zip` en Linux).
+    - En **Windows (`WindowsX64`)**: genera `<Nombre>.exe` + `game/`.
+    - En **Linux (`LinuxX64`)**: genera `<Nombre>` (sin `.exe`, con permisos **`0o755`** en Unix) + `game/`; cuando se exporta desde Windows agrega `INSTRUCCIONES_LINUX.txt`.
   - Al ejecutar el binario exportado sin argumentos CLI, detecta automáticamente `./game/project.rusti.json` y arranca en modo limpio (usa **`F3`** para métricas y **`H`** para hitboxes).

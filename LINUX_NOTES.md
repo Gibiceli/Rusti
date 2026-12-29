@@ -78,9 +78,14 @@ CARGO_TARGET_DIR=./target cargo test --workspace
 
 *(Si necesitas compilar `rusti-desktop` legacy también, instala `gtk+3-devel` y `webkit2gtk-devel`; el flujo nativo de Rusti no los requiere.)*
 
-## 4. Exportación de juegos y futuro objetivo HTML5/WASM
+## 4. Exportación cruzada por plantillas (`Windows ↔ Linux`, `v0.4.7m`)
 
-- El modal **`Exportar`** usa `ExportTarget::CurrentOs`:
-  - En Windows genera **`Windows (.exe)`** (`<Nombre>.exe` + `game/` y `.zip` vía PowerShell `Compress-Archive`).
-  - En Linux genera **`Linux (binario nativo)`** (`<Nombre>` con `chmod 0755` + `game/` y `.zip` o fallback `.tar.gz`).
-- La arquitectura (`enum ExportTarget`) queda preparada para añadir objetivos explícitos futuros, empezando por **HTML5/WASM (WebGL2)** reutilizando el renderer `glow` existente (Tarea 4.8).
+- El modal **`Exportar`** incluye selector de plataforma destino: **`Windows (.exe)`** (`windows-x64`), **`Linux (x64)`** (`linux-x64`) y la píldora futura **`HTML5 / WASM (próximamente)`**.
+- Al compilar con `./scripts/build_linux.sh`, además de copiar los 3 binarios en `dist/linux/`, se actualiza automáticamente la plantilla **`dist/linux/export_templates/linux-x64/rusti-player`** (y `export_templates/linux-x64/` en el repo si existe) junto con `version.txt`.
+- **Cómo exportar a Windows desde Linux (o a Linux desde Windows):**
+  1. Consigue el binario `rusti-player.exe` compilado en Windows (o `rusti-player` compilado en Linux).
+  2. Abre **`Exportar`**, elige la plataforma destino y pulsa **`Importar plantilla...`**.
+  3. Rusti valida la cabecera binaria (*magic bytes*: `MZ` para Windows, `\x7FELF` para Linux, **sin ejecutar nunca el binario del otro SO**) y lo copia a `export_templates/<target>/`.
+  4. Si `version.txt` existe y difiere de la versión del editor, se muestra una advertencia amarilla no bloqueante.
+  5. Al exportar a `WindowsX64` genera `<Nombre>.exe` + `game/` (+ `<Nombre>_windows.zip`). Al exportar a `LinuxX64` genera `<Nombre>` (con `chmod 0755` en Unix) + `game/` (+ `<Nombre>_linux.zip` o `.tar.gz`); si se exporta a Linux desde Windows, incluye `INSTRUCCIONES_LINUX.txt`.
+- `export_templates/` está excluido en `.gitignore` para no subir binarios pesados al repositorio.

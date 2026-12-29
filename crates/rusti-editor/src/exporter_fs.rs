@@ -1,72 +1,37 @@
-use crate::export_template::find_or_build_player;
+pub use crate::export_targets::ExportTarget;
+use crate::export_targets::validate_template_binary;
+use crate::export_template::find_or_build_player_for_target;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Objetivo de exportación seleccionado en el modal.
-/// Extensible en el futuro con variantes explícitas (p. ej. `Linux`, `Html5Wasm`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ExportTarget {
-    #[default]
-    CurrentOs,
-}
-
-impl ExportTarget {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::CurrentOs => {
-                if cfg!(target_os = "windows") {
-                    "Windows (.exe)"
-                } else if cfg!(target_os = "linux") {
-                    "Linux (binario nativo)"
-                } else if cfg!(target_os = "macos") {
-                    "macOS (binario nativo)"
-                } else {
-                    "SO actual (binario nativo)"
-                }
-            }
-        }
-    }
-
-    pub fn binary_ext(self) -> &'static str {
-        match self {
-            Self::CurrentOs => binary_ext_for_os(cfg!(target_os = "windows")),
-        }
-    }
-
-    pub fn output_binary_name(self, sanitized_name: &str) -> String {
-        match self {
-            Self::CurrentOs => output_binary_name_for_os(sanitized_name, cfg!(target_os = "windows")),
-        }
-    }
-}
-
-pub fn binary_ext_for_os(is_windows: bool) -> &'static str {
-    if is_windows { ".exe" } else { "" }
-}
-
-pub fn output_binary_name_for_os(sanitized_name: &str, is_windows: bool) -> String {
-    format!("{}{}", sanitized_name, binary_ext_for_os(is_windows))
-}
-
-pub fn archive_filename_for_fallback(base_name: &str, use_tar_gz: bool) -> String {
+pub fn archive_filename_for_target(base_name: &str, target: ExportTarget, use_tar_gz: bool) -> String {
     if use_tar_gz {
-        format!("{}.tar.gz", base_name)
+        format!("{}_{}.tar.gz", base_name, target.archive_suffix())
     } else {
-        format!("{}.zip", base_name)
+        format!("{}_{}.zip", base_name, target.archive_suffix())
     }
 }
 
-pub fn format_export_done_msg(dir: &Path, archive: Option<&Path>, reused_precompiled: bool) -> String {
+pub fn format_export_done_msg(
+    dir: &Path,
+    archive: Option<&Path>,
+    reused_precompiled: bool,
+    warning: Option<&str>,
+) -> String {
     let tag = if reused_precompiled {
-        " (plantilla precompilada instantánea)"
+        " (plantilla precompilada)"
     } else {
         ""
     };
-    match archive {
+    let mut msg = match archive {
         Some(arch) => format!("Exportación completada{}: {} + {}", tag, dir.display(), arch.display()),
         None => format!("Exportación completada{}: {}", tag, dir.display()),
+    };
+    if let Some(w) = warning.filter(|s| !s.is_empty()) {
+        msg.push_str(&format!(" [Aviso: {}]", w));
     }
+    msg
 }
 
 /// Sanitiza un nombre de proyecto/archivo para producir un ejecutable y carpeta seguros.
@@ -92,7 +57,7 @@ pub fn sanitize_exe_name(raw: &str) -> String {
     if clean.is_empty() { "RustiGame".to_string() } else { clean }
 }
 
-/// Copia recursivamente un proyecto `.rusti` excluyendo carpetas internas (`exports`, `.git`, `target`, `node_modules`).
+/// Copia recursivamente un proyecto `.rusti` excluyendo carpetas internas.
 pub fn copy_project_dir_filtered(src: &Path, dst: &Path) -> Result<usize, String> {
     if !src.is_dir() {
         return Err(format!("La carpeta de proyecto '{}' no existe", src.display()));
@@ -106,13 +71,14 @@ pub fn copy_project_dir_filtered(src: &Path, dst: &Path) -> Result<usize, String
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
         if path.is_dir() {
-            if matches!(name_str.to_ascii_lowercase().as_str(), "exports" | ".git" | "target" | "node_modules") {
+            if matches!(
+                name_str.to_ascii_lowercase().as_str(),
+                "exports" | ".git" | "target" | "node_modules" | "projects" | "export_templates"
+            ) {
                 continue;
             }
             if let (Some(cd), Ok(cp)) = (&canon_dst, fs::canonicalize(&path)) {
-                if cp == *cd || cd.starts_with(&cp) {
-                    continue;
-                }
+                if cp == *cd || cd.starts_with(&cp) { continue; }
             }
             copied += copy_project_dir_filtered(&path, &dst.join(&name))?;
         } else if path.is_file() {
@@ -134,21 +100,49 @@ pub fn run_export_job(
     create_zip: bool,
     force_rebuild: bool,
     on_progress: impl Fn(String),
-) -> Result<(PathBuf, Option<PathBuf>, bool), String> {
-    let (player_bin, reused_precompiled) = find_or_build_player(release, force_rebuild, &on_progress)?;
+) -> Result<(PathBuf, Option<PathBuf>, bool, Option<String>), String> {
+    let (player_bin, reused_precompiled, warning) =
+        find_or_build_player_for_target(target, release, force_rebuild, &on_progress)?;
+    let (out_dir, archive) = run_export_job_with_template(
+        project_path,
+        dest_root,
+        exe_name,
+        target,
+        &player_bin,
+        create_zip,
+        cfg!(target_os = "windows"),
+        &on_progress,
+    )?;
+    Ok((out_dir, archive, reused_precompiled, warning))
+}
+
+/// Exporta el proyecto usando una plantilla explícita validada por cabecera (sin ejecutarla nunca).
+#[allow(clippy::too_many_arguments)]
+pub fn run_export_job_with_template(
+    project_path: &Path,
+    dest_root: &Path,
+    exe_name: &str,
+    target: ExportTarget,
+    player_bin: &Path,
+    create_zip: bool,
+    host_is_windows: bool,
+    on_progress: impl Fn(String),
+) -> Result<(PathBuf, Option<PathBuf>), String> {
+    validate_template_binary(player_bin, target)?;
     on_progress("Copiando assets...".into());
     let out_dir = dest_root.join(exe_name);
     let game_dir = out_dir.join("game");
     if game_dir.exists() {
         let _ = fs::remove_dir_all(&game_dir);
     }
-    fs::create_dir_all(&out_dir).map_err(|e| format!("No se pudo crear '{}': {}", out_dir.display(), e))?;
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("No se pudo crear '{}': {}", out_dir.display(), e))?;
     let exe_file = target.output_binary_name(exe_name);
     let exe_dst = out_dir.join(&exe_file);
-    fs::copy(&player_bin, &exe_dst)
+    fs::copy(player_bin, &exe_dst)
         .map_err(|e| format!("No se pudo copiar el ejecutable: {}", e))?;
     #[cfg(unix)]
-    {
+    if target == ExportTarget::LinuxX64 {
         use std::os::unix::fs::PermissionsExt;
         let mut perms = fs::metadata(&exe_dst)
             .map_err(|e| format!("No se pudo leer permisos de '{}': {}", exe_dst.display(), e))?
@@ -157,19 +151,33 @@ pub fn run_export_job(
         fs::set_permissions(&exe_dst, perms)
             .map_err(|e| format!("No se pudo aplicar chmod 0755 a '{}': {}", exe_dst.display(), e))?;
     }
+    if target == ExportTarget::LinuxX64 && host_is_windows {
+        let instructions = format!(
+            "Este paquete Linux fue exportado desde Windows.\n\
+             Si al descomprimir el .zip el archivo no tiene permiso de ejecución, ejecuta:\n\n\
+             chmod +x ./{}\n./{}\n",
+            exe_file, exe_file
+        );
+        let _ = fs::write(out_dir.join("INSTRUCCIONES_LINUX.txt"), instructions);
+    }
     copy_project_dir_filtered(project_path, &game_dir)?;
 
     let archive_path = if create_zip {
         on_progress("Empaquetando paquete...".into());
-        Some(create_package_archive(&out_dir, dest_root, exe_name)?)
+        Some(create_package_archive(&out_dir, dest_root, exe_name, target)?)
     } else {
         None
     };
-    Ok((out_dir, archive_path, reused_precompiled))
+    Ok((out_dir, archive_path))
 }
 
-fn create_package_archive(source_dir: &Path, dest_root: &Path, base_name: &str) -> Result<PathBuf, String> {
-    let zip_path = dest_root.join(archive_filename_for_fallback(base_name, false));
+fn create_package_archive(
+    source_dir: &Path,
+    dest_root: &Path,
+    base_name: &str,
+    target: ExportTarget,
+) -> Result<PathBuf, String> {
+    let zip_path = dest_root.join(archive_filename_for_target(base_name, target, false));
     #[cfg(target_os = "windows")]
     {
         let src_esc = source_dir.display().to_string().replace('\'', "''");
@@ -196,7 +204,7 @@ fn create_package_archive(source_dir: &Path, dest_root: &Path, base_name: &str) 
             Ok(out) if out.status.success() => Ok(zip_path),
             Ok(out) => Err(format!("Error creando .zip: {}", String::from_utf8_lossy(&out.stderr).trim())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                let tar_path = dest_root.join(archive_filename_for_fallback(base_name, true));
+                let tar_path = dest_root.join(archive_filename_for_target(base_name, target, true));
                 let out = Command::new("tar")
                     .arg("-czf")
                     .arg(&tar_path)
@@ -216,28 +224,29 @@ fn create_package_archive(source_dir: &Path, dest_root: &Path, base_name: &str) 
 }
 
 pub fn open_folder_in_os(dir: &Path) {
-    #[cfg(target_os = "windows")]
-    {
-        let _ = Command::new("explorer").arg(dir).spawn();
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let _ = Command::new("open").arg(dir).spawn();
-    }
-    #[cfg(target_os = "linux")]
-    {
-        let _ = Command::new("xdg-open").arg(dir).spawn();
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
-    {
-        let _ = dir;
-    }
+    #[cfg(target_os = "windows")] { let _ = Command::new("explorer").arg(dir).spawn(); }
+    #[cfg(target_os = "macos")] { let _ = Command::new("open").arg(dir).spawn(); }
+    #[cfg(target_os = "linux")] { let _ = Command::new("xdg-open").arg(dir).spawn(); }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))] { let _ = dir; }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn tmp(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let d = std::env::temp_dir().join(format!("rusti_exp_{}_{}", tag, nanos));
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn write_fake(path: &Path, magic: &[u8]) {
+        let mut buf = vec![0u8; 2048];
+        buf[..magic.len()].copy_from_slice(magic);
+        fs::write(path, buf).unwrap();
+    }
 
     #[test]
     fn sanitize_exe_name_cleans_spaces_symbols_and_extension() {
@@ -248,49 +257,58 @@ mod tests {
     }
 
     #[test]
-    fn copy_project_dir_filtered_excludes_exports_git_and_target() {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let src = std::env::temp_dir().join(format!("rusti_exp_src_{}", nanos));
-        let dst = std::env::temp_dir().join(format!("rusti_exp_dst_{}", nanos));
-        fs::create_dir_all(src.join("objects/Player")).unwrap();
-        fs::create_dir_all(src.join("sounds/sfx")).unwrap();
-        fs::create_dir_all(src.join("sounds/musica")).unwrap();
-        fs::create_dir_all(src.join("exports/old")).unwrap();
-        fs::create_dir_all(src.join(".git/objects")).unwrap();
-        fs::create_dir_all(src.join("target/debug")).unwrap();
+    fn copy_project_dir_filtered_excludes_internal_dirs() {
+        let src = tmp("src");
+        let dst = tmp("dst");
+        for d in ["objects/Player", "sounds/sfx", "exports/old", ".git/objects", "target/debug", "projects/x", "export_templates/win"] {
+            fs::create_dir_all(src.join(d)).unwrap();
+        }
         fs::write(src.join("project.rusti.json"), "{}").unwrap();
         fs::write(src.join("objects/Player/object.json"), "{}").unwrap();
         fs::write(src.join("sounds/sfx/salto.wav"), "wav").unwrap();
-        fs::write(src.join("sounds/musica/tema.ogg"), "ogg").unwrap();
-        fs::write(src.join("exports/old/game.exe"), "skip").unwrap();
-        fs::write(src.join(".git/objects/aa"), "skip").unwrap();
-        fs::write(src.join("target/debug/bin"), "skip").unwrap();
-
-        let count = copy_project_dir_filtered(&src, &dst).unwrap();
-        assert_eq!(count, 4);
-        assert!(dst.join("project.rusti.json").is_file());
-        assert!(dst.join("objects/Player/object.json").is_file());
-        assert!(dst.join("sounds/sfx/salto.wav").is_file());
-        assert!(dst.join("sounds/musica/tema.ogg").is_file());
-        assert!(!dst.join("exports").exists());
-        assert!(!dst.join(".git").exists());
-        assert!(!dst.join("target").exists());
-
+        for skip in ["exports/old/g.exe", ".git/objects/aa", "target/debug/b", "projects/x/p.json", "export_templates/win/r.exe"] {
+            fs::write(src.join(skip), "skip").unwrap();
+        }
+        assert_eq!(copy_project_dir_filtered(&src, &dst).unwrap(), 3);
+        assert!(!dst.join("exports").exists() && !dst.join("projects").exists() && !dst.join("export_templates").exists());
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
     }
 
     #[test]
-    fn binary_extension_and_archive_messages_match_target_os() {
-        assert_eq!(binary_ext_for_os(true), ".exe");
-        assert_eq!(binary_ext_for_os(false), "");
-        assert_eq!(output_binary_name_for_os("MiJuego", true), "MiJuego.exe");
-        assert_eq!(output_binary_name_for_os("MiJuego", false), "MiJuego");
-        assert_eq!(archive_filename_for_fallback("MiJuego", false), "MiJuego.zip");
-        assert_eq!(archive_filename_for_fallback("MiJuego", true), "MiJuego.tar.gz");
-        let msg = format_export_done_msg(Path::new("out/MiJuego"), Some(Path::new("out/MiJuego.tar.gz")), true);
-        assert!(msg.contains("MiJuego.tar.gz") && msg.contains("instantánea"));
-        assert!(!ExportTarget::CurrentOs.label().is_empty());
+    fn cross_exports_fake_pe_and_elf_templates_without_executing() {
+        let root = tmp("cross");
+        let proj = root.join("proj");
+        let out_win = root.join("out_win");
+        let out_lin = root.join("out_lin");
+        fs::create_dir_all(&proj).unwrap();
+        fs::write(proj.join("project.rusti.json"), r#"{"name":"Juego"}"#).unwrap();
+
+        let fake_pe = root.join("rusti-player.exe");
+        let fake_elf = root.join("rusti-player");
+        write_fake(&fake_pe, b"MZ\x90\x00");
+        write_fake(&fake_elf, b"\x7FELF");
+
+        // Exportación simulada a Windows (.exe) sin ejecutar el binario.
+        let (win_dir, _) = run_export_job_with_template(&proj, &out_win, "MiJuego", ExportTarget::WindowsX64, &fake_pe, false, false, |_| {}).unwrap();
+        assert!(win_dir.join("MiJuego.exe").is_file());
+        assert!(win_dir.join("game/project.rusti.json").is_file());
+        assert!(!win_dir.join("INSTRUCCIONES_LINUX.txt").exists());
+
+        // Exportación simulada a Linux (sin .exe, +x en Unix, instrucciones cuando el host es Windows).
+        let (lin_dir, _) = run_export_job_with_template(&proj, &out_lin, "MiJuego", ExportTarget::LinuxX64, &fake_elf, false, true, |_| {}).unwrap();
+        let lin_bin = lin_dir.join("MiJuego");
+        assert!(lin_bin.is_file() && !lin_dir.join("MiJuego.exe").exists());
+        assert!(lin_dir.join("game/project.rusti.json").is_file());
+        assert!(lin_dir.join("INSTRUCCIONES_LINUX.txt").is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_ne!(fs::metadata(&lin_bin).unwrap().permissions().mode() & 0o111, 0);
+        }
+
+        assert_eq!(archive_filename_for_target("MiJuego", ExportTarget::WindowsX64, false), "MiJuego_windows.zip");
+        assert_eq!(archive_filename_for_target("MiJuego", ExportTarget::LinuxX64, true), "MiJuego_linux.tar.gz");
+        let _ = fs::remove_dir_all(&root);
     }
 }
-
