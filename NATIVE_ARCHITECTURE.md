@@ -9,7 +9,7 @@ Mapa de crates y flujo de datos para el editor 100% nativo en Rust (`eframe`/`eg
 | `rusti-player` | Núcleo compartido del motor 2D: cargador `.rusti`, física/hitboxes, VM de bloques, Delta Time, rasterizador SVG/PNG y binario runner OpenGL. | Librería headless (`default-features = false`) + binario `eframe` `Renderer::Glow` (sin `wgpu`). |
 | `rusti-blocks` | Editor visual de bloques estilo Scratch en `egui::Painter` desacoplado de OpenGL; lee `assets/blocks_catalog.json` y `HashMap<String, BlockDef>`. | `egui`, `serde_json`, `rusti-player` (headless). Cero `Rc`/`RefCell`. |
 | `rusti-editor` | Aplicación nativa del editor: árbol de objetos, Inspector (transform + hitbox), lienzo `rusti-blocks`, viewport embebido, recarga en vivo MCP y temas Oscuro/OLED/Claro. | `eframe` (`Renderer::Glow`), `rusti-player` (headless), `rusti-blocks`, `rfd`. |
-| `rusti-mcp` | Servidor MCP JSON-RPC 2.0 (15 herramientas + `simulate_steps` sobre `rusti-player` headless). | Intacto. No acoplar a GUI ni OpenGL. |
+| `rusti-mcp` | Servidor MCP JSON-RPC 2.0 (**34 herramientas** + `simulate_steps` sobre `rusti-player` headless; ver [MCP_GUIDE.md](MCP_GUIDE.md)). | Intacto. No acoplar a GUI ni OpenGL. |
 | `rusti-desktop` | Shell WebView2 del editor JS heredado (`F:\Rusti-mod\penguinmod-gui`). | Intacto hasta completar la migración nativa. |
 | `rusti-core` / `rusti-runtime` | Prototipo standalone archivado. | Intactos (compilan y pasan sus tests). |
 
