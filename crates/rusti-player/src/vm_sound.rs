@@ -15,9 +15,28 @@ impl RustiEngine {
                 let _ = self.audio.play(&name);
                 true
             }
+            "sound_play_music" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                let _ = self.audio.play_music(&name);
+                true
+            }
             "sound_play_loop" => {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 let _ = self.audio.play_loop(&name);
+                true
+            }
+            "sound_play_synced" => {
+                let s1 = self.eval_str_input(inst_id, inputs, "SOUND1");
+                let s2 = self.eval_str_input(inst_id, inputs, "SOUND2");
+                let start_s = self.eval_num_input(inst_id, inputs, "START", 0.0) as f64;
+                let mut list: Vec<&str> = Vec::with_capacity(2);
+                if !s1.trim().is_empty() { list.push(s1.trim()); }
+                if !s2.trim().is_empty() && !s2.trim().eq_ignore_ascii_case(s1.trim()) {
+                    list.push(s2.trim());
+                }
+                if !list.is_empty() {
+                    let _ = self.audio.play_synced(&list, start_s);
+                }
                 true
             }
             "sound_stop" => {
@@ -39,6 +58,12 @@ impl RustiEngine {
                 self.audio.resume(&name);
                 true
             }
+            "sound_seek" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                let secs = self.eval_num_input(inst_id, inputs, "SECONDS", 0.0) as f64;
+                self.audio.seek(&name, secs);
+                true
+            }
             "sound_set_volume" => {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 let pct = self.eval_num_input(inst_id, inputs, "VOLUME", 100.0);
@@ -58,6 +83,19 @@ impl RustiEngine {
                 self.audio.set_pitch(&name, pitch);
                 true
             }
+            "sound_set_panning" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                let pan = self.eval_num_input(inst_id, inputs, "PAN", 0.0) as f64;
+                self.audio.set_panning(&name, pan);
+                true
+            }
+            "sound_set_bpm" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                let bpm = self.eval_num_input(inst_id, inputs, "BPM", 120.0) as f64;
+                let offset_ms = self.eval_num_input(inst_id, inputs, "OFFSET", 0.0) as f64;
+                self.audio.set_bpm(&name, bpm, offset_ms);
+                true
+            }
             _ => false,
         }
     }
@@ -73,12 +111,31 @@ impl RustiEngine {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 Some(json!(self.audio.track_position(&name)))
             }
+            "sound_track_position_ms" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                Some(json!(self.audio.track_position_ms(&name)))
+            }
+            "sound_track_duration" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                Some(json!(self.audio.track_duration(&name)))
+            }
+            "sound_track_beat" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                Some(json!(self.audio.track_beat(&name)))
+            }
+            "sound_track_step" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                Some(json!(self.audio.track_step(&name)))
+            }
             "sound_is_playing" => {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 Some(json!(self.audio.is_playing(&name)))
+            }
+            "sound_is_ready" => {
+                let name = self.eval_str_input(inst_id, inputs, "SOUND");
+                Some(json!(self.audio.is_ready(&name)))
             }
             _ => None,
         }
     }
 }
-

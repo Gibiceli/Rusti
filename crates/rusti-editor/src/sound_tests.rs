@@ -83,6 +83,10 @@ fn import_copies_locally_survives_source_deletion_and_avoids_overwrite() {
         pitch: 1.25,
         looping: false,
         object: Some("Player".into()),
+        stream: Some(false),
+        bpm: 0.0,
+        offset_ms: 0.0,
+        duration_secs: first.duration_secs,
     }]);
     audio.play("ply_salto").unwrap();
     assert!(audio.is_playing("ply_salto"));
@@ -177,6 +181,10 @@ fn sound_node_prefix_and_rename_propagates_to_all_scripts() {
         pitch: 1.1,
         looping: false,
         object: Some("Player".into()),
+        stream: None,
+        bpm: 120.0,
+        offset_ms: 0.0,
+        duration_secs: None,
     };
     let final_key = sound_io::update_sound_asset(&root, "ply_sonido", updated, &proj.objects).unwrap();
     assert_eq!(final_key, "ply_brinco");
@@ -265,6 +273,10 @@ fn add_sound_node_persists_empty_asset_and_repairs_orphan_node() {
         pitch: 1.0,
         looping: false,
         object: Some("Dango".into()),
+        stream: None,
+        bpm: 0.0,
+        offset_ms: 0.0,
+        duration_secs: imp.duration_secs,
     };
     let final_key = sound_io::upsert_sound_asset(&root, "dng_sonido", repaired, &proj_after_add.objects).unwrap();
     assert_eq!(final_key, "dng_sonido");
@@ -305,5 +317,21 @@ fn async_waveform_worker_computes_once_and_hits_cache() {
     assert_eq!(workers.waveform_cache.len(), 1);
 
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn import_mp3_keeps_native_mp3_by_default_without_wav_bloat() {
+    let root = temp_dir("mp3_native");
+    let ext_dir = temp_dir("mp3_native_ext");
+    let src_mp3 = ext_dir.join("song.mp3");
+    write_minimal_mp3(&src_mp3, 8);
+
+    let imp = import_audio_file(&root, &src_mp3, "musica", Some("fnf_song"), false).unwrap();
+    assert_eq!(imp.rel_file, "musica/fnf_song.mp3", "MP3 must be copied natively for streaming");
+    assert!(root.join("sounds").join(&imp.rel_file).is_file());
+    assert!(imp.warning.is_none());
+
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&ext_dir);
 }
 

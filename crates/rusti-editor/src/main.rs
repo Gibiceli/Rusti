@@ -70,7 +70,7 @@ impl RustiEditorApp {
         let last_sig = work_session.saved_path.as_deref().map(compute_folder_signature).unwrap_or(0);
         let mut object_tree = ObjectTreeState::default(); object_tree.folders_order = folder_io::load_folders_order(&project_path);
         let mut viewport = StageViewport::from_project(project);
-        viewport.engine.audio.prewarm();
+        viewport.engine.audio.warm_device_only();
         let mut sound_editor = sound_editor::SoundEditorState::default();
         sound_editor.reset_project(&project_path, &viewport.engine.project.sounds);
         let mut mcp_sync = mcp_sync::McpSyncState::default();
@@ -201,7 +201,7 @@ impl eframe::App for RustiEditorApp {
             }
             self.startup_frames += 1;
         }
-        self.poll_mcp_live_reload(); self.poll_external_player(ctx);
+        self.poll_mcp_live_reload(); self.poll_external_player(ctx); self.poll_global_sound_import(ctx);
         self.sync_window_title_if_changed(ctx);
         if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
         self.intercept_close_request(ctx);

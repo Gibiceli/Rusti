@@ -1,11 +1,12 @@
 use crate::sound_async::SoundAsyncWorkers;
 use crate::sound_convert::sound_full_path;
 use crate::sound_io;
+use crate::sound_tree::{paint_waveform_box, show_import_loading_banner};
 use crate::theme::{ACCENT_PLAY, ACCENT_SAGE, ACCENT_STOP};
 use eframe::egui::{self, Color32, RichText, Rounding, Ui};
 use rusti_player::sounds::{suggest_object_prefix, suggest_sound_key, SoundAsset};
 use rusti_player::AudioEngine;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone)]
@@ -18,6 +19,7 @@ pub struct SoundEditorState {
     pub preview_audio: AudioEngine,
     pub last_tick: Instant,
     pub workers: SoundAsyncWorkers,
+    loaded_root: Option<PathBuf>,
     loaded_key: String,
     key_buf: String,
     folder_buf: String,
@@ -35,6 +37,7 @@ impl Default for SoundEditorState {
             preview_audio: AudioEngine::default(),
             last_tick: Instant::now(),
             workers: SoundAsyncWorkers::default(),
+            loaded_root: None,
             loaded_key: String::new(),
             key_buf: String::new(),
             folder_buf: String::new(),
@@ -49,15 +52,20 @@ impl Default for SoundEditorState {
 }
 
 impl SoundEditorState {
+    /// Actualiza registro y raíz sin tirar la caché de audio ni waveforms cuando sigue siendo el mismo proyecto.
     pub fn reset_project(&mut self, root: &Path, sounds: &[SoundAsset]) {
-        self.preview_audio.stop_all();
-        self.preview_audio.set_project_root(root.to_path_buf());
+        let root_changed = self.loaded_root.as_deref() != Some(root);
+        if root_changed {
+            self.preview_audio.stop_all();
+            self.preview_audio.set_project_root(root.to_path_buf());
+            self.preview_audio.warm_device_only();
+            self.workers.clear_cache();
+            self.waveform_peaks = None;
+            self.waveform_duration = None;
+            self.loaded_key.clear();
+            self.loaded_root = Some(root.to_path_buf());
+        }
         self.preview_audio.set_registry(sounds);
-        self.preview_audio.prewarm();
-        self.workers.clear_cache();
-        self.waveform_peaks = None;
-        self.waveform_duration = None;
-        self.loaded_key.clear();
     }
 
     pub fn stop_preview(&mut self) { self.preview_audio.stop_all(); }
@@ -71,12 +79,12 @@ impl SoundEditorState {
             self.status_note = None;
             self.warning_note = None;
             self.waveform_peaks = None;
-            self.waveform_duration = None;
+            self.waveform_duration = asset.duration_secs;
         }
         let full = sound_full_path(project_root, &asset.file);
         if let Some((peaks, dur)) = self.workers.get_or_spawn_waveform(&full, asset.is_wav()) {
             self.waveform_peaks = peaks;
-            self.waveform_duration = dur;
+            self.waveform_duration = dur.or(asset.duration_secs);
         } else {
             ctx.request_repaint_after(Duration::from_millis(80));
         }
@@ -88,14 +96,12 @@ impl SoundEditorState {
         project_root: &Path,
         asset: &SoundAsset,
         owner_object: Option<&str>,
-        all_sounds: &[SoundAsset],
         objects: &[rusti_player::project::SpriteDef],
     ) -> Option<SoundEditorEvent> {
         let now = Instant::now();
         let dt = now.duration_since(self.last_tick).as_secs_f64().clamp(0.0, 0.1);
         self.last_tick = now;
         self.preview_audio.step(dt);
-        self.preview_audio.set_registry(all_sounds);
 
         let mut evt = None;
         let mut edited = asset.clone();
@@ -103,18 +109,21 @@ impl SoundEditorState {
 
         if let Some((_p, (peaks, dur))) = self.workers.poll_waveform() {
             self.waveform_peaks = peaks;
-            self.waveform_duration = dur;
+            self.waveform_duration = dur.or(asset.duration_secs);
         }
-        if let Some(job) = self.workers.poll_import() {
+        if let Some(job) = self.workers.poll_import_editor() {
             match job.res {
                 Ok(imp) => {
+                    let full = sound_full_path(project_root, &imp.rel_file);
                     edited.file = imp.rel_file.clone();
                     edited.folder = self.folder_buf.trim().to_string();
+                    edited.duration_secs = imp.duration_secs;
                     let verb = if job.is_replace { "Reemplazado por" } else { "Importado localmente" };
                     let (note, warn) = format_import_notes(verb, &imp);
                     self.status_note = Some(note);
                     self.warning_note = warn;
-                    self.workers.invalidate_waveform(&sound_full_path(project_root, &imp.rel_file));
+                    self.workers.invalidate_waveform(&full);
+                    self.preview_audio.invalidate_file(&full);
                     save_now = true;
                 }
                 Err(e) => self.warning_note = Some(e),
@@ -122,7 +131,8 @@ impl SoundEditorState {
         }
         self.sync_loaded(ui.ctx(), project_root, asset);
 
-        let importing = self.workers.is_importing();
+        let import_info = self.workers.active_import_info().map(|(l, e, _)| (l.to_string(), e));
+        let importing = import_info.is_some();
         if importing { ui.ctx().request_repaint_after(Duration::from_millis(80)); }
 
         let header = match owner_object {
@@ -141,18 +151,15 @@ impl SoundEditorState {
                 let import_btn = if asset.file.is_empty() {
                     egui::Button::new(RichText::new("Importar audio...").strong().color(Color32::WHITE))
                         .fill(ACCENT_SAGE).rounding(Rounding::same(5.0))
-                } else {
-                    egui::Button::new("Importar audio...")
-                };
+                } else { egui::Button::new("Importar audio...") };
                 if ui.add_enabled(!importing, import_btn).clicked() {
                     if let Some(src) = rfd::FileDialog::new()
                         .set_title("Importar audio (.wav, .ogg, .mp3)")
                         .add_filter("Audio", &["wav", "ogg", "mp3"]).pick_file()
                     {
                         let stem = suggest_stem_for_import(&asset.key, &src, owner_object);
-                        self.status_note = Some("Importando / convirtiendo audio...".to_string());
                         self.warning_note = None;
-                        self.workers.start_import(project_root.to_path_buf(), src, self.folder_buf.clone(), stem, self.prefer_ogg, false);
+                        self.workers.start_import(project_root.to_path_buf(), src, self.folder_buf.clone(), stem, self.prefer_ogg, false, false);
                     }
                 }
                 if ui.add_enabled(!importing && !asset.file.is_empty(), egui::Button::new("Reemplazar archivo")).clicked() {
@@ -160,12 +167,12 @@ impl SoundEditorState {
                         .set_title("Reemplazar archivo de audio")
                         .add_filter("Audio", &["wav", "ogg", "mp3"]).pick_file()
                     {
-                        self.status_note = Some("Importando / convirtiendo audio...".to_string());
                         self.warning_note = None;
-                        self.workers.start_import(project_root.to_path_buf(), src, self.folder_buf.clone(), asset.key.clone(), self.prefer_ogg, true);
+                        self.workers.start_import(project_root.to_path_buf(), src, self.folder_buf.clone(), asset.key.clone(), self.prefer_ogg, true, false);
                     }
                 }
-                ui.checkbox(&mut self.prefer_ogg, "MP3 → .ogg (si hay ffmpeg)");
+                ui.checkbox(&mut self.prefer_ogg, "Convertir MP3 → .ogg (ffmpeg)")
+                    .on_hover_text("Desactivado por defecto: copia .mp3 nativo y lo reproduce en streaming al instante.");
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.confirm_delete {
                         if ui.button("Cancelar").clicked() { self.confirm_delete = false; }
@@ -183,9 +190,9 @@ impl SoundEditorState {
                 });
             });
 
-            if importing {
+            if let Some((lbl, elapsed)) = &import_info {
                 ui.add_space(4.0);
-                ui.label(RichText::new("Importando / convirtiendo audio...").small().color(ACCENT_SAGE));
+                show_import_loading_banner(ui, lbl, *elapsed);
             } else if asset.file.is_empty() && self.status_note.is_none() {
                 ui.add_space(4.0);
                 ui.label(RichText::new("Sin archivo de audio aún. Pulsa 'Importar audio...' para añadir .wav, .ogg o .mp3.").small().weak());
@@ -195,25 +202,28 @@ impl SoundEditorState {
                 ui.label(RichText::new(format!("[!] {}", warn)).small().color(Color32::from_rgb(245, 198, 92)));
             }
             if let Some(note) = &self.status_note {
-                if !importing {
-                    ui.add_space(4.0);
-                    ui.label(RichText::new(note).small().color(ACCENT_SAGE));
-                }
+                if !importing { ui.add_space(4.0); ui.label(RichText::new(note).small().color(ACCENT_SAGE)); }
             }
             ui.add_space(8.0);
 
             let pos = self.preview_audio.track_position(&asset.key);
-            let dur = self.waveform_duration.unwrap_or(0.0);
+            let dur = self.waveform_duration.or(asset.duration_secs).unwrap_or(0.0);
             let progress = if dur > 0.0 { (pos / dur).clamp(0.0, 1.0) as f32 } else { 0.0 };
-            let (wf_rect, _) = ui.allocate_exact_size(egui::Vec2::new(ui.available_width().max(220.0), 110.0), egui::Sense::hover());
-            crate::sound_tree::paint_waveform_box(ui, wf_rect, asset, self.waveform_peaks.as_deref(), progress, pos, dur);
+            let (wf_rect, wf_resp) = ui.allocate_exact_size(egui::Vec2::new(ui.available_width().max(220.0), 110.0), egui::Sense::click_and_drag());
+            if dur > 0.0 && (wf_resp.clicked() || wf_resp.dragged()) {
+                if let Some(p) = wf_resp.interact_pointer_pos() {
+                    let frac = ((p.x - wf_rect.left() - 10.0) / (wf_rect.width() - 20.0).max(1.0)).clamp(0.0, 1.0);
+                    self.preview_audio.seek(&asset.key, frac as f64 * dur);
+                }
+            }
+            paint_waveform_box(ui, wf_rect, asset, self.waveform_peaks.as_deref(), progress, pos, dur);
             ui.add_space(6.0);
 
             let playing = self.preview_audio.is_playing(&asset.key);
-            let loading_audio = self.preview_audio.is_loading(&asset.key)
-                || self.workers.is_loading_waveform(&sound_full_path(project_root, &asset.file));
+            let full_path = sound_full_path(project_root, &asset.file);
+            let loading_audio = self.preview_audio.is_loading(&asset.key) || self.workers.is_loading_waveform(&full_path);
             ui.horizontal(|ui| {
-                let has_file = !asset.file.is_empty() && sound_full_path(project_root, &asset.file).is_file();
+                let has_file = !asset.file.is_empty() && full_path.is_file();
                 let play_btn = egui::Button::new(RichText::new("Reproducir").color(Color32::WHITE))
                     .fill(ACCENT_PLAY).rounding(Rounding::same(5.0));
                 if ui.add_enabled(has_file && !importing, play_btn).clicked() {
@@ -227,6 +237,7 @@ impl SoundEditorState {
                 if ui.add(stop_btn).clicked() { self.preview_audio.stop(&asset.key); }
                 ui.separator();
                 if loading_audio {
+                    ui.spinner();
                     ui.label(RichText::new("Cargando audio...").small().weak());
                     ui.ctx().request_repaint_after(Duration::from_millis(80));
                 } else {
@@ -242,15 +253,10 @@ impl SoundEditorState {
                 ui.label("Clave (bloques):");
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.key_buf).desired_width(180.0));
-                    if ui.button("Aplicar").clicked() && self.key_buf.trim() != asset.key {
-                        edited.key = self.key_buf.clone();
-                        save_now = true;
-                    }
+                    if ui.button("Aplicar").clicked() && self.key_buf.trim() != asset.key { edited.key = self.key_buf.clone(); save_now = true; }
                     if let Some(obj) = owner_object {
                         let pref = suggest_object_prefix(obj);
-                        if ui.small_button(format!("Usar {}_", pref)).on_hover_text(format!("prefijo sugerido: {}_", pref)).clicked() {
-                            self.key_buf = suggest_sound_key(obj, &self.key_buf);
-                        }
+                        if ui.small_button(format!("Usar {}_", pref)).clicked() { self.key_buf = suggest_sound_key(obj, &self.key_buf); }
                     }
                 });
                 ui.end_row();
@@ -260,13 +266,20 @@ impl SoundEditorState {
                     ui.add(egui::TextEdit::singleline(&mut self.folder_buf).desired_width(180.0).hint_text("sfx, musica, ui..."));
                     for quick in ["", "sfx", "musica", "ui"] {
                         let lbl = if quick.is_empty() { "raíz" } else { quick };
-                        if ui.small_button(lbl).clicked() {
-                            self.folder_buf = quick.to_string();
-                            edited.folder = self.folder_buf.clone();
+                        if ui.small_button(lbl).clicked() { self.folder_buf = quick.to_string(); edited.folder = self.folder_buf.clone(); save_now = true; }
+                    }
+                    if ui.small_button("Guardar").clicked() { edited.folder = self.folder_buf.clone(); save_now = true; }
+                });
+                ui.end_row();
+
+                ui.label("Modo de carga:");
+                ui.horizontal(|ui| {
+                    for (opt, lbl) in [(None, "Auto"), (Some(true), "Streaming (música)"), (Some(false), "Estático (SFX RAM)")] {
+                        if ui.selectable_label(edited.stream == opt, lbl).clicked() && edited.stream != opt {
+                            edited.stream = opt;
                             save_now = true;
                         }
                     }
-                    if ui.small_button("Guardar").clicked() { edited.folder = self.folder_buf.clone(); save_now = true; }
                 });
                 ui.end_row();
 
@@ -284,6 +297,19 @@ impl SoundEditorState {
                 if rp.drag_stopped() || (rp.lost_focus() && (edited.pitch - asset.pitch).abs() > 1e-4) { save_now = true; }
                 ui.end_row();
 
+                ui.label("Ritmo (BPM / Offset):");
+                ui.horizontal(|ui| {
+                    let mut bpm = edited.bpm;
+                    let rb = ui.add(egui::DragValue::new(&mut bpm).range(0.0..=600.0).speed(1.0).suffix(" BPM"));
+                    if rb.changed() { edited.bpm = bpm; self.preview_audio.set_bpm(&asset.key, edited.bpm, edited.offset_ms); }
+                    if rb.drag_stopped() || (rb.lost_focus() && (edited.bpm - asset.bpm).abs() > 1e-4) { save_now = true; }
+                    let mut off = edited.offset_ms;
+                    let ro = ui.add(egui::DragValue::new(&mut off).range(-60_000.0..=60_000.0).speed(5.0).suffix(" ms"));
+                    if ro.changed() { edited.offset_ms = off; self.preview_audio.set_bpm(&asset.key, edited.bpm, edited.offset_ms); }
+                    if ro.drag_stopped() || (ro.lost_focus() && (edited.offset_ms - asset.offset_ms).abs() > 1e-4) { save_now = true; }
+                });
+                ui.end_row();
+
                 ui.label("Bucle (loop):");
                 if ui.checkbox(&mut edited.looping, "Reproducir en bucle por defecto").changed() { save_now = true; }
                 ui.end_row();
@@ -295,11 +321,7 @@ impl SoundEditorState {
                 Ok(new_key) => {
                     self.loaded_key = new_key.clone();
                     self.key_buf = new_key.clone();
-                    evt = Some(SoundEditorEvent::Saved {
-                        old_key: asset.key.clone(),
-                        new_key: new_key.clone(),
-                        status: format!("Sonido guardado: {}", new_key),
-                    });
+                    evt = Some(SoundEditorEvent::Saved { old_key: asset.key.clone(), new_key: new_key.clone(), status: format!("Sonido guardado: {}", new_key) });
                 }
                 Err(e) => self.warning_note = Some(e),
             }
@@ -313,20 +335,13 @@ fn format_import_notes(verb: &str, imp: &crate::sound_convert::ImportedAudio) ->
         Some(d) if d > 0.0 => format!("{}: sounds/{} ({:.1}s)", verb, imp.rel_file, d),
         _ => format!("{}: sounds/{}", verb, imp.rel_file),
     };
-    let warning = imp.warning.clone().or_else(|| {
-        let is_wav = imp.rel_file.to_ascii_lowercase().ends_with(".wav");
-        imp.duration_secs.filter(|&d| is_wav && d > 30.0)
-            .map(|d| format!("El .wav dura {:.1}s (>30s); considera usar .ogg para reducir tamaño", d))
-    });
-    (status, warning)
+    (status, imp.warning.clone())
 }
 
 fn suggest_stem_for_import(current_key: &str, src: &Path, owner_object: Option<&str>) -> String {
     let file_stem = src.file_stem().and_then(|s| s.to_str()).unwrap_or("audio");
     if let Some(obj) = owner_object {
-        if current_key.ends_with("_sonido") || current_key.is_empty() {
-            return suggest_sound_key(obj, file_stem);
-        }
+        if current_key.ends_with("_sonido") || current_key.is_empty() { return suggest_sound_key(obj, file_stem); }
     }
     if current_key.is_empty() { file_stem.to_string() } else { current_key.to_string() }
 }

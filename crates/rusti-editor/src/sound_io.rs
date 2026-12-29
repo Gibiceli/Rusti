@@ -8,15 +8,25 @@ use std::path::Path;
 
 pub const SOUND_OPCODES: &[&str] = &[
     "sound_play",
+    "sound_play_music",
     "sound_play_loop",
+    "sound_play_synced",
     "sound_stop",
     "sound_pause",
     "sound_resume",
+    "sound_seek",
     "sound_set_volume",
     "sound_fade_volume",
     "sound_set_pitch",
+    "sound_set_panning",
+    "sound_set_bpm",
     "sound_track_position",
+    "sound_track_position_ms",
+    "sound_track_duration",
+    "sound_track_beat",
+    "sound_track_step",
     "sound_is_playing",
+    "sound_is_ready",
 ];
 
 pub fn collect_sound_keys(sounds: &[SoundAsset]) -> Vec<String> {
@@ -163,21 +173,23 @@ fn rename_sound_in_blocks_file(path: &Path, old_key: &str, new_key: &str) {
             if !SOUND_OPCODES.contains(&op) {
                 continue;
             }
-            if let Some(arr) = blk
-                .get_mut("inputs")
-                .and_then(|v| v.as_object_mut())
-                .and_then(|i| i.get_mut("SOUND"))
-                .and_then(|v| v.as_array_mut())
-            {
-                if arr.len() >= 2 {
-                    if let Some(lit) = arr[1].as_array_mut() {
-                        if lit.len() >= 2 && lit[1].as_str().is_some_and(|s| s.eq_ignore_ascii_case(old_key)) {
-                            lit[1] = json!(new_key);
+            for slot in ["SOUND", "SOUND1", "SOUND2"] {
+                if let Some(arr) = blk
+                    .get_mut("inputs")
+                    .and_then(|v| v.as_object_mut())
+                    .and_then(|i| i.get_mut(slot))
+                    .and_then(|v| v.as_array_mut())
+                {
+                    if arr.len() >= 2 {
+                        if let Some(lit) = arr[1].as_array_mut() {
+                            if lit.len() >= 2 && lit[1].as_str().is_some_and(|s| s.eq_ignore_ascii_case(old_key)) {
+                                lit[1] = json!(new_key);
+                                changed = true;
+                            }
+                        } else if arr[1].as_str().is_some_and(|s| s.eq_ignore_ascii_case(old_key)) {
+                            arr[1] = json!(new_key);
                             changed = true;
                         }
-                    } else if arr[1].as_str().is_some_and(|s| s.eq_ignore_ascii_case(old_key)) {
-                        arr[1] = json!(new_key);
-                        changed = true;
                     }
                 }
             }
@@ -221,15 +233,7 @@ pub fn create_sound_node_asset(
     let base_key = rusti_player::sounds::suggest_sound_key(object_name, "sonido");
     let created = add_sound_asset(
         project_root,
-        SoundAsset {
-            key: base_key,
-            file: String::new(),
-            folder: "sfx".to_string(),
-            volume: 1.0,
-            pitch: 1.0,
-            looping: false,
-            object: Some(object_name.to_string()),
-        },
+        SoundAsset::new_empty(base_key, "sfx".to_string(), Some(object_name.to_string())),
     )?;
     let mut id = format!("sound_{}", created.key);
     let mut i = 2usize;

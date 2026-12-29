@@ -2187,6 +2187,166 @@
       ]
     },
     {
+      "opcode": "sound_play_music",
+      "category": "sound",
+      "shape": "stack",
+      "label": "reproducir música [SOUND] (stream)",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_play_synced",
+      "category": "sound",
+      "shape": "stack",
+      "label": "iniciar pistas sincronizadas [SOUND1] y [SOUND2] desde [START] s",
+      "inputs": [
+        {
+          "name": "SOUND1",
+          "kind": "menu",
+          "default": "inst.ogg"
+        },
+        {
+          "name": "SOUND2",
+          "kind": "menu",
+          "default": "voices.ogg"
+        },
+        {
+          "name": "START",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_seek",
+      "category": "sound",
+      "shape": "stack",
+      "label": "ir a segundo [SECONDS] en [SOUND]",
+      "inputs": [
+        {
+          "name": "SECONDS",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_set_panning",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fijar paneo de [SOUND] a [PAN]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        },
+        {
+          "name": "PAN",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_set_bpm",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fijar BPM de [SOUND] a [BPM] con offset [OFFSET] ms",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        },
+        {
+          "name": "BPM",
+          "kind": "number",
+          "default": "120"
+        },
+        {
+          "name": "OFFSET",
+          "kind": "number",
+          "default": "0"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_track_position_ms",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "posición de pista [SOUND] (ms)",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_track_duration",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "duración de pista [SOUND] (s)",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_track_beat",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "beat actual de [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_track_step",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "step actual de [SOUND]",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_is_ready",
+      "category": "sound",
+      "shape": "boolean",
+      "label": "¿sonido [SOUND] listo?",
+      "inputs": [
+        {
+          "name": "SOUND",
+          "kind": "menu",
+          "default": "musica.ogg"
+        }
+      ]
+    },
+    {
       "opcode": "sensing_keypressed",
       "category": "sensing",
       "shape": "boolean",

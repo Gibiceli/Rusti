@@ -24,7 +24,28 @@ pub struct SoundAsset {
     pub looping: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub object: Option<String>,
+    /// `None` = automático (streaming para música/.ogg/.mp3/>1 MB); `Some(true)` = stream; `Some(false)` = estático en RAM.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<bool>,
+    /// BPM opcional para juegos de ritmo (`0.0` = sin definir, rango válido `20..=600`).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub bpm: f64,
+    /// Desplazamiento en milisegundos del beat 0 respecto al inicio del audio.
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub offset_ms: f64,
+    /// Duración cacheada en segundos al importar (evita re-leer archivos grandes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_secs: Option<f64>,
 }
+
+fn is_zero_f64(v: &f64) -> bool {
+    !v.is_finite() || v.abs() < 1e-6
+}
+
+/// Umbral por encima del cual un `.wav` sin marca explícita usa streaming desde disco (`1 MB`).
+pub const AUTO_STREAM_SIZE_BYTES: u64 = 1024 * 1024;
+/// Umbral de duración sobre el que se recomienda/activa streaming automático (`8 s`).
+pub const AUTO_STREAM_DURATION_SECS: f64 = 8.0;
 
 impl SoundAsset {
     pub fn clamped(mut self) -> Self {
@@ -33,6 +54,17 @@ impl SoundAsset {
         self.folder = normalize_sound_folder(&self.folder);
         self.volume = self.volume.clamp(0.0, 1.5);
         self.pitch = self.pitch.clamp(0.25, 3.0);
+        self.bpm = if self.bpm.is_finite() && self.bpm > 0.0 {
+            self.bpm.clamp(20.0, 600.0)
+        } else {
+            0.0
+        };
+        self.offset_ms = if self.offset_ms.is_finite() {
+            self.offset_ms.clamp(-60_000.0, 60_000.0)
+        } else {
+            0.0
+        };
+        self.duration_secs = self.duration_secs.filter(|d| d.is_finite() && *d >= 0.0);
         self
     }
 
@@ -42,6 +74,52 @@ impl SoundAsset {
 
     pub fn is_ogg(&self) -> bool {
         self.file.to_ascii_lowercase().ends_with(".ogg")
+    }
+
+    pub fn is_mp3(&self) -> bool {
+        self.file.to_ascii_lowercase().ends_with(".mp3")
+    }
+
+    pub fn is_music_folder(&self) -> bool {
+        let f = self.folder.to_ascii_lowercase();
+        f == "musica"
+            || f == "music"
+            || f == "bgm"
+            || f == "songs"
+            || f.starts_with("musica/")
+            || f.starts_with("music/")
+            || f.starts_with("bgm/")
+            || f.starts_with("songs/")
+    }
+
+    /// Decide si debe reproducirse por streaming desde disco o decodificarse entero en RAM (SFX).
+    pub fn should_stream(&self, file_bytes: u64, probed_duration: Option<f64>) -> bool {
+        if let Some(explicit) = self.stream {
+            return explicit;
+        }
+        if self.looping || self.is_ogg() || self.is_mp3() || self.is_music_folder() {
+            return true;
+        }
+        if file_bytes >= AUTO_STREAM_SIZE_BYTES {
+            return true;
+        }
+        probed_duration.or(self.duration_secs).is_some_and(|d| d >= AUTO_STREAM_DURATION_SECS)
+    }
+
+    pub fn new_empty(key: String, folder: String, object: Option<String>) -> Self {
+        Self {
+            key,
+            file: String::new(),
+            folder,
+            volume: 1.0,
+            pitch: 1.0,
+            looping: false,
+            object,
+            stream: None,
+            bpm: 0.0,
+            offset_ms: 0.0,
+            duration_secs: None,
+        }
     }
 }
 
@@ -190,6 +268,10 @@ mod tests {
             pitch: 1.5,
             looping: true,
             object: Some("Player".into()),
+            stream: Some(false),
+            bpm: 0.0,
+            offset_ms: 0.0,
+            duration_secs: Some(0.25),
         }]);
 
         engine.play("ply_salto").unwrap();

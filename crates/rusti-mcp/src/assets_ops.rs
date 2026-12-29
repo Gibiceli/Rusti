@@ -185,8 +185,8 @@ pub fn upsert_sound(root: &Path, args: &Value) -> Result<Value, String> {
         let src = Path::new(src_raw);
         if !src.is_file() { return Err(format!("Archivo de audio no encontrado: {}", src.display())); }
         let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("wav").to_ascii_lowercase();
-        if !matches!(ext.as_str(), "wav" | "ogg") {
-            return Err("Formato no soportado por AudioEngine (usa .wav o .ogg)".to_string());
+        if !matches!(ext.as_str(), "wav" | "ogg" | "mp3") {
+            return Err("Formato no soportado por AudioEngine (usa .wav, .ogg o .mp3)".to_string());
         }
         let fname = format!("{}.{}", key, ext);
         rel_file = if folder.is_empty() { fname } else { format!("{}/{}", folder, fname) };
@@ -204,6 +204,10 @@ pub fn upsert_sound(root: &Path, args: &Value) -> Result<Value, String> {
         pitch: args.get("pitch").and_then(Value::as_f64).unwrap_or(1.0),
         looping: args.get("looping").and_then(Value::as_bool).unwrap_or(false),
         object: args.get("object").and_then(Value::as_str).map(str::to_string),
+        stream: args.get("stream").and_then(Value::as_bool),
+        bpm: args.get("bpm").and_then(Value::as_f64).unwrap_or(0.0),
+        offset_ms: args.get("offset_ms").and_then(Value::as_f64).unwrap_or(0.0),
+        duration_secs: args.get("duration_secs").and_then(Value::as_f64),
     }.clamped();
 
     let manifest_path = root.join("project.rusti.json");

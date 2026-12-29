@@ -15,6 +15,28 @@ pub struct SoundTreeState {
     pub section_collapsed: bool,
 }
 
+/// Banner reutilizable con spinner + barra animada mientras se importa o convierte un archivo de audio.
+pub(crate) fn show_import_loading_banner(ui: &mut Ui, label: &str, elapsed_secs: f32) {
+    let frame = egui::Frame::none()
+        .fill(Color32::from_rgb(28, 42, 35))
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(92, 141, 118)))
+        .rounding(Rounding::same(5.0))
+        .inner_margin(egui::Margin::symmetric(8.0, 5.0));
+    frame.show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            let txt = if label.is_empty() {
+                format!("Cargando archivo... ({:.1}s)", elapsed_secs)
+            } else {
+                format!("Cargando '{}' ({:.1}s)", label, elapsed_secs)
+            };
+            ui.label(RichText::new(txt).small().color(Color32::from_rgb(212, 236, 224)));
+        });
+        let phase = (elapsed_secs * 1.4).sin() * 0.5 + 0.5;
+        ui.add(egui::ProgressBar::new(0.18 + phase * 0.68).desired_height(4.0).animate(true));
+    });
+}
+
 impl SoundTreeState {
     pub fn show(
         &mut self,
@@ -22,6 +44,7 @@ impl SoundTreeState {
         sounds: &[SoundAsset],
         selected_sound_key: Option<&str>,
         search_query: &str,
+        import_info: Option<(&str, f32)>,
     ) -> Option<SoundTreeAction> {
         let mut action = None;
         let query = search_query.trim().to_lowercase();
@@ -44,7 +67,11 @@ impl SoundTreeState {
                 self.section_collapsed = !self.section_collapsed;
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.small_button("Importar...").on_hover_text("Importar .wav/.ogg/.mp3 a sounds/").clicked() {
+                let busy = import_info.is_some();
+                if ui.add_enabled(!busy, egui::Button::new("Importar...").small())
+                    .on_hover_text("Importar .wav/.ogg/.mp3 a sounds/")
+                    .clicked()
+                {
                     action = Some(SoundTreeAction::ImportGlobalSound);
                 }
                 if ui.small_button("+ Sonido").on_hover_text("Crear entrada de sonido global").clicked() {
@@ -52,6 +79,12 @@ impl SoundTreeState {
                 }
             });
         });
+
+        if let Some((lbl, elapsed)) = import_info {
+            ui.add_space(3.0);
+            show_import_loading_banner(ui, lbl, elapsed);
+            ui.add_space(3.0);
+        }
 
         if self.section_collapsed && query.is_empty() {
             return action;
@@ -66,11 +99,7 @@ impl SoundTreeState {
         let mut by_folder: BTreeMap<String, Vec<&SoundAsset>> = BTreeMap::new();
         for s in matching {
             let f = normalize_sound_folder(&s.folder);
-            if f.is_empty() {
-                root_items.push(s);
-            } else {
-                by_folder.entry(f).or_default().push(s);
-            }
+            if f.is_empty() { root_items.push(s); } else { by_folder.entry(f).or_default().push(s); }
         }
 
         egui::ScrollArea::vertical().id_salt("sounds_tree_scroll").max_height(180.0).show(ui, |ui| {
@@ -86,11 +115,7 @@ impl SoundTreeState {
                     aresp.clicked() || lbl.clicked()
                 }).inner;
                 if clicked {
-                    if closed {
-                        self.collapsed_folders.remove(&folder);
-                    } else {
-                        self.collapsed_folders.insert(folder.clone());
-                    }
+                    if closed { self.collapsed_folders.remove(&folder); } else { self.collapsed_folders.insert(folder.clone()); }
                 }
                 if !closed {
                     ui.indent(format!("snd_fld_{}", folder), |ui| {
@@ -130,16 +155,22 @@ fn draw_sound_row(
     } else {
         ui.visuals().text_color()
     };
-    let badge = if sound.looping { "[loop]" } else { "[sfx]" };
+    let badge = if sound.looping {
+        "[loop]"
+    } else if sound.should_stream(0, sound.duration_secs) {
+        "[stream]"
+    } else {
+        "[sfx]"
+    };
     let resp = ui.selectable_label(selected, RichText::new(format!("{} {}", badge, sound.key)).color(text_col).size(11.5));
     if highlight {
         ui.painter().rect_stroke(resp.rect, Rounding::same(3.0), Stroke::new(1.0_f32, Color32::from_rgb(207, 99, 207)));
     }
-    if resp.clicked() {
-        *action = Some(SoundTreeAction::SelectSound(sound.key.clone()));
-    }
+    if resp.clicked() { *action = Some(SoundTreeAction::SelectSound(sound.key.clone())); }
     if !sound.file.is_empty() {
-        resp.on_hover_text(format!("sounds/{} · {:.0}% · {:.2}x", sound.file, sound.volume * 100.0, sound.pitch));
+        let bpm_txt = if sound.bpm > 0.0 { format!(" · {:.0} BPM", sound.bpm) } else { String::new() };
+        let dur_txt = sound.duration_secs.filter(|&d| d > 0.0).map(|d| format!(" · {:.1}s", d)).unwrap_or_default();
+        resp.on_hover_text(format!("sounds/{}{}{} · {:.0}% · {:.2}x", sound.file, dur_txt, bpm_txt, sound.volume * 100.0, sound.pitch));
     }
 }
 
@@ -179,7 +210,8 @@ pub(crate) fn paint_waveform_box(
         if fill_w > 1.0 {
             painter.rect_filled(Rect::from_min_size(bar.min, Vec2::new(fill_w, bar.height())), Rounding::same(5.0), Color32::from_rgb(207, 99, 207));
         }
-        let lbl = if dur > 0.0 { format!("Audio OGG · {:.2}s / {:.2}s", pos, dur) } else { "Audio OGG listo para reproducir".to_string() };
+        let kind = if asset.is_mp3() { "MP3 (stream)" } else if asset.is_ogg() { "OGG (stream)" } else { "Audio" };
+        let lbl = if dur > 0.0 { format!("{} · {:.2}s / {:.2}s (clic para buscar)", kind, pos, dur) } else { format!("{} listo para reproducir", kind) };
         painter.text(Pos2::new(bar.center().x, bar.top() - 14.0), egui::Align2::CENTER_CENTER, lbl, egui::FontId::proportional(11.5), Color32::from_gray(205));
     }
     let play_x = inner.left() + inner.width() * progress;
@@ -187,4 +219,3 @@ pub(crate) fn paint_waveform_box(
         painter.line_segment([Pos2::new(play_x, rect.top() + 4.0), Pos2::new(play_x, rect.bottom() - 4.0)], Stroke::new(1.6_f32, Color32::WHITE));
     }
 }
-

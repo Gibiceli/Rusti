@@ -274,7 +274,7 @@ pub fn dropdown_options(
     if slot == "COSTUME" {
         return crate::searchable_dropdown::build_costume_dropdown_options(costume_names, current);
     }
-    if slot == "SOUND" {
+    if slot == "SOUND" || slot == "SOUND1" || slot == "SOUND2" {
         let mut opts: Vec<String> = sound_names.to_vec();
         if !current.is_empty() && !opts.iter().any(|o| o == current) { opts.insert(0, current.to_string()); }
         if opts.is_empty() { opts.push(if current.is_empty() { "efecto.wav".to_string() } else { current.to_string() }); }

@@ -92,12 +92,14 @@ pub fn tool_definitions() -> Value {
             json!({ "project_path": { "type": "string" }, "name": { "type": "string" } }), &["name"]),
         tool("list_sounds", "List global sounds registered in project.rusti.json[\"sounds\"].",
             json!({ "project_path": { "type": "string" } }), &[]),
-        tool("upsert_sound", "Optionally copy a .wav/.ogg file atomically into sounds/<folder>/ and register/update SoundAsset in project.rusti.json[\"sounds\"].",
+        tool("upsert_sound", "Optionally copy a .wav/.ogg/.mp3 file atomically into sounds/<folder>/ and register/update SoundAsset in project.rusti.json[\"sounds\"].",
             json!({
                 "project_path": { "type": "string" }, "key": { "type": "string" }, "source_path": { "type": "string" },
                 "file": { "type": "string" }, "folder": { "type": "string", "default": "" },
                 "volume": { "type": "number", "default": 1.0 }, "pitch": { "type": "number", "default": 1.0 },
-                "looping": { "type": "boolean", "default": false }, "object": { "type": "string" }
+                "looping": { "type": "boolean", "default": false }, "object": { "type": "string" },
+                "stream": { "type": "boolean" }, "bpm": { "type": "number", "default": 0.0 },
+                "offset_ms": { "type": "number", "default": 0.0 }, "duration_secs": { "type": "number" }
             }), &["key"]),
         tool("delete_sound", "Unregister a sound key from project.rusti.json[\"sounds\"].",
             json!({ "project_path": { "type": "string" }, "key": { "type": "string" } }), &["key"]),

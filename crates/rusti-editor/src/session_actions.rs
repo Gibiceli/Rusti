@@ -203,6 +203,7 @@ impl RustiEditorApp {
                     if is_playing { self.viewport.stop(); self.status = "Detenido".into(); }
                     else {
                         self.flush_active_draw_and_reload(Some(ctx));
+                        self.sound_editor.stop_preview();
                         self.show_scene_in_studio = true;
                         self.viewport.ensure_textures(ctx);
                         self.viewport.engine.audio.prewarm();

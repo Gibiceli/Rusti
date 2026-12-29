@@ -103,7 +103,8 @@ impl RustiEditorApp {
         show_bottom_left_tabs(ui, &mut self.bottom_tab, self.viewport.engine.project.sounds.len(), self.project_fonts.len());
         match self.bottom_tab {
             BottomLeftTab::Sounds => {
-                if let Some(sact) = self.sound_tree.show(ui, &self.viewport.engine.project.sounds, self.selected_sound_key.as_deref(), &self.object_tree.search_query) {
+                let imp_info = self.sound_editor.workers.active_import_info().map(|(l, e, _)| (l, e));
+                if let Some(sact) = self.sound_tree.show(ui, &self.viewport.engine.project.sounds, self.selected_sound_key.as_deref(), &self.object_tree.search_query, imp_info) {
                     self.room_editor.close();
                     self.handle_sound_tree_action(sact);
                 }

@@ -46,7 +46,14 @@ impl StageViewport {
     }
 
     pub fn reload_project(&mut self, project: RustiProject) {
-        self.playing = false; self.engine = RustiEngine::from_project(project);
+        self.playing = false;
+        // Conserva el AudioManager, reloj de sincronización y caché SFX entre recargas del editor.
+        let mut kept_audio = std::mem::take(&mut self.engine.audio);
+        kept_audio.stop_all();
+        kept_audio.set_project_root(project.root_path.clone());
+        kept_audio.set_registry(&project.sounds);
+        self.engine = RustiEngine::from_project(project);
+        self.engine.audio = kept_audio;
         self.textures.clear(); self.raw_images.clear(); self.last_egui_smooth = None;
         SpriteGlCache::request_clear(&self.gl_cache); SurfaceGlCache::request_clear(&self.surf_cache); TextGlCache::request_clear(&self.text_cache); rusti_player::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache);
         self.svg_cache.clear(); self.textures_loaded = false; self.perf.reset(); self.sync_all_previews_when_stopped();

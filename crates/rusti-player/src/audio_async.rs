@@ -1,25 +1,91 @@
 #[cfg(feature = "audio")]
-use kira::{sound::static_sound::StaticSoundData, AudioManager, AudioManagerSettings, DefaultBackend};
+use kira::{
+    sound::{static_sound::StaticSoundData, streaming::StreamingSoundData, FromFileError},
+    AudioManager, AudioManagerSettings, DefaultBackend,
+};
 #[cfg(feature = "audio")]
 use std::collections::HashSet;
 #[cfg(feature = "audio")]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(feature = "audio")]
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, Sender};
+
+#[cfg(feature = "audio")]
+pub(crate) enum AudioPayload {
+    Static(StaticSoundData),
+    Stream(StreamingSoundData<FromFileError>),
+}
+
+#[cfg(feature = "audio")]
+pub(crate) struct LoadResult {
+    pub(crate) job_id: u64,
+    pub(crate) path: PathBuf,
+    pub(crate) res: Result<AudioPayload, String>,
+}
+
+#[cfg(feature = "audio")]
+enum WorkerJob {
+    Static { job_id: u64, path: PathBuf },
+    Stream { job_id: u64, path: PathBuf },
+}
+
+#[cfg(feature = "audio")]
+pub(crate) struct PendingStart {
+    pub(crate) path: PathBuf,
+    pub(crate) job_id: u64,
+    pub(crate) is_streaming: bool,
+    pub(crate) sync_group: Option<u64>,
+}
 
 #[cfg(feature = "audio")]
 pub(crate) struct AsyncAudioWorkers {
     manager_rx: Option<Receiver<Result<AudioManager<DefaultBackend>, String>>>,
-    decode_tx: mpsc::Sender<(PathBuf, Result<StaticSoundData, String>)>,
-    decode_rx: Receiver<(PathBuf, Result<StaticSoundData, String>)>,
-    pub(crate) decoding: HashSet<PathBuf>,
+    job_tx: Option<Sender<WorkerJob>>,
+    result_rx: Receiver<LoadResult>,
+    pub(crate) decoding_static: HashSet<PathBuf>,
+    next_job_id: u64,
 }
 
 #[cfg(feature = "audio")]
 impl AsyncAudioWorkers {
     pub(crate) fn new() -> Self {
-        let (decode_tx, decode_rx) = mpsc::channel();
-        Self { manager_rx: None, decode_tx, decode_rx, decoding: HashSet::new() }
+        let (result_tx, result_rx) = mpsc::channel();
+        let (job_tx, job_rx) = mpsc::channel::<WorkerJob>();
+        let spawn_ok = std::thread::Builder::new()
+            .name("rusti-audio-loader".into())
+            .spawn(move || {
+                while let Ok(job) = job_rx.recv() {
+                    let out = match job {
+                        WorkerJob::Static { job_id, path } => {
+                            let res = StaticSoundData::from_file(&path)
+                                .map(AudioPayload::Static)
+                                .map_err(|e| format!("No se pudo cargar '{}': {}", path.display(), e));
+                            LoadResult { job_id, path, res }
+                        }
+                        WorkerJob::Stream { job_id, path } => {
+                            let res = match StreamingSoundData::from_file(&path) {
+                                Ok(s) => Ok(AudioPayload::Stream(s)),
+                                // Fallback automático para contenedores sin `num_frames` en cabecera.
+                                Err(_) => StaticSoundData::from_file(&path)
+                                    .map(AudioPayload::Static)
+                                    .map_err(|e| format!("No se pudo abrir stream '{}': {}", path.display(), e)),
+                            };
+                            LoadResult { job_id, path, res }
+                        }
+                    };
+                    if result_tx.send(out).is_err() {
+                        break;
+                    }
+                }
+            })
+            .is_ok();
+        Self {
+            manager_rx: None,
+            job_tx: spawn_ok.then_some(job_tx),
+            result_rx,
+            decoding_static: HashSet::new(),
+            next_job_id: 1,
+        }
     }
 
     pub(crate) fn start_prewarm_manager(&mut self) {
@@ -28,7 +94,7 @@ impl AsyncAudioWorkers {
         }
         let (tx, rx) = mpsc::channel();
         self.manager_rx = Some(rx);
-        std::thread::spawn(move || {
+        let _ = std::thread::Builder::new().name("rusti-audio-device".into()).spawn(move || {
             let res = AudioManager::<DefaultBackend>::new(AudioManagerSettings::default())
                 .map_err(|e| format!("Audio en modo silencioso: {}", e));
             let _ = tx.send(res);
@@ -54,31 +120,39 @@ impl AsyncAudioWorkers {
         self.manager_rx.is_some()
     }
 
-    pub(crate) fn request_decode(&mut self, path: PathBuf) {
-        if !self.decoding.insert(path.clone()) {
-            return;
+    pub(crate) fn request_static(&mut self, path: PathBuf) -> u64 {
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        if !self.decoding_static.insert(path.clone()) {
+            return job_id;
         }
-        let tx = self.decode_tx.clone();
-        std::thread::spawn(move || {
-            let res = StaticSoundData::from_file(&path)
-                .map_err(|e| format!("No se pudo cargar '{}': {}", path.display(), e));
-            let _ = tx.send((path, res));
-        });
+        if let Some(ref tx) = self.job_tx {
+            let _ = tx.send(WorkerJob::Static { job_id, path });
+        }
+        job_id
     }
 
-    pub(crate) fn poll_decoded(&mut self) -> Vec<(PathBuf, Result<StaticSoundData, String>)> {
+    pub(crate) fn request_stream(&mut self, path: PathBuf) -> u64 {
+        let job_id = self.next_job_id;
+        self.next_job_id += 1;
+        if let Some(ref tx) = self.job_tx {
+            let _ = tx.send(WorkerJob::Stream { job_id, path });
+        }
+        job_id
+    }
+
+    pub(crate) fn invalidate_path(&mut self, path: &Path) {
+        self.decoding_static.remove(path);
+    }
+
+    pub(crate) fn poll_results(&mut self) -> Vec<LoadResult> {
         let mut ready = Vec::new();
-        while let Ok((path, res)) = self.decode_rx.try_recv() {
-            self.decoding.remove(&path);
-            ready.push((path, res));
+        while let Ok(item) = self.result_rx.try_recv() {
+            self.decoding_static.remove(&item.path);
+            ready.push(item);
         }
         ready
     }
-}
-
-#[cfg(feature = "audio")]
-pub(crate) struct PendingStart {
-    pub(crate) path: PathBuf,
 }
 
 #[cfg(test)]
@@ -133,4 +207,3 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
-
