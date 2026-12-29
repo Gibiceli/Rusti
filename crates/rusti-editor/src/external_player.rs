@@ -8,8 +8,45 @@ pub enum LaunchOutcome {
     Failed(String),
 }
 
+#[cfg(target_os = "windows")]
 pub fn player_binary_name() -> &'static str {
-    if cfg!(windows) { "rusti-player.exe" } else { "rusti-player" }
+    "rusti-player.exe"
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn player_binary_name() -> &'static str {
+    "rusti-player"
+}
+
+fn os_player_fallbacks_with(
+    is_release: bool,
+    is_windows: bool,
+    env_target_dir: Option<&Path>,
+) -> Vec<PathBuf> {
+    let (primary_prof, alt_prof) = if is_release {
+        ("release", "debug")
+    } else {
+        ("debug", "release")
+    };
+    let bin_name = if is_windows { "rusti-player.exe" } else { "rusti-player" };
+    let mut out = Vec::new();
+    if is_windows {
+        out.push(PathBuf::from(format!(r"F:\Rusti-target\{}\{}", primary_prof, bin_name)));
+        out.push(PathBuf::from(format!(r"F:\Rusti-target\{}\{}", alt_prof, bin_name)));
+    } else {
+        if let Some(td) = env_target_dir.filter(|p| !p.as_os_str().is_empty()) {
+            out.push(td.join(primary_prof).join(bin_name));
+            out.push(td.join(alt_prof).join(bin_name));
+        }
+        out.push(PathBuf::from("target").join(primary_prof).join(bin_name));
+        out.push(PathBuf::from("target").join(alt_prof).join(bin_name));
+    }
+    out
+}
+
+fn os_player_fallbacks(is_release: bool) -> Vec<PathBuf> {
+    let env_td = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from);
+    os_player_fallbacks_with(is_release, cfg!(target_os = "windows"), env_td.as_deref())
 }
 
 /// Resuelve `rusti-player` en la misma carpeta que `current_exe` (respetando debug/release y `CARGO_TARGET_DIR`).
@@ -23,11 +60,10 @@ pub fn resolve_player_exe_near(current_exe: Option<&Path>) -> (PathBuf, bool) {
         .is_some_and(|n| n.eq_ignore_ascii_case("release"))
         || !cfg!(debug_assertions);
     let primary = sibling.unwrap_or_else(|| {
-        PathBuf::from(if is_release {
-            r"F:\Rusti-target\release\rusti-player.exe"
-        } else {
-            r"F:\Rusti-target\debug\rusti-player.exe"
-        })
+        os_player_fallbacks(is_release)
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| PathBuf::from(bin_name))
     });
     (primary, is_release)
 }
@@ -43,17 +79,7 @@ pub fn should_build_player(exe_candidate: &Path) -> bool {
 }
 
 fn spawn_resolved_player(primary: PathBuf, is_release: bool, project_root: &Path) -> Result<(Child, u32), String> {
-    let fallbacks = if is_release {
-        [
-            PathBuf::from(r"F:\Rusti-target\release\rusti-player.exe"),
-            PathBuf::from(r"F:\Rusti-target\debug\rusti-player.exe"),
-        ]
-    } else {
-        [
-            PathBuf::from(r"F:\Rusti-target\debug\rusti-player.exe"),
-            PathBuf::from(r"F:\Rusti-target\release\rusti-player.exe"),
-        ]
-    };
+    let fallbacks = os_player_fallbacks(is_release);
     let exe = std::iter::once(primary)
         .chain(fallbacks)
         .find(|p| p.is_file())
@@ -208,5 +234,15 @@ mod tests {
         assert!(!should_build_player(&resolved), "existing sibling player must launch directly without build");
 
         let _ = fs::remove_dir_all(rel_dir.parent().unwrap());
+    }
+
+    #[test]
+    fn non_windows_fallbacks_use_cargo_target_dir_and_no_exe() {
+        let custom = Path::new("/tmp/custom-target");
+        let list = os_player_fallbacks_with(false, false, Some(custom));
+        assert_eq!(list[0], custom.join("debug").join("rusti-player"));
+        assert_eq!(list[1], custom.join("release").join("rusti-player"));
+        assert_eq!(list[2], PathBuf::from("target").join("debug").join("rusti-player"));
+        assert!(list.iter().all(|p| !p.to_string_lossy().contains("F:")));
     }
 }

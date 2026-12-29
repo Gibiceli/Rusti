@@ -13,8 +13,17 @@ pub enum TemplateDecision {
     BuildNeeded { target_exe: PathBuf, reason: String },
 }
 
+pub fn player_bin_name_for_os(is_windows: bool) -> &'static str {
+    if is_windows { "rusti-player.exe" } else { "rusti-player" }
+}
+
 pub fn player_bin_name() -> &'static str {
-    if cfg!(windows) { "rusti-player.exe" } else { "rusti-player" }
+    player_bin_name_for_os(cfg!(target_os = "windows"))
+}
+
+pub fn is_windows_drive_path(path_str: &str) -> bool {
+    let b = path_str.as_bytes();
+    b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'/' || b[2] == b'\\')
 }
 
 /// Extrae `target-dir` de `.cargo/config.toml` sin depender de un parser TOML externo.
@@ -60,8 +69,11 @@ pub fn resolve_target_root_candidates(
     if let Some(cfg_path) = cargo_config_path {
         if let Ok(raw) = fs::read_to_string(cfg_path) {
             if let Some(td) = parse_target_dir_from_cargo_config(&raw) {
-                let resolved = if td.is_absolute() { td } else { workspace_root.join(td) };
-                push_unique(&mut out, resolved);
+                let td_str = td.to_string_lossy();
+                if cfg!(target_os = "windows") || !is_windows_drive_path(&td_str) {
+                    let resolved = if td.is_absolute() { td } else { workspace_root.join(td) };
+                    push_unique(&mut out, resolved);
+                }
             }
         }
     }
@@ -293,6 +305,16 @@ mod tests {
         assert_eq!(list[3], ws.join("target"));
         assert_eq!(parse_target_dir_from_cargo_config("target-dir = 'F:/X'"), Some(PathBuf::from("F:/X")));
         let _ = fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn non_windows_player_name_and_windows_drive_detection() {
+        assert_eq!(player_bin_name_for_os(true), "rusti-player.exe");
+        assert_eq!(player_bin_name_for_os(false), "rusti-player");
+        assert!(is_windows_drive_path("F:/Rusti-target"));
+        assert!(is_windows_drive_path(r"C:\build\target"));
+        assert!(!is_windows_drive_path("/home/user/rusti/target"));
+        assert!(!is_windows_drive_path("./target"));
     }
 }
 

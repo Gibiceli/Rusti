@@ -1,4 +1,6 @@
-use crate::exporter_fs::{open_folder_in_os, run_export_job, sanitize_exe_name};
+use crate::exporter_fs::{
+    format_export_done_msg, open_folder_in_os, run_export_job, sanitize_exe_name, ExportTarget,
+};
 use eframe::egui::{self, Color32, RichText};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
@@ -12,6 +14,7 @@ enum ExportEvent {
 
 pub struct ExportState {
     pub open: bool,
+    pub target: ExportTarget,
     pub exe_name: String,
     pub dest_dir: String,
     pub release_profile: bool,
@@ -28,6 +31,7 @@ impl Default for ExportState {
     fn default() -> Self {
         Self {
             open: false,
+            target: ExportTarget::CurrentOs,
             exe_name: "RustiGame".to_string(),
             dest_dir: String::new(),
             release_profile: true,
@@ -62,15 +66,7 @@ impl ExportState {
             match rx.try_recv() {
                 Ok(ExportEvent::Progress(msg)) => self.status = msg,
                 Ok(ExportEvent::Done { dir, zip, reused_precompiled }) => {
-                    let tag = if reused_precompiled {
-                        " (plantilla precompilada instantánea)"
-                    } else {
-                        ""
-                    };
-                    let msg = match zip {
-                        Some(z) => format!("Exportación completada{}: {} + {}", tag, dir.display(), z.display()),
-                        None => format!("Exportación completada{}: {}", tag, dir.display()),
-                    };
+                    let msg = format_export_done_msg(&dir, zip.as_deref(), reused_precompiled);
                     self.status = msg.clone();
                     self.last_output_dir = Some(dir);
                     self.last_error = None;
@@ -116,6 +112,7 @@ impl ExportState {
         }
         let dest_root = PathBuf::from(self.dest_dir.trim());
         let src = project_path.to_path_buf();
+        let target = self.target;
         let release = self.release_profile;
         let zip_flag = self.create_zip;
         let force = self.force_rebuild;
@@ -127,7 +124,7 @@ impl ExportState {
         self.status = "Iniciando exportación...".into();
 
         std::thread::spawn(move || {
-            let res = run_export_job(&src, &dest_root, &clean_name, release, zip_flag, force, |msg| {
+            let res = run_export_job(&src, &dest_root, &clean_name, target, release, zip_flag, force, |msg| {
                 let _ = tx.send(ExportEvent::Progress(msg));
             });
             match res {
@@ -147,7 +144,13 @@ impl ExportState {
         let mut start_clicked = false;
         let mut close_clicked = false;
         let busy = self.busy;
-        let exe_ext = if cfg!(windows) { ".exe" } else { "" };
+        let target = self.target;
+        let exe_ext = target.binary_ext();
+        let zip_label = if cfg!(target_os = "windows") {
+            "Crear también archivo .zip listo para compartir"
+        } else {
+            "Crear también archivo .zip (o .tar.gz si falta zip)"
+        };
 
         egui::Window::new("Exportar juego standalone")
             .open(&mut is_open)
@@ -157,6 +160,11 @@ impl ExportState {
             .default_width(460.0)
             .show(ctx, |ui| {
                 ui.add_enabled_ui(!busy, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label("Objetivo:");
+                        ui.strong(target.label());
+                    });
+                    ui.add_space(4.0);
                     ui.label("Nombre del ejecutable / carpeta:");
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut self.exe_name).desired_width(300.0));
@@ -180,7 +188,7 @@ impl ExportState {
                         ui.radio_value(&mut self.release_profile, false, "Debug (rápido)");
                     });
                     ui.add_space(4.0);
-                    ui.checkbox(&mut self.create_zip, "Crear también archivo .zip listo para compartir");
+                    ui.checkbox(&mut self.create_zip, zip_label);
                     ui.checkbox(&mut self.force_rebuild, "Forzar recompilación del motor");
                 });
 

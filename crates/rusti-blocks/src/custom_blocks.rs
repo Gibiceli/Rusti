@@ -1,46 +1,18 @@
-use egui::{Color32, Pos2};
+#[path = "custom_blocks_parse.rs"]
+pub(crate) mod parse;
+
+use egui::Pos2;
+use parse::{infer_types, pick_bool, pick_list, pick_str};
 use rusti_player::project::BlockDef;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
 pub use crate::custom_blocks_paint::{
-    draw_param_chip, measure_call_header, measure_def_header, measure_param_chip,
-    paint_call_header, paint_def_header, ParamChipHit,
+    colors_for_block, colors_for_hex, draw_param_chip, measure_call_header, measure_def_header,
+    measure_param_chip, paint_call_header, paint_def_header, ParamChipHit, MYBLOCKS_DEFAULT_HEX,
+    MYBLOCKS_FILL, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE, MYBLOCKS_PRESET_COLORS,
+    MYBLOCKS_STROKE,
 };
-
-pub const MYBLOCKS_FILL: Color32 = Color32::from_rgb(255, 102, 128);
-pub const MYBLOCKS_STROKE: Color32 = Color32::from_rgb(204, 76, 99);
-pub const MYBLOCKS_PARAM_FILL: Color32 = Color32::from_rgb(255, 77, 106);
-pub const MYBLOCKS_PARAM_STROKE: Color32 = Color32::from_rgb(186, 56, 78);
-pub const MYBLOCKS_DEFAULT_HEX: &str = "#FF6680";
-pub const MYBLOCKS_PRESET_COLORS: &[&str] = &[
-    "#FF6680", "#E05252", "#F28B30", "#E0B224", "#4CB963",
-    "#00BFA5", "#38BDF8", "#4C97FF", "#8B5CF6", "#A16207",
-];
-
-fn darken_rgb(c: Color32, factor: f32) -> Color32 {
-    let f = factor.clamp(0.0, 1.0);
-    Color32::from_rgb(
-        (c.r() as f32 * f).round() as u8,
-        (c.g() as f32 * f).round() as u8,
-        (c.b() as f32 * f).round() as u8,
-    )
-}
-
-/// Returns `(fill, stroke, param_fill, param_stroke)` for an optional `#RRGGBB` custom block color.
-pub fn colors_for_hex(hex: Option<&str>) -> (Color32, Color32, Color32, Color32) {
-    if let Some(fill) = hex.and_then(crate::catalog::parse_hex) {
-        return (fill, darken_rgb(fill, 0.78), darken_rgb(fill, 0.86), darken_rgb(fill, 0.66));
-    }
-    (MYBLOCKS_FILL, MYBLOCKS_STROKE, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE)
-}
-
-/// Returns `(fill, stroke, param_fill, param_stroke)` for a `procedures_definition` or `procedures_call*` block.
-pub fn colors_for_block(block: &BlockDef) -> (Color32, Color32, Color32, Color32) {
-    let hex = block.fields.get("COLOR").or_else(|| block.fields.get("color"))
-        .map(val_to_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
-    colors_for_hex(hex.as_deref())
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CustomBlockDef { pub def_block_id: String, pub name: String, pub params: Vec<CustomParam>, pub warp: bool, pub color: Option<String> }
@@ -110,92 +82,6 @@ pub fn make_param_id(name: &str, existing: &[CustomParam]) -> String {
         i += 1;
     }
     cand
-}
-
-fn val_to_str(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => n.to_string(),
-        Value::Bool(b) => b.to_string(),
-        Value::Array(a) => a.first().map(val_to_str).unwrap_or_default(),
-        _ => String::new(),
-    }
-}
-
-fn parse_str_list(v: &Value) -> Vec<String> {
-    let inner = match v {
-        Value::Array(a) if a.len() == 1 && (a[0].is_array() || a[0].is_string()) => &a[0],
-        other => other,
-    };
-    match inner {
-        Value::Array(a) => a.iter().map(val_to_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
-        Value::String(s) => {
-            let t = s.trim();
-            if t.is_empty() { return Vec::new(); }
-            if t.starts_with('[') {
-                if let Ok(Value::Array(a)) = serde_json::from_str::<Value>(t) {
-                    return a.iter().map(val_to_str).map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
-                }
-            }
-            t.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
-        }
-        _ => Vec::new(),
-    }
-}
-
-fn infer_types(proccode: &str) -> Vec<ParamKind> {
-    let mut out = Vec::new();
-    let mut chars = proccode.chars().peekable();
-    while let Some(ch) = chars.next() {
-        if ch != '%' { continue; }
-        match chars.peek().copied() {
-            Some('b' | 'B') => { out.push(ParamKind::Boolean); chars.next(); }
-            Some('s' | 'S' | 'n' | 'N') => { out.push(ParamKind::StringNumber); chars.next(); }
-            _ => {}
-        }
-    }
-    out
-}
-
-fn pick_str(a: &BlockDef, b: Option<&BlockDef>, keys: &[&str]) -> String {
-    for blk in [b, Some(a)].into_iter().flatten() {
-        for &k in keys {
-            if let Some(v) = blk.fields.get(k) {
-                let s = val_to_str(v).trim().to_string();
-                if !s.is_empty() { return s; }
-            }
-        }
-    }
-    String::new()
-}
-
-fn pick_list(a: &BlockDef, b: Option<&BlockDef>, keys: &[&str]) -> Vec<String> {
-    for blk in [b, Some(a)].into_iter().flatten() {
-        for &k in keys {
-            if let Some(v) = blk.fields.get(k) {
-                let l = parse_str_list(v);
-                if !l.is_empty() { return l; }
-            }
-        }
-    }
-    Vec::new()
-}
-
-fn pick_bool(a: &BlockDef, b: Option<&BlockDef>, keys: &[&str]) -> bool {
-    for blk in [b, Some(a)].into_iter().flatten() {
-        for &k in keys {
-            if let Some(v) = blk.fields.get(k) {
-                let raw = match v { Value::Array(arr) => arr.first().unwrap_or(v), _ => v };
-                return match raw {
-                    Value::Bool(flag) => *flag,
-                    Value::String(s) => matches!(s.trim().to_lowercase().as_str(), "true" | "1" | "si" | "sí"),
-                    Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.0),
-                    _ => false,
-                };
-            }
-        }
-    }
-    false
 }
 
 fn parse_proc_fields(def_id: &str, a: &BlockDef, b: Option<&BlockDef>, default_prefix: &str) -> Option<CustomBlockDef> {

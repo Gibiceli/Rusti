@@ -19,6 +19,40 @@ pub struct ParamChipHit {
     pub kind: ParamKind,
 }
 
+pub const MYBLOCKS_FILL: Color32 = Color32::from_rgb(255, 102, 128);
+pub const MYBLOCKS_STROKE: Color32 = Color32::from_rgb(204, 76, 99);
+pub const MYBLOCKS_PARAM_FILL: Color32 = Color32::from_rgb(255, 77, 106);
+pub const MYBLOCKS_PARAM_STROKE: Color32 = Color32::from_rgb(186, 56, 78);
+pub const MYBLOCKS_DEFAULT_HEX: &str = "#FF6680";
+pub const MYBLOCKS_PRESET_COLORS: &[&str] = &[
+    "#FF6680", "#E05252", "#F28B30", "#E0B224", "#4CB963",
+    "#00BFA5", "#38BDF8", "#4C97FF", "#8B5CF6", "#A16207",
+];
+
+fn darken_rgb(c: Color32, factor: f32) -> Color32 {
+    let f = factor.clamp(0.0, 1.0);
+    Color32::from_rgb(
+        (c.r() as f32 * f).round() as u8,
+        (c.g() as f32 * f).round() as u8,
+        (c.b() as f32 * f).round() as u8,
+    )
+}
+
+/// Returns `(fill, stroke, param_fill, param_stroke)` for an optional `#RRGGBB` custom block color.
+pub fn colors_for_hex(hex: Option<&str>) -> (Color32, Color32, Color32, Color32) {
+    if let Some(fill) = hex.and_then(crate::catalog::parse_hex) {
+        return (fill, darken_rgb(fill, 0.78), darken_rgb(fill, 0.86), darken_rgb(fill, 0.66));
+    }
+    (MYBLOCKS_FILL, MYBLOCKS_STROKE, MYBLOCKS_PARAM_FILL, MYBLOCKS_PARAM_STROKE)
+}
+
+/// Returns `(fill, stroke, param_fill, param_stroke)` for a `procedures_definition` or `procedures_call*` block.
+pub fn colors_for_block(block: &BlockDef) -> (Color32, Color32, Color32, Color32) {
+    let hex = block.fields.get("COLOR").or_else(|| block.fields.get("color"))
+        .map(custom_blocks::parse::val_to_str).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    colors_for_hex(hex.as_deref())
+}
+
 pub fn measure_param_chip(name: &str, kind: ParamKind, zoom: f32) -> (f32, f32) {
     let pad = if kind == ParamKind::Boolean { 18.0 * zoom } else { 14.0 * zoom };
     let w = ((name.chars().count().max(1) as f32) * 5.8 * zoom + pad).max(34.0 * zoom);

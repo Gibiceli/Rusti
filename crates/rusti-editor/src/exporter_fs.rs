@@ -3,6 +3,72 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Objetivo de exportación seleccionado en el modal.
+/// Extensible en el futuro con variantes explícitas (p. ej. `Linux`, `Html5Wasm`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ExportTarget {
+    #[default]
+    CurrentOs,
+}
+
+impl ExportTarget {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CurrentOs => {
+                if cfg!(target_os = "windows") {
+                    "Windows (.exe)"
+                } else if cfg!(target_os = "linux") {
+                    "Linux (binario nativo)"
+                } else if cfg!(target_os = "macos") {
+                    "macOS (binario nativo)"
+                } else {
+                    "SO actual (binario nativo)"
+                }
+            }
+        }
+    }
+
+    pub fn binary_ext(self) -> &'static str {
+        match self {
+            Self::CurrentOs => binary_ext_for_os(cfg!(target_os = "windows")),
+        }
+    }
+
+    pub fn output_binary_name(self, sanitized_name: &str) -> String {
+        match self {
+            Self::CurrentOs => output_binary_name_for_os(sanitized_name, cfg!(target_os = "windows")),
+        }
+    }
+}
+
+pub fn binary_ext_for_os(is_windows: bool) -> &'static str {
+    if is_windows { ".exe" } else { "" }
+}
+
+pub fn output_binary_name_for_os(sanitized_name: &str, is_windows: bool) -> String {
+    format!("{}{}", sanitized_name, binary_ext_for_os(is_windows))
+}
+
+pub fn archive_filename_for_fallback(base_name: &str, use_tar_gz: bool) -> String {
+    if use_tar_gz {
+        format!("{}.tar.gz", base_name)
+    } else {
+        format!("{}.zip", base_name)
+    }
+}
+
+pub fn format_export_done_msg(dir: &Path, archive: Option<&Path>, reused_precompiled: bool) -> String {
+    let tag = if reused_precompiled {
+        " (plantilla precompilada instantánea)"
+    } else {
+        ""
+    };
+    match archive {
+        Some(arch) => format!("Exportación completada{}: {} + {}", tag, dir.display(), arch.display()),
+        None => format!("Exportación completada{}: {}", tag, dir.display()),
+    }
+}
+
 /// Sanitiza un nombre de proyecto/archivo para producir un ejecutable y carpeta seguros.
 pub fn sanitize_exe_name(raw: &str) -> String {
     let trimmed = raw.trim();
@@ -58,10 +124,12 @@ pub fn copy_project_dir_filtered(src: &Path, dst: &Path) -> Result<usize, String
     Ok(copied)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn run_export_job(
     project_path: &Path,
     dest_root: &Path,
     exe_name: &str,
+    target: ExportTarget,
     release: bool,
     create_zip: bool,
     force_rebuild: bool,
@@ -75,24 +143,34 @@ pub fn run_export_job(
         let _ = fs::remove_dir_all(&game_dir);
     }
     fs::create_dir_all(&out_dir).map_err(|e| format!("No se pudo crear '{}': {}", out_dir.display(), e))?;
-    let exe_file = if cfg!(windows) { format!("{}.exe", exe_name) } else { exe_name.to_string() };
-    fs::copy(&player_bin, out_dir.join(&exe_file))
+    let exe_file = target.output_binary_name(exe_name);
+    let exe_dst = out_dir.join(&exe_file);
+    fs::copy(&player_bin, &exe_dst)
         .map_err(|e| format!("No se pudo copiar el ejecutable: {}", e))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&exe_dst)
+            .map_err(|e| format!("No se pudo leer permisos de '{}': {}", exe_dst.display(), e))?
+            .permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&exe_dst, perms)
+            .map_err(|e| format!("No se pudo aplicar chmod 0755 a '{}': {}", exe_dst.display(), e))?;
+    }
     copy_project_dir_filtered(project_path, &game_dir)?;
 
-    let zip_path = if create_zip {
-        on_progress("Empaquetando .zip...".into());
-        let zp = dest_root.join(format!("{}.zip", exe_name));
-        create_zip_archive(&out_dir, &zp)?;
-        Some(zp)
+    let archive_path = if create_zip {
+        on_progress("Empaquetando paquete...".into());
+        Some(create_package_archive(&out_dir, dest_root, exe_name)?)
     } else {
         None
     };
-    Ok((out_dir, zip_path, reused_precompiled))
+    Ok((out_dir, archive_path, reused_precompiled))
 }
 
-fn create_zip_archive(source_dir: &Path, zip_path: &Path) -> Result<(), String> {
-    #[cfg(windows)]
+fn create_package_archive(source_dir: &Path, dest_root: &Path, base_name: &str) -> Result<PathBuf, String> {
+    let zip_path = dest_root.join(archive_filename_for_fallback(base_name, false));
+    #[cfg(target_os = "windows")]
     {
         let src_esc = source_dir.display().to_string().replace('\'', "''");
         let dst_esc = zip_path.display().to_string().replace('\'', "''");
@@ -104,30 +182,55 @@ fn create_zip_archive(source_dir: &Path, zip_path: &Path) -> Result<(), String> 
         if !out.status.success() {
             return Err(format!("Error creando .zip: {}", String::from_utf8_lossy(&out.stderr).trim()));
         }
-        Ok(())
+        Ok(zip_path)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(target_os = "windows"))]
     {
-        let out = Command::new("zip")
-            .args(["-r", &zip_path.display().to_string(), "."])
+        match Command::new("zip")
+            .args(["-r", "-q"])
+            .arg(&zip_path)
+            .arg(".")
             .current_dir(source_dir)
             .output()
-            .map_err(|e| format!("Error ejecutando zip: {}", e))?;
-        if !out.status.success() {
-            return Err(format!("Error creando .zip: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        {
+            Ok(out) if out.status.success() => Ok(zip_path),
+            Ok(out) => Err(format!("Error creando .zip: {}", String::from_utf8_lossy(&out.stderr).trim())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let tar_path = dest_root.join(archive_filename_for_fallback(base_name, true));
+                let out = Command::new("tar")
+                    .arg("-czf")
+                    .arg(&tar_path)
+                    .arg("-C")
+                    .arg(source_dir)
+                    .arg(".")
+                    .output()
+                    .map_err(|te| format!("Ni 'zip' ni 'tar' están disponibles: {}", te))?;
+                if !out.status.success() {
+                    return Err(format!("Error creando .tar.gz: {}", String::from_utf8_lossy(&out.stderr).trim()));
+                }
+                Ok(tar_path)
+            }
+            Err(e) => Err(format!("Error ejecutando zip: {}", e)),
         }
-        Ok(())
     }
 }
 
 pub fn open_folder_in_os(dir: &Path) {
-    #[cfg(windows)]
+    #[cfg(target_os = "windows")]
     {
         let _ = Command::new("explorer").arg(dir).spawn();
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").arg(dir).spawn();
+    }
+    #[cfg(target_os = "linux")]
     {
         let _ = Command::new("xdg-open").arg(dir).spawn();
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        let _ = dir;
     }
 }
 
@@ -175,6 +278,19 @@ mod tests {
 
         let _ = fs::remove_dir_all(&src);
         let _ = fs::remove_dir_all(&dst);
+    }
+
+    #[test]
+    fn binary_extension_and_archive_messages_match_target_os() {
+        assert_eq!(binary_ext_for_os(true), ".exe");
+        assert_eq!(binary_ext_for_os(false), "");
+        assert_eq!(output_binary_name_for_os("MiJuego", true), "MiJuego.exe");
+        assert_eq!(output_binary_name_for_os("MiJuego", false), "MiJuego");
+        assert_eq!(archive_filename_for_fallback("MiJuego", false), "MiJuego.zip");
+        assert_eq!(archive_filename_for_fallback("MiJuego", true), "MiJuego.tar.gz");
+        let msg = format_export_done_msg(Path::new("out/MiJuego"), Some(Path::new("out/MiJuego.tar.gz")), true);
+        assert!(msg.contains("MiJuego.tar.gz") && msg.contains("instantánea"));
+        assert!(!ExportTarget::CurrentOs.label().is_empty());
     }
 }
 

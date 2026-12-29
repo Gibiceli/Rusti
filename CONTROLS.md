@@ -1,18 +1,113 @@
-- **Reporteros, booleanos y slotting permisivo:** arrastra un óvalo o rombo sobre un hueco compatible usando su **borde izquierdo** como ancla de encaje (priorizando el slot más interno; si ya estaba ocupado, expulsa el bloque anterior al lienzo). Puedes encajar booleanos (`<...>`) en slots ovalados de número/texto (`true -> 1`, `false -> 0`) y reporteros/variables en slots desplegables (`¿tecla (var) presionada?`, `¿tocando (objetivo)?`, etc.). Arrástralo fuera para sacarlo y restaurar el valor por defecto.
-- **Selector completo de teclas y captura física (`KEY_OPTION`):** haz clic en el menú desplegable de tecla (en bloques de eventos o sensores) para abrir la lista con scroll con nombres canónicos en inglés (`any`, `space`, `up`, `down`, `left`, `right`, `a`–`z`, `0`–`9`, `enter`, `shift`, `ctrl`, `alt`, `tab`, `escape`, `backspace` y `F1`–`F12`; los alias en español siguen funcionando en proyectos existentes). Mientras el menú está abierto muestra `"Presiona una tecla..."`: si pulsas una tecla física del teclado, se asigna inmediatamente, se cierra el menú y se guarda el script.
-- **Variables (globales y locales):** en la categoría `Variables` de la paleta, usa `+ Crear variable` para crear variables globales (`Stage`) o locales al objeto actual, arrastra sus píldoras al lienzo o directamente dentro de cualquier slot compatible, y renómbralas o elimínalas desde sus botones o clic derecho.
-- **Globo de inspección en vivo:** haz **clic simple (sin arrastrar)** sobre un bloque reportero (óvalo) o booleano (hexágono) —en la paleta, suelto en el lienzo o encajado en otro bloque— para mostrar encima un globito flotante estilo Scratch con su valor evaluado en vivo (`x`/`y`, variables, operadores, sensores, `dt`, `FPS`, `true`/`false`, etc.). Desaparece al hacer clic en otro lado o pasados ~3 segundos.
-- **Árbol de objetos y carpetas anidadas (panel izquierdo):** `Stage` permanece fijo arriba; los objetos se agrupan por rutas `/` en `object.folder` (ej. `Enemigos/Jefes`) con orden guardado en `foldersOrder` de `project.rusti.json`. Usa `+ Objeto` y `+ Carpeta`, o clic derecho sobre una carpeta para **Nueva subcarpeta**, **+ Nuevo objeto aquí**, **Renombrar**, **Duplicar**, **Subir / Bajar orden** y **Eliminar** (con confirmación).
-- **Drag & drop en el árbol:** arrastra un **objeto** sobre una carpeta (o a la zona inferior raíz) para moverlo, o entre objetos para cambiar `objectsOrder`. Arrastra una **carpeta** sobre el centro de otra para anidarla (no permite meterla en sí misma ni en una subcarpeta) o sobre su borde superior/inferior para reordenar `foldersOrder`.
-- **Miniaturas y tarjeta hover:** cada objeto muestra su miniatura real (`18×18`); al pasar el cursor encima aparece una tarjeta flotante (`72×72`) con carpeta, posición `(x, y)`, escala/dirección, tipo de hitbox y número de disfraces/bloques.
-- **Buscador en vivo (`Ctrl+K`):** pulsa `Ctrl+K` para enfocar la barra de búsqueda superior. Filtra objetos, carpetas y **nodos/scripts** (ej. `"Movimiento"`, `"Hitbox"`) en tiempo real, despliega automáticamente las carpetas y objetos con coincidencias y resalta los resultados; pulsa `Enter` o clic para seleccionar y abrir directamente ese nodo/script, y `Escape` o `x` para limpiar.
-- **Nodos-componentes por objeto (`Script`, `Disfraz`, `Hitbox`):** haz clic en la flecha `>` / `v` de cualquier objeto para desplegar sus nodos hijos. Los objetos nuevos creados con `+ Objeto` nacen vacíos; añade nodos con el botón `+ Nodo` o con clic derecho sobre el objeto (**+ Script** permite múltiples scripts guardados en `scripts/<id>.blocks.json`, **+ Disfraz** crea `costumes/costume1.svg`, **+ Hitbox** activa `box`). Haz clic derecho sobre un nodo para **Renombrar**, **Duplicar** (en `Script`) o **Eliminar** (con confirmación). Seleccionar un `Script` abre su lienzo `Script · <Objeto> / <NombreScript>`, seleccionar `Hitbox` abre el **Editor Visual de Hitbox 1:1** en el panel central y resalta la sección de Hitbox en el Inspector derecho, y seleccionar `Disfraz` muestra la vista previa grande del disfraz actual.
-- **Drag-to-Slot desde el árbol de objetos (`¿tocando?`, cámara, objetivos):** arrastra cualquier objeto desde el árbol izquierdo directamente sobre el lienzo de bloques; al pasar por encima de un slot de objetivo compatible (`¿tocando [... ]?`, `seguir a [...]`, etc.) se resalta en verde y, al soltar, asigna ese objeto al bloque y guarda el script automáticamente (sin mover el objeto de carpeta). El menú desplegable de `¿tocando?` lista dinámicamente `borde`, `ratón` y los demás objetos reales del proyecto.
-- **Editor Visual de Hitbox 1:1 (nodo `Hitbox`):** muestra el disfraz actual centrado en su pivote `(0, 0)` sobre rejilla de transparencia con la hitbox roja translúcida encima (`box`, `circle`, `capsule`, `pixel_perfect`). Usa la **rueda del ratón** o `-` / `+` / `Reset` para hacer zoom (`100%`–`800%`) y **clic central o derecho + arrastrar** para mover la vista (*pan*). Arrastra el **interior** de la hitbox para mover `offset_x`/`offset_y` con **imán magnético** a los ejes `X = 0`, `Y = 0` y al pivote `(0, 0)` (mantén **`Alt`** para mover libremente sin imán), las **asas de esquinas/lados** para redimensionar `width`/`height` manteniendo fijo el borde opuesto (`box`/`capsule`) o las **asas del borde** para cambiar `radius` (`circle`), viendo las medidas en píxeles en vivo; al soltar se guarda en `object.json` sincronizado con el Inspector. Pulsa **`Ajustar al sprite`** para ajustar la hitbox al tamaño real del disfraz con `offset (0, 0)` en un clic.
-- **Menú `Edición` y Deshacer/Rehacer independiente (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`):** abre **`✏ Edición`** en la barra superior o usa **`Ctrl+Z`** para deshacer y **`Ctrl+Y`** / **`Ctrl+Shift+Z`** para rehacer con pilas independientes (hasta 80 pasos por pila) para cada archivo de **`Script`**, **`Hitbox`** e **`Inspector`**, indicando siempre el contexto activo (ej. `Deshacer · Movimiento`, `Deshacer · Hitbox`). Los arrastres de bloques, asas de hitbox y `DragValue` registran un único paso atómico al soltar, guardando en `.rusti` y sincronizando con `rusti-mcp`. Cuando el panel activo es un `Script`, usa **`Ctrl+D`** para duplicar el bloque/pila seleccionada y **`Supr` (`Delete`)** para eliminarla. Mientras un campo de texto o el buscador `Ctrl+K` tiene foco, los atajos globales quedan protegidos para editar texto con normalidad.
-- **`Play Externo (F5)` y overlay `Hitboxes ON (H)`:** pulsa **`F5`** o **`▶ Play Externo (F5)`** para abrir el proyecto en `Rusti Player` independiente (en modo desarrollo recompila automáticamente `rusti-player` en segundo plano si está desactualizado, sin congelar el editor, y muestra la versión unificada `v0.1.11` en el título de ambas ventanas). Dentro de `Rusti Player`, pulsa **`H`** o el botón **`Hitboxes (H)`** para activar/desactivar las hitboxes rojas 1:1 (`box`, `circle`, `capsule`, `pixel_perfect`) sincronizadas con cámara, zoom, pivote y escala, y **`F3`** para mostrar u ocultar la barra de debug/FPS.
-- **Zoom al cursor y pan cómodo (lienzo de bloques):** usa la **rueda del ratón** sobre el lienzo para hacer zoom (`45%`–`220%`) manteniendo fijo el punto del mundo bajo el puntero. Para desplazar la vista (*pan*), arrastra con el **botón central del ratón**, mantén **`Espacio + arrastrar`** (solo cuando ningún campo de texto tiene foco) o arrastra sobre el fondo vacío del lienzo. El lienzo reutiliza una **caché de layout** al hacer pan y aplica *viewport culling* para no dibujar pilas ni bloques fuera de pantalla.
-- **Plegado (*Collapse*) de bloques `Hat` y `C`:** pulsa el botón vectorial de triángulo situado **junto al texto del encabezado** de cualquier bloque `Hat` o `C` (`control_forever`, `control_if`, `control_if_else`), o haz **clic derecho → `Plegar pila` / `Plegar bloque`**, para contraerlo a una barra compacta (`... N bloques`) sin perder ni desconectar sus enlaces `parent`/`next`/`SUBSTACK`. El estado se guarda de forma retrocompatible en `blocks.json` (solo cuando está plegado) sin afectar a `vm.rs`.
-- **Quick Add por teclado (`Tab` o `Ctrl+Espacio`):** pulsa **`Tab`** o **`Ctrl+Espacio`** (cuando ningún campo de texto tiene foco) para abrir el buscador flotante cerca del cursor con **vistas previas reales de cada bloque Scratch**. Escribe para filtrar sobre `blocks_catalog.json` (excluyendo bloques ocultos), muévete con **`Arriba` / `Abajo`**, pulsa **`Enter`** (o clic) para insertar el bloque en la posición del cursor y **`Esc`** (o clic fuera) para cerrar.
-- **Exportar juego standalone (`Exportar` en barra superior):** abre la ventana modal para elegir el **nombre del ejecutable**, la **carpeta de destino** (por defecto `exports/` dentro del proyecto o botón `Elegir carpeta...`), el **perfil** (`Release` optimizado o `Debug` rápido) y la casilla opcional **`Crear también archivo .zip`**. La compilación y el empaquetado corren en segundo plano sin congelar el editor; el resultado contiene `<Nombre>.exe` junto a la carpeta `game/` (excluyendo `exports/`, `.git/`, `target/` y `node_modules/`). Al hacer doble clic en `<Nombre>.exe` (sin argumentos CLI), el juego arranca directamente en modo limpio (sin barra de debug/FPS; pulsa **`F3`** para alternarla o **`H`** para hitboxes).
+# Controles y Guía de Uso de Rusti Native (`v0.4.7j`)
 
+Guía actualizada del editor visual nativo (`rusti-editor`), el motor en tiempo de ejecución (`rusti-player`) y el exportador standalone para **Windows** y **Linux**.
+
+---
+
+## 1. Atajos globales del Editor y Player
+
+| Atajo / Botón | Acción |
+| --- | --- |
+| **`Ctrl+S`** | Guardar cambios del proyecto (`Guardar *` cuando hay cambios sin guardar; en sesión temporal abre `Guardar como...`). |
+| **`Ctrl+Shift+S`** | `Guardar como...` en una carpeta nueva (actualiza la ruta guardada sin tocar la anterior). |
+| **`Ctrl+Z`** | Deshacer en el contexto activo (`Script`, `Sprite`, `Dibujo`, `Hitbox`, `Escena`, `Tilemap` o `Inspector`, hasta 80 pasos independientes). |
+| **`Ctrl+Y`** / **`Ctrl+Shift+Z`** | Rehacer en el contexto activo. |
+| **`Ctrl+D`** / **`Supr` (`Delete`)** | En un `Script`: duplicar o eliminar el bloque/pila seleccionada. |
+| **`Ctrl+K`** | Enfocar el buscador superior de objetos, carpetas y nodos/scripts (`Enter` abre, `Esc` limpia). |
+| **`F5`** | Lanzar **`Play Externo`** en `Rusti Player` (usa el binario hermano `rusti-player` / `rusti-player.exe` al instante y lo compila en segundo plano si falta). |
+| **`Tab`** / **`Ctrl+Espacio`** | En un `Script` (sin foco en texto): abrir **Quick Add** con vistas previas reales de bloques (`↑`/`↓`, `Enter`, `Esc`). |
+| **`F3`** (en Player) | Mostrar u ocultar el overlay de perfilado y FPS. |
+| **`H`** (en Player) | Activar/desactivar el overlay de hitboxes y zonas sensor 1:1. |
+| **`Panel izq.`** | Mostrar u ocultar el panel lateral izquierdo (`Objetos` / `Escenas` + `Sonidos` / `Fuentes`). |
+| **`Vista previa`** / **`Escena`** | Mostrar u ocultar el panel derecho global (`StageViewport` + Inspector), **oculto por defecto** para maximizar el área de trabajo. |
+
+> Mientras un campo de texto o el buscador `Ctrl+K` tiene foco, los atajos globales quedan protegidos para editar texto con normalidad.
+
+---
+
+## 2. Lienzo de Bloques Visuales (`rusti-blocks`)
+
+- **Reporteros, booleanos y slotting permisivo:** arrastra óvalos o hexágonos anclando el encaje a su **borde izquierdo** (priorizando el slot más interno; si ya estaba ocupado expulsa el bloque anterior). Los booleanos encajan en slots ovalados (`true → 1`, `false → 0`) y los reporteros/variables encajan dentro de desplegables (`¿tecla (var) presionada?`, `¿tocando (objetivo)?`, etc.).
+- **Selector de teclas con captura física (`KEY_OPTION`):** abre el desplegable de tecla (nombres canónicos en inglés: `any`, `space`, `up`, `down`, `left`, `right`, `a`–`z`, `0`–`9`, `enter`, `shift`, `ctrl`, `alt`, `tab`, `escape`, `backspace`, `F1`–`F12`; los alias en español siguen funcionando) y pulsa una tecla física mientras está abierto para asignarla al instante.
+- **Variables (globales y locales):** desde la categoría `Variables`, usa `+ Crear variable` (global en `Stage` o local al objeto), arrastra sus píldoras al lienzo o a cualquier slot y renómbralas/bórralas con clic derecho.
+- **Colores en `Mis Bloques`:** al crear o editar un bloque propio en `Mis Bloques`, puedes elegir su color (`#RRGGBB` o paleta rápida) y guardarlo en `fields["COLOR"]` tanto en la definición como en sus llamadas.
+- **Selector visual de color en slots:** los inputs de color (por ejemplo en `operator_merge_color`) muestran una pastilla real de color; al pulsarla se abre un selector HSV 2D opaco con paleta de 16 colores y campo `#RRGGBB` editable en un paso atómico de Undo/Redo.
+- **Desplegables buscables:** listas dinámicas con campo `Buscar...` conectadas a objetos reales, categorías/animaciones `.rml`, zonas sensor, sonidos, escenas y fuentes del proyecto.
+- **Ordenar bloques:** clic derecho en el fondo vacío del lienzo → **`Ordenar bloques`** para reorganizar pilas manualmente (nunca auto-ordena al cargar).
+- **Catálogo de Extensiones (`+`):** pulsa el botón **`+`** junto a las categorías para abrir el modal de extensiones (p. ej. `sys_files`, `debug_engine`, `loading_screen`) y activarlas/desactivarlas en `project.rusti.json["extensions"]`.
+- **Zoom, pan, plegado e inspección en vivo:**
+  - **Rueda del ratón:** zoom al cursor (`45%`–`220%`).
+  - **Pan:** botón central, **`Espacio + arrastrar`** (sin foco en texto) o arrastrar en el fondo vacío. Usa caché de layout y *viewport culling*.
+  - **Plegado (*Collapse*):** pulsa el triángulo vectorial junto al encabezado de un bloque `Hat`/`C` (o clic derecho → `Plegar`).
+  - **Globo de inspección:** clic simple (sin arrastrar) sobre un reportero o booleano para ver su valor evaluado en vivo durante ~3 segundos.
+  - **Drag-to-Slot desde el árbol:** arrastra un objeto desde el panel izquierdo sobre un slot de objetivo compatible para asignarlo sin moverlo de carpeta.
+
+---
+
+## 3. Árbol de Objetos, Carpetas y Nodos
+
+- `Stage` permanece fijo arriba; los objetos se agrupan en carpetas anidadas por rutas `/` (`foldersOrder` y `objectsOrder`).
+- Arrastra **objetos** entre carpetas o para reordenar; arrastra **carpetas** al centro de otra para anidarlas o a sus bordes para reordenarlas.
+- Los objetos nuevos nacen vacíos y usan `+ Nodo` / clic derecho para añadir **`Script`** (múltiples `scripts/*.blocks.json`), **`Sprite`** (único nodo `.rml` por objeto), **`Hitbox`** (para objetos invisibles/legacy) o **`Sonido`**.
+
+---
+
+## 4. Sprite Studio (`.rml`) — 4 Vistas
+
+Al seleccionar el nodo **`Sprite`** de un objeto se abre el Sprite Studio sobre `objects/<Nombre>/sprite.rml` y `frames/`:
+
+1. **`Principal` (Vista previa):** reproducción Delta Time de categorías/animaciones, selector de zoom y navegación rápida.
+2. **`Editar`:** gestión de categorías (`fps`, modo `Loop`/`Once`/`PingPong`, renombrado inline y confirmación modal al eliminar), tira de frames (`frames/`), pivote unificado y override de renderizado (`Auto` / `Pixel` / `Suave`).
+3. **`Hitbox`:** edición visual de la hitbox principal (`Ninguna`, `Rectángulo`, `Círculo`, con opción `Sensor / Trigger` y `Mostrar en debug`) y **zonas sensor** nombradas (incluyendo **duplicar zona**).
+   - **Zoom:** rueda o `[-]`/`[+]`/`Encajar` (**`10%`–`3200%`**).
+   - **Imán (`S`) y Rejilla (`G`):** arrastra interior (imán a ejes, `Alt` libre) o asas de borde/radio.
+   - **Ajuste rápido:** presets (**Pies**, **Cuerpo**, etc.), **`Ajustar a píxeles visibles`** (alpha-fit), **`Aplicar a todas las categorías`** y **flechas del teclado** (`1 px`, `Shift` = `4 px`, `Alt` = `0.5 px`).
+   - La hitbox y las zonas sensor se escalan y voltean 1:1 junto al sprite desde el pivote.
+4. **`Dibujar` (Editor de Imagen integrado):**
+   - **Modo Píxeles (PNG):** Lápiz, Goma, Línea, Rectángulo, Bote de relleno, Gotero, paleta de 16 colores, `Espejo X`, opacidad RGBA *straight* (Source-Over), grosor exacto desde `1 px`, rejilla automática ≥ `400%` y redimensionado (`1..=1024 px`).
+   - **Modo Vectorial (SVG):** Seleccionar, Rectángulo, Elipse, Línea, Trazo libre, asas de escala, propiedades de estilo y capas.
+   - **Zoom `10%`–`1600%`**, Undo/Redo local aislado (`Ctrl+Z`/`Ctrl+Y`), auto-guardado en sesión `work_dir` con botón **`Revertir`** y **`Abrir fuera`** (abre el archivo en tu app externa del SO con `cmd /C start` / `open` / `xdg-open` y recarga automáticamente al detectar cambios de `mtime`).
+
+---
+
+## 5. Escenas (`Rooms` hasta `32768×32768 px`) y Editor de Tilemap
+
+Abre la pestaña **`Escenas`** del panel izquierdo para editar `rooms/*.room.json` con 4 capas por `depth` (`Background`, `Tilemap`, `Assets`, `Instances`):
+
+### Escenas (`Rooms`)
+- **Tamaño máximo:** hasta **`32768 × 32768 px`** (zoom mínimo `0.02`), con marco guía punteado de cámara (`Cámara W×H`) y checkbox **`Limitar cámara a escena`** en el Inspector.
+- **Atajos:**
+  - **`V`**: Seleccionar / mover.
+  - **`B`**: Colocar (con buscador y filtro de carpeta en la paleta).
+  - **`E`**: Borrar.
+  - **`G`**: Mostrar/ocultar rejilla.
+  - **`S`**: Imán a la rejilla.
+  - **`F`** o **`0`**: Encajar vista.
+- **Pintado rápido:** mantén **`Shift + arrastrar`** con **`B`** o **`E`** para colocar o borrar en ráfaga (1 paso atómico de Undo).
+- **Bloqueo de superposición:** por defecto evita apilar dos objetos en la misma celda/posición (`Ocupado`); activa **`Superponer`** si quieres permitir apilado.
+- **Pan y zoom:** botón central o `Espacio + arrastrar`; rueda del ratón para zoom al cursor.
+
+### Editor de Tilemap (integrado al seleccionar una capa `Tilemap`)
+- **Atajos:** **`B`** Brocha · **`E`** Goma · **`F`** Relleno iterativo · **`U`** Rectángulo · **`I`** Gotero · **`H`** Voltear X (`Flip X`) · **`V`** Voltear Y (`Flip Y`) · **`R`** Rotar 90° · **`G`** Rejilla.
+- **Clic derecho:** borra directamente el tile bajo el cursor.
+- **Paleta:** escala `1x`/`2x`/`3x`, selección multi-tile y marca/overlay rojo para tiles **sólidos** (`solidTiles`).
+
+---
+
+## 6. Sonidos, Fuentes y Configuración de Proyecto
+
+- **Sonidos** (panel inferior izq. → pestaña **`Sonidos`**): importa `.wav`, `.ogg` o `.mp3` (conversión `.mp3 → .wav` en Rust puro y opción `ffmpeg → .ogg`), vista previa asíncrona con forma de onda y controles de volumen/pitch/loop.
+- **Fuentes (`.ttf`/`.otf`)** (pestaña **`Fuentes`**): importador modal con horneado proporcional (ASCII + español), tamaño, suavizado y vista previa en vivo, disponible automáticamente en `looks_set_font`.
+- **Modal `Proyecto`:** edita resolución lógica (`stageWidth × stageHeight`, presets Horizontal/Vertical/Cuadrado/Personalizada), **FPS objetivo** (`0` = ilimitado o `10..=240`), **VSync**, **`renderScale`** (`25%`–`100%`), modo **`Pixel Perfect (Nítido)` vs `Suavizado / Antialiasing`** (+ fuerza de AA), arranque en **pantalla completa** y estado de extensiones.
+
+---
+
+## 7. Sync MCP por archivo y Exportador standalone
+
+- **Sync MCP por archivo:** el editor vigila la carpeta `saved_path` por archivo individual. Cuando `rusti-mcp` modifica archivos sin conflicto con tus borradores locales, los recarga automáticamente; si hay conflicto (por ejemplo sobre una escena en `dirty_rooms` o script editado), muestra una **barra de conflicto** superior y marca `*` en el título sin sobrescribir tu trabajo.
+- **Exportador standalone (`Exportar` en la barra superior):**
+  - Muestra claramente el **Objetivo** actual (`Windows (.exe)` o `Linux (binario nativo)`).
+  - Permite elegir nombre, carpeta de destino (excluyendo `exports/`, `.git/`, `target/` y `node_modules/`), perfil (`Release` optimizado o `Debug` rápido), **`Forzar recompilación del motor`** (normalmente reutiliza `rusti-player` instantáneamente si `--version` coincide) y empaquetado opcional:
+    - En **Windows**: genera `<Nombre>.exe` + `game/` y opcionalmente `<Nombre>.zip` (PowerShell `Compress-Archive`).
+    - En **Linux**: genera `<Nombre>` (sin `.exe`, con permisos **`0o755`**) + `game/` y opcionalmente `<Nombre>.zip` (o fallback automático a **`<Nombre>.tar.gz`** si `zip` no está instalado).
+  - Al ejecutar el binario exportado sin argumentos CLI, detecta automáticamente `./game/project.rusti.json` y arranca en modo limpio (usa **`F3`** para métricas y **`H`** para hitboxes).

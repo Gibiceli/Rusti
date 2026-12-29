@@ -1,11 +1,11 @@
-mod custom_blocks_io; mod edit_menu; mod editor_icons; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
-mod folder_io; mod font_io; mod font_modal; mod font_panel; mod history; mod history_sync; mod hitbox_editor; mod hitbox_presets; mod inspector; mod mcp_sync;
+mod custom_blocks_io; mod edit_menu; mod editor_icons; mod editor_sync; mod events_io; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
+mod folder_io; mod font_io; mod font_modal; mod font_panel; mod history; mod history_sync; mod hitbox_editor; mod hitbox_editor_geom; mod hitbox_presets; mod inspector; mod mcp_sync;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
 mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;
-mod room_app_bridge; mod room_canvas; mod room_canvas_draw; mod room_editor; mod room_inspector; mod room_inspector_items; mod room_io; mod room_layers_panel; mod room_modal; mod room_panel; mod room_render_ui;
+mod room_app_bridge; mod room_canvas; mod room_canvas_draw; mod room_canvas_input; mod room_editor; mod room_inspector; mod room_inspector_items; mod room_io; mod room_layers_panel; mod room_modal; mod room_panel; mod room_render_ui;
 mod tilemap_bridge; mod tilemap_canvas; mod tilemap_io; mod tilemap_modal; mod tilemap_ops; mod tilemap_palette;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
-mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
+mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_hitbox_sensors; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
 mod img_editor; mod img_editor_io; mod img_editor_modals; mod img_editor_pixel; mod img_editor_pixel_ui; mod img_editor_svg; mod img_editor_svg_panels; mod img_editor_svg_render;
 mod theme; mod tree_dnd; mod tree_preview; mod tree_thumbs; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
@@ -19,7 +19,6 @@ use object_tree::{ObjectAction, ObjectTreeState};
 use project_dirty::ProjectDirtyState;
 use project_io::{compute_folder_signature, empty_fallback_project, parse_args, stop_external_player};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
-use rusti_player::nodes::load_and_merge_extra_scripts;
 use rusti_player::project::BlockDef;
 use rusti_player::{NodeDef, NodeKind, RustiProject};
 use std::collections::HashMap;
@@ -102,65 +101,6 @@ impl RustiEditorApp {
     pub fn current_selected_node(&self) -> Option<NodeDef> {
         let id = self.selected_node_id.as_deref()?;
         self.viewport.engine.project.objects.get(self.selected_idx)?.nodes.iter().find(|n| n.id == id).cloned()
-    }
-
-    pub fn sync_active_script(&mut self, auto_pick_script: bool) {
-        if let Some(prev_key) = self.active_script_cam_key.take() {
-            rusti_blocks::script_persist::save_script_camera(&mut self.script_cameras, &prev_key, self.blocks_canvas.pan, self.blocks_canvas.zoom);
-        }
-        self.pending_edits.scope_override = None; self.pending_edits.script_drag_before = None;
-        self.blocks_canvas.inspect_bubble = None; self.blocks_canvas.active_drag = None;
-        self.blocks_canvas.context_menu = None; self.blocks_canvas.z_order.clear();
-        self.blocks_canvas.dropped_positions.clear(); self.blocks_canvas.layout_cache.invalidate();
-        if self.selected_idx >= self.viewport.engine.project.objects.len() {
-            self.selected_node_id = None; self.active_script_file = None; self.active_script_blocks.clear();
-            self.blocks_canvas.available_variables.clear(); self.blocks_canvas.available_objects.clear();
-            self.blocks_canvas.available_costumes.clear(); self.blocks_canvas.available_animations.clear();
-            self.blocks_canvas.available_sensors.clear(); self.blocks_canvas.uses_rml_sprites = false;
-            self.blocks_canvas.current_object_name.clear(); return;
-        }
-        self.blocks_canvas.available_variables = variables_io::collect_variables_for_object(&self.viewport.engine.project.objects, self.selected_idx);
-        self.blocks_canvas.available_events = events_io::collect_events(&self.viewport.engine.project);
-        self.blocks_canvas.available_sounds = sound_io::collect_sound_keys(&self.viewport.engine.project.sounds);
-        self.blocks_canvas.available_rooms = room_io::collect_room_names(&self.viewport.engine.project);
-        self.blocks_canvas.active_extensions = self.viewport.engine.project.extensions.clone();
-        self.refresh_fonts_cache();
-        self.sync_blocks_sprite_context(self.selected_idx);
-        let obj = &self.viewport.engine.project.objects[self.selected_idx];
-        self.blocks_canvas.available_custom_blocks = custom_blocks_io::collect_custom_blocks_for_object(obj);
-        self.blocks_canvas.available_objects = self.viewport.engine.project.objects.iter().filter(|o| !o.is_stage).map(|o| o.name.clone()).collect();
-        self.blocks_canvas.current_object_name = obj.name.clone();
-        self.blocks_canvas.is_stage_context = obj.is_stage;
-        let valid = self.selected_node_id.as_deref().is_some_and(|id| obj.nodes.iter().any(|n| n.id == id));
-        if !valid {
-            self.selected_node_id = if auto_pick_script { obj.nodes.iter().find(|n| n.kind == NodeKind::Script).map(|n| n.id.clone()) } else { None };
-        }
-        if let Some(n) = self.selected_node_id.as_deref().and_then(|id| obj.nodes.iter().find(|n| n.id == id)).filter(|n| n.kind == NodeKind::Script) {
-            let rel = n.script_file().to_string();
-            let (blks, pos) = if let Some(draft) = self.dirty_state.get_dirty_script(&obj.name, &rel) { draft.clone() }
-                else { nodes_io::load_script_with_positions(&self.project_path, &obj.name, &rel).unwrap_or_default() };
-            let key = format!("{}/{}", obj.name, rel); let (pan, zoom) = rusti_blocks::script_persist::load_script_camera(&self.script_cameras, &key);
-            self.blocks_canvas.pan = pan; self.blocks_canvas.zoom = zoom; self.blocks_canvas.dropped_positions = pos;
-            self.active_script_blocks = blks; self.active_script_file = Some(rel); self.active_script_cam_key = Some(key); return;
-        }
-        self.active_script_file = None; self.active_script_blocks.clear();
-    }
-
-    pub fn refresh_selected_merged_blocks(&mut self) {
-        let Some(obj) = self.viewport.engine.project.objects.get_mut(self.selected_idx) else { return };
-        let Some(dir) = object_io::find_object_dir(&self.project_path.join("objects"), &obj.name) else { return };
-        let mut merged = self.dirty_state.get_dirty_script(&obj.name, "blocks.json").map(|(b, _)| b.clone())
-            .unwrap_or_else(|| nodes_io::load_script_blocks(&self.project_path, &obj.name, "blocks.json").unwrap_or_default());
-        let _ = load_and_merge_extra_scripts(&dir, &obj.nodes, &mut merged);
-        for n in obj.nodes.iter().filter(|n| n.kind == NodeKind::Script && n.script_file() != "blocks.json") {
-            let rel = n.script_file();
-            if let Some((draft_b, _)) = self.dirty_state.get_dirty_script(&obj.name, rel) {
-                let pfx = rusti_player::nodes::script_prefix_for_file(rel).unwrap_or_default();
-                merged.retain(|k, _| !k.starts_with(&format!("{}__", pfx)));
-                for (id, blk) in draft_b { merged.insert(format!("{}__{}", pfx, id), blk.clone()); }
-            }
-        }
-        obj.blocks = merged;
     }
 
     pub(crate) fn load_folder(&mut self, folder: PathBuf, reason: &str) {
@@ -270,24 +210,11 @@ impl eframe::App for RustiEditorApp {
             self.exporter.show_modal(ctx, &self.project_path);
             if let Some(spec) = self.new_project_modal.show(ctx) { self.request_leave_action(ctx, unsaved_session::PendingLeaveAction::NewProject(spec)); }
             if let Some(settings) = self.project_modal.show(ctx, &self.project_path) {
-                let (w, h, smooth) = (settings.stage_width, settings.stage_height, settings.smooth_textures);
-                self.viewport.engine.project.settings = settings.clone();
-                self.viewport.engine.stage_w = w as f32; self.viewport.engine.stage_h = h as f32;
-                self.viewport.engine.target_fps = settings.target_fps;
-                self.viewport.engine.render_scale = settings.render_scale;
-                self.viewport.engine.antialiasing_strength = settings.antialiasing_strength;
-                self.viewport.engine.fullscreen_runtime = settings.fullscreen;
-                self.viewport.set_smooth_textures(ctx, smooth); self.tree_thumbs.clear(); self.sprite_studio.tex_cache.clear(); self.room_editor.tex_cache.clear();
-                self.dirty_state.mark_settings_dirty(settings);
-                let fps_lbl = if self.viewport.engine.target_fps == 0 { "∞".into() } else { format!("{} FPS", self.viewport.engine.target_fps) };
-                self.status = format!("{}×{} · {} · {:.0}% res · {} (sin guardar)", w, h, fps_lbl, self.viewport.engine.render_scale * 100.0, if smooth { "Suavizado" } else { "Pixel Perfect" });
+                self.apply_project_settings_change(ctx, settings);
             }
             if self.blocks_canvas.take_open_extensions_request() { self.extensions_modal.open = true; }
             if let Some((ext_id, enabled)) = self.extensions_modal.show(ctx, &mut self.viewport.engine.project.extensions) {
-                self.blocks_canvas.active_extensions = self.viewport.engine.project.extensions.clone();
-                if !enabled && self.blocks_canvas.selected_category == ext_id { self.blocks_canvas.selected_category = "motion".into(); }
-                self.dirty_state.mark_extensions_dirty(self.viewport.engine.project.extensions.clone());
-                self.status = format!("Extensión {} {} (sin guardar)", ext_id, if enabled { "activada" } else { "desactivada" });
+                self.apply_extensions_change(ext_id, enabled);
             }
             if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(false); }
             if !self.handle_draw_shortcuts_if_active(ctx) { self.poll_edit_shortcuts(ctx); }

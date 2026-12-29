@@ -217,12 +217,17 @@ pub fn open_in_external_editor(path: &Path) -> Result<(), String> {
         c.arg(path);
         c
     };
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    #[cfg(target_os = "linux")]
     let mut cmd = {
         let mut c = Command::new("xdg-open");
         c.arg(path);
         c
     };
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        return Err(format!("Apertura externa no soportada en este sistema operativo: {}", path.display()));
+    }
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
     cmd.spawn()
         .map(|_| ())
         .map_err(|e| format!("No se pudo abrir editor externo: {}", e))
