@@ -1,4 +1,4 @@
-# Rusti Native (`v0.4.7j`) — Motor 2D y Editor Visual en Rust
+# Rusti Native (`v0.4.7`) — Motor 2D y Editor Visual en Rust
 
 > *El lugar donde aprender no tiene límites.*
 
