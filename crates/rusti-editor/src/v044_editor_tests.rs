@@ -27,20 +27,8 @@ fn temp_dir(tag: &str) -> PathBuf {
 fn make_minimal_sprite_project(dir: &PathBuf, obj_name: &str) -> SpriteDef {
     let obj_dir = dir.join("objects").join(obj_name);
     fs::create_dir_all(obj_dir.join("frames")).unwrap();
-    fs::write(
-        dir.join("project.rusti.json"),
-        format!(
-            r#"{{"format":"rusti-project","name":"DrawTest","objectsOrder":["{obj_name}"],"settings":{{"stageWidth":640,"stageHeight":360}}}}"#
-        ),
-    )
-    .unwrap();
-    fs::write(
-        obj_dir.join("object.json"),
-        format!(
-            r#"{{"name":"{obj_name}","isStage":false,"currentCostume":0,"nodes":[{{"id":"sprite_1","kind":"costume","name":"Sprite"}}]}}"#
-        ),
-    )
-    .unwrap();
+    fs::write(dir.join("project.rusti.json"), format!(r#"{{"format":"rusti-project","name":"DrawTest","objectsOrder":["{obj_name}"],"settings":{{"stageWidth":640,"stageHeight":360}}}}"#)).unwrap();
+    fs::write(obj_dir.join("object.json"), format!(r#"{{"name":"{obj_name}","isStage":false,"currentCostume":0,"nodes":[{{"id":"sprite_1","kind":"costume","name":"Sprite"}}]}}"#)).unwrap();
     fs::write(obj_dir.join("blocks.json"), "{}").unwrap();
     SpriteDef {
         name: obj_name.into(), is_stage: false, folder: String::new(), spawn_on_start: true,
@@ -57,45 +45,26 @@ fn png_round_trip_mirror_and_flood_fill() {
     let dir = temp_dir("png_rt");
     let png_path = dir.join("sprite.png");
     let mut px = PixelDrawState::new(PixelCanvas::new(32, 32));
-    px.color = Rgba8::new(240, 80, 96, 255);
-    px.brush_size = 1;
-    px.mirror_x = true;
-
-    px.begin_stroke();
-    px.apply_brush_segment(2, 4, 10, 12, false);
+    px.color = Rgba8::new(240, 80, 96, 255); px.brush_size = 1; px.mirror_x = true;
+    px.begin_stroke(); px.apply_brush_segment(2, 4, 10, 12, false);
     assert!(px.finish_stroke());
-
-    // Exact horizontal symmetry across the entire 32×32 canvas.
-    for y in 0..32u32 {
-        for x in 0..32u32 {
-            let mx = mirror_x_coord(x as i32, 32) as u32;
-            assert_eq!(px.canvas.get_pixel(x, y), px.canvas.get_pixel(mx, y), "asymmetry at ({x}, {y})");
-        }
-    }
+    for y in 0..32u32 { for x in 0..32u32 {
+        let mx = mirror_x_coord(x as i32, 32) as u32;
+        assert_eq!(px.canvas.get_pixel(x, y), px.canvas.get_pixel(mx, y), "asymmetry at ({x}, {y})");
+    } }
     assert_eq!(px.canvas.get_pixel(2, 4), Some(px.color));
     assert_eq!(px.canvas.get_pixel(29, 4), Some(px.color));
-
-    // Close a box and flood fill its interior.
-    px.mirror_x = false;
-    px.rect_filled = false;
-    px.apply_rect(12, 12, 20, 20);
+    px.mirror_x = false; px.rect_filled = false; px.apply_rect(12, 12, 20, 20);
     let fill_col = Rgba8::new(40, 200, 160, 255);
-    let filled = px.canvas.flood_fill(16, 16, fill_col);
-    assert_eq!(filled, 7 * 7);
+    assert_eq!(px.canvas.flood_fill(16, 16, fill_col), 7 * 7);
     assert_eq!(px.canvas.get_pixel(16, 16), Some(fill_col));
-
     save_canvas_to_png(&px.canvas, &png_path).unwrap();
     let reloaded = load_png_to_canvas(&png_path).unwrap();
-    assert_eq!(reloaded.width, 32);
-    assert_eq!(reloaded.height, 32);
+    assert_eq!((reloaded.width, reloaded.height), (32, 32));
     assert_eq!(reloaded, px.canvas);
-
-    // Reject images exceeding 1024×1024 without panicking.
     let big_path = dir.join("too_big.png");
-    let big = image::RgbaImage::new(1025, 16);
-    big.save_with_format(&big_path, image::ImageFormat::Png).unwrap();
+    image::RgbaImage::new(1025, 16).save_with_format(&big_path, image::ImageFormat::Png).unwrap();
     assert!(load_png_to_canvas(&big_path).is_err());
-
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -345,33 +314,19 @@ fn project_smooth_textures_persists_and_reloads() {
 
 #[test]
 fn project_settings_full_and_extensions_persist_round_trip() {
-    use crate::project_create::{
-        create_new_project_with_settings, update_project_extensions, update_project_settings_full,
-    };
+    use crate::project_create::{create_new_project_with_settings, update_project_extensions, update_project_settings_full};
     use rusti_player::project_types::ProjectSettings;
-
     let parent = temp_dir("settings_full_ext");
     let proj_dir = create_new_project_with_settings(&parent, "FullSettings", 640, 480, false, true).unwrap();
     let next = ProjectSettings {
-        fps_mode: "fixed".into(),
-        target_fps: 144,
-        stage_width: 1280,
-        stage_height: 720,
-        smooth_textures: true,
-        vsync: true,
-        render_scale: 0.65,
-        antialiasing_strength: 0.4,
-        fullscreen: true,
+        fps_mode: "fixed".into(), target_fps: 144, stage_width: 1280, stage_height: 720,
+        smooth_textures: true, vsync: true, render_scale: 0.65, antialiasing_strength: 0.4, fullscreen: true,
     };
     update_project_settings_full(&proj_dir, &next).unwrap();
     update_project_extensions(&proj_dir, &["sys_files".into(), "debug_engine".into()]).unwrap();
     let reloaded = RustiProject::load_from_folder(&proj_dir).unwrap();
-    assert_eq!(reloaded.settings.fps_mode, "fixed");
-    assert_eq!(reloaded.settings.target_fps, 144);
-    assert!(reloaded.settings.vsync);
-    assert!(reloaded.settings.fullscreen);
-    assert!((reloaded.settings.render_scale - 0.65).abs() < 1e-4);
-    assert!((reloaded.settings.antialiasing_strength - 0.4).abs() < 1e-4);
+    assert_eq!((reloaded.settings.fps_mode.as_str(), reloaded.settings.target_fps, reloaded.settings.vsync, reloaded.settings.fullscreen), ("fixed", 144, true, true));
+    assert!((reloaded.settings.render_scale - 0.65).abs() < 1e-4 && (reloaded.settings.antialiasing_strength - 0.4).abs() < 1e-4);
     assert_eq!(reloaded.extensions, vec!["sys_files", "debug_engine"]);
     let _ = fs::remove_dir_all(&parent);
 }

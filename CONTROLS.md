@@ -1,4 +1,4 @@
-# Controles y Guía de Uso de Rusti Native (`v0.4.7j`)
+# Controles y Guía de Uso de Rusti Native (`v0.4.9e`)
 
 Guía actualizada del editor visual nativo (`rusti-editor`), el motor en tiempo de ejecución (`rusti-player`) y el exportador standalone para **Windows** y **Linux**.
 
@@ -34,7 +34,9 @@ Guía actualizada del editor visual nativo (`rusti-editor`), el motor en tiempo 
 - **Selector visual de color en slots:** los inputs de color (por ejemplo en `operator_merge_color`) muestran una pastilla real de color; al pulsarla se abre un selector HSV 2D opaco con paleta de 16 colores y campo `#RRGGBB` editable en un paso atómico de Undo/Redo.
 - **Desplegables buscables:** listas dinámicas con campo `Buscar...` conectadas a objetos reales, categorías/animaciones `.rml`, zonas sensor, sonidos, escenas y fuentes del proyecto.
 - **Ordenar bloques:** clic derecho en el fondo vacío del lienzo → **`Ordenar bloques`** para reorganizar pilas manualmente (nunca auto-ordena al cargar).
-- **Catálogo de Extensiones (`+`):** pulsa el botón **`+`** junto a las categorías para abrir el modal de extensiones (p. ej. `sys_files`, `debug_engine`, `loading_screen`) y activarlas/desactivarlas en `project.rusti.json["extensions"]`.
+- **Comentarios `//` (notas visuales, `v0.4.9a`):** clic derecho sobre un bloque → **`Añadir comentario (//)`** (o **`Ir al comentario`** / **`Eliminar comentario`** si ya tiene uno vinculado con línea conectora Bézier); clic derecho en el fondo vacío → **`Añadir nota (//)`** para una nota flotante libre. Incluye cabecera arrastrable en 5 colores rápidos (Ámbar/Azul/Verde/Rosa/Gris), plegar/desplegar (`−`/`+`), edición multilínea, esquina inferior derecha redimensionable, seguimiento automático al mover el bloque padre e integración con `dirty` y `Ctrl+Z`/`Ctrl+Y`.
+- **Escritura por teclado (`sensing_text_input_*`, `v0.4.9b`):** soporta texto UTF-8 real (tildes/ñ), pegado **`Ctrl+V`**, `Backspace`/`Ctrl+Backspace`, `Enter` (1 frame) y `Esc`. Bloquea por defecto las teclas de juego (`w`/`a`/`s`/`d`, `space`, flechas, etc.) mientras mantiene siempre operativas `F1`–`F12` (incl. `F3` perfilador y `F11` pantalla completa), `Escape`, `Enter`, `Tab` y atajos con `Ctrl`/`Alt`; activable/desactivable con `bloquear teclas de juego al escribir [sí/no]`.
+- **Catálogo de Extensiones (`+`):** pulsa el botón **`+`** junto a las categorías para activar/desactivar módulos (`pen_canvas`, `sys_files` con 11 bloques incl. audio externo, `debug_engine`, `loading_screen`, `json_data` con 8 bloques y `atlas_xml` con 9 bloques) en `project.rusti.json["extensions"]`.
 - **Zoom, pan, plegado e inspección en vivo:**
   - **Rueda del ratón:** zoom al cursor (`45%`–`220%`).
   - **Pan:** botón central, **`Espacio + arrastrar`** (sin foco en texto) o arrastrar en el fondo vacío. Usa caché de layout y *viewport culling*.
@@ -67,6 +69,11 @@ Al seleccionar el nodo **`Sprite`** de un objeto se abre el Sprite Studio sobre 
    - **Modo Píxeles (PNG):** Lápiz, Goma, Línea, Rectángulo, Bote de relleno, Gotero, paleta de 16 colores, `Espejo X`, opacidad RGBA *straight* (Source-Over), grosor exacto desde `1 px`, rejilla automática ≥ `400%` y redimensionado (`1..=1024 px`).
    - **Modo Vectorial (SVG):** Seleccionar, Rectángulo, Elipse, Línea, Trazo libre, asas de escala, propiedades de estilo y capas.
    - **Zoom `10%`–`1600%`**, Undo/Redo local aislado (`Ctrl+Z`/`Ctrl+Y`), auto-guardado en sesión `work_dir` con botón **`Revertir`** y **`Abrir fuera`** (abre el archivo en tu app externa del SO con `cmd /C start` / `open` / `xdg-open` y recarga automáticamente al detectar cambios de `mtime`).
+5. **Herramientas Atlas / XML / RML (`v0.4.9d`, en `Editar` y `Ajustes`):**
+   - **`Unir en 1 imagen (Atlas)`:** empaqueta los frames actuales en `frames/atlas_packed.png` (shelf packing, padding 2 px, `<= 4096×4096`) usando `rect x y w h` dentro de `sprite.rml` (1 Draw Call, reversible con `Ctrl+Z`).
+   - **`Importar XML...`:** carga un `.xml` Sparrow + su 1 sola imagen `.png` como categorías `.rml` con `rect`/`trim`/`rotated`.
+   - **`Importar .rml...`:** importa un `sprite.rml` externo copiando únicamente las imágenes referenciadas a `frames/`.
+   - **`Exportar XML...`:** exporta opcionalmente `<nombre>.png` + `<nombre>.xml` en formato Sparrow estándar.
 
 ---
 

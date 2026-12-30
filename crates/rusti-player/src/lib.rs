@@ -25,7 +25,7 @@ mod vm_rooms; mod vm_sound; mod vm_sync; mod vm_text; pub mod vm_visuals; mod vm
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.9d";
+pub const RUSTI_VERSION: &str = "v0.4.9e";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;

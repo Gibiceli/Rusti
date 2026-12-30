@@ -290,3 +290,43 @@ fn mcp_validate_project_accepts_comments_in_blocks_json() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
+#[test]
+fn mcp_validates_all_v049_opcodes_and_comments() {
+    let tmp = temp_dir("v049e_mcp");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("objects/Mod")).unwrap();
+    fs::write(tmp.join("project.rusti.json"), json!({
+        "format": "rusti-project", "name": "V049eMcp", "objectsOrder": ["Mod"],
+        "extensions": ["sys_files", "json_data", "atlas_xml"]
+    }).to_string()).unwrap();
+    let cat = crate::catalog_validate::CatalogIndex::global();
+    let expected = [
+        "sensing_text_input_start", "sensing_text_input_stop", "sensing_text_input_set_text",
+        "sensing_text_input_set_block_keys", "sensing_text_input_text", "sensing_text_input_active",
+        "sensing_text_input_submitted", "sensing_typed_chars",
+        "operator_ease", "operator_damp", "operator_remap", "operator_wrap",
+        "sound_load_external", "sound_unload_external",
+        "json_parse", "json_free", "json_get", "json_len", "json_has", "json_keys", "json_set", "json_stringify",
+        "atlas_load", "atlas_load_rml", "atlas_load_image", "atlas_draw", "atlas_draw_part",
+        "atlas_frame_count", "atlas_anim_names", "atlas_is_loaded", "atlas_unload",
+    ];
+    for op in expected { assert!(cat.get(op).is_some(), "falta opcode {}", op); }
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "json_data" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 8);
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "atlas_xml" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 9);
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "sys_files" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 11);
+    fs::write(tmp.join("objects/Mod/object.json"), json!({ "name": "Mod", "nodes": [{ "id": "s", "kind": "script", "name": "S", "file": "blocks.json" }] }).to_string()).unwrap();
+    fs::write(tmp.join("objects/Mod/blocks.json"), json!({
+        "h": { "opcode": "event_whenflagclicked", "next": "j", "topLevel": true },
+        "j": { "opcode": "json_parse", "next": "a", "parent": "h", "inputs": { "ID": [1, [10, "c"]], "TEXT": [1, [10, "{}"]] } },
+        "a": { "opcode": "atlas_load", "next": "t", "parent": "j", "inputs": { "KEY": [1, [10, "k"]], "PNG_PATH": [1, [10, "a.png"]], "XML_PATH": [1, [10, "a.xml"]] } },
+        "t": { "opcode": "sensing_text_input_start", "next": "s", "parent": "a", "inputs": { "TEXT": [1, [10, "hola"]] } },
+        "s": { "opcode": "sound_load_external", "next": "e", "parent": "t", "inputs": { "KEY": [1, [10, "m"]], "PATH": [1, [10, "m.wav"]], "MODE": [1, [10, "stream"]] } },
+        "e": { "opcode": "data_setvariableto", "parent": "s", "fields": { "VARIABLE": ["x", "x"] }, "inputs": { "VALUE": [2, "ez"] } },
+        "ez": { "opcode": "operator_ease", "parent": "e", "inputs": { "CURVE": [1, [10, "quadOut"]], "T": [1, [4, "0.5"]] } },
+        "comments": { "cmt_1": { "id": "cmt_1", "block_id": "h", "text": "Demo v0.4.9e", "x": 200.0, "y": 0.0, "width": 220.0, "height": 110.0, "minimized": false, "color": "#10B981" } }
+    }).to_string()).unwrap();
+    let val = handle_folder_tool("validate_project", &json!({}), &tmp).unwrap();
+    assert_eq!(val["valid"], true, "issues: {:?}", val["issues"]);
+    let _ = fs::remove_dir_all(&tmp);
+}
+

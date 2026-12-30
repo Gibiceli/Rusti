@@ -151,6 +151,10 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
   - `Lápiz y Vectorial` (`#0FBD8C` / `#0B8E69`, 14 bloques activables desde `+`).
   - 6 bloques vectoriales (`vec_draw_line_ex`, `vec_draw_triangle`, `vec_draw_quad`, `vec_draw_bezier`, `vec_draw_arc`, `vec_draw_polygon`) teselados en `vector_draw.rs` en 1 Draw Call (`Solid`).
   - 8 bloques de lápiz persistente (`pen_clear`, `pen_down`, `pen_up`, `pen_set_color`, `pen_set_size`, `pen_set_alpha`, `pen_stamp`, `pen_set_depth`) sobre la `Surface` lazy `__rusti_pen__` (0 VRAM si no se usa, limpieza automática en `reset()`).
+- **Extensiones `json_data` y `atlas_xml` + Audio externo en `sys_files` (`v0.4.9c`–`v0.4.9d` — implementadas):**
+  - **`sys_files` ampliada a 11 bloques:** añade `sound_load_external` (`stream`/`sfx`, rutas relativas o absolutas para `mods/`) y `sound_unload_external`, 100% compatibles con los bloques de ritmo `v0.4.7k` y limpiados en `reset()`.
+  - **`json_data` (`JSON / Datos`, `#D97706` / `#B45309`, 8 bloques activables desde `+`):** `json_parse`, `json_free`, `json_get`, `json_len`, `json_has`, `json_keys`, `json_set`, `json_stringify`. Almacena `serde_json::Value` en memoria (`json_docs`, limpiado en `reset()`) para evitar re-parsear por frame.
+  - **`atlas_xml` (`Atlas XML / Sprites`, `#0EA5E9` / `#0284C7`, 9 bloques activables desde `+`):** `atlas_load`, `atlas_load_rml`, `atlas_load_image`, `atlas_draw`, `atlas_draw_part`, `atlas_frame_count`, `atlas_anim_names`, `atlas_is_loaded`, `atlas_unload`. Usa `BatchTextureKey::ExternalAtlas(String)` (1 textura GPU = 1 Draw Call), soporte `rotated`/`frameX`/`frameY`/`frameWidth`/`frameHeight`, intercalado por `depth` en Mundo/Rooms/Draw GUI/Surfaces y liberación VRAM en `atlas_unload`/`reset()`.
 - **Fase 2 (próxima):**
   - Extensión `screen_fx` (`theshovelcanvaseffects` en shader post-FX OpenGL `glow`).
   - Extensión `tween` (`jgTween`).
