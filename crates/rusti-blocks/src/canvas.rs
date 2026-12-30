@@ -63,6 +63,8 @@ pub struct BlocksCanvas {
     pub layout_cache: LayoutCache,
     pub collapse_hits: Vec<(String, Rect)>,
     pub quick_add: QuickAddState,
+    pub comments: HashMap<String, crate::comments::ScriptComment>,
+    pub comment_ui: crate::comments::CommentUiState,
     pub is_panning: bool,
     pub last_canvas_rect: Rect,
 }
@@ -84,7 +86,7 @@ impl Default for BlocksCanvas {
             is_stage_context: false, variables_ui: VariablesUiState::default(), events_ui: EventsUiState::default(),
             custom_blocks_ui: CustomBlocksUiState::default(), dragging_var_name: None,
             layout_cache: LayoutCache::default(), collapse_hits: Vec::new(),
-            quick_add: QuickAddState::default(), is_panning: false, last_canvas_rect: Rect::NOTHING,
+            quick_add: QuickAddState::default(), comments: HashMap::new(), comment_ui: crate::comments::CommentUiState::default(), is_panning: false, last_canvas_rect: Rect::NOTHING,
         }
     }
 }
@@ -142,10 +144,11 @@ impl BlocksCanvas {
                     self.pan = np; self.zoom = nz;
                 }
             }
-            let typing = self.inline_inputs.is_editing() || self.quick_add.open;
+            let typing = self.inline_inputs.is_editing() || self.quick_add.open || self.comment_ui.is_editing();
             let space_held = viewport_nav::is_space_pan_held(ui.ctx(), typing);
-            let middle_pressed = response.hovered() && ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Middle));
-            let space_drag_start = response.hovered() && space_held && ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Primary));
+            let over_cmt = ui.ctx().pointer_hover_pos().or_else(|| ui.input(|i| i.pointer.press_origin())).is_some_and(|p| self.comment_ui.pointer_over_comment(p));
+            let middle_pressed = response.hovered() && !over_cmt && ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Middle));
+            let space_drag_start = response.hovered() && !over_cmt && space_held && ui.ctx().input(|i| i.pointer.button_pressed(PointerButton::Primary));
             if (middle_pressed || space_drag_start) && self.active_drag.is_none() && self.dragging_opcode.is_none() && !self.quick_add.open { self.is_panning = true; }
             if self.is_panning {
                 if viewport_nav::is_pan_gesture_active(ui.ctx(), typing) { self.pan += ui.ctx().input(|i| i.pointer.delta()); ui.ctx().set_cursor_icon(CursorIcon::Grabbing); }
@@ -169,7 +172,7 @@ impl BlocksCanvas {
                 press_hit.as_ref().is_none_or(|h| h.stack_root_id() == hit_test::stack_root_id(tid, blocks))
             });
             let press_on_input = matches!(press_hit, Some(TopCanvasHit::Input { .. }));
-            if !self.is_panning && !space_held && !self.quick_add.open && !press_on_top_toggle && press_on_join.is_none() && press_on_branch.is_none()
+            if !self.is_panning && !over_cmt && !space_held && !self.quick_add.open && !press_on_top_toggle && press_on_join.is_none() && press_on_branch.is_none()
                 && response.drag_started() && !press_on_input && !self.inline_inputs.is_editing()
                 && self.dragging_opcode.is_none() && self.active_drag.is_none() && self.custom_blocks_ui.dragging.is_none()
             {
@@ -183,7 +186,7 @@ impl BlocksCanvas {
                 }
             }
 
-            if response.secondary_clicked() && self.active_drag.is_none() && !self.is_panning && !self.quick_add.open {
+            if response.secondary_clicked() && !over_cmt && self.active_drag.is_none() && !self.is_panning && !self.quick_add.open {
                 if let Some(p) = response.interact_pointer_pos() {
                     self.inline_inputs.cancel();
                     match hit_test::hit_test_canvas_topmost(p, &layouts_by_stack, blocks, &self.inline_inputs.hits, &self.exprs.embedded_hits, self.zoom, false) {
@@ -199,7 +202,7 @@ impl BlocksCanvas {
                     }
                 }
             }
-            if response.clicked() && self.active_drag.is_none() && !self.is_panning && !self.quick_add.open {
+            if response.clicked() && !over_cmt && self.active_drag.is_none() && !self.is_panning && !self.quick_add.open {
                 self.context_menu = None; self.empty_menu_pos = None;
                 if let Some(p) = response.interact_pointer_pos() {
                     if let Some(jh) = self.exprs.join_hits.iter().rev().find(|h| h.rect.contains(p)).cloned() {
@@ -253,7 +256,7 @@ impl BlocksCanvas {
                     (layouts_by_stack, stack_bounds) = self.layout_cache.screen_stacks(offset);
                 }
                 ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-            } else if !self.is_panning && !self.quick_add.open && response.dragged() && !press_on_input && !press_on_top_toggle && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() {
+            } else if !self.is_panning && !over_cmt && !self.comment_ui.is_interacting() && !self.quick_add.open && response.dragged() && !press_on_input && !press_on_top_toggle && !self.inline_inputs.is_editing() && self.dragging_opcode.is_none() {
                 self.pan += response.drag_delta();
                 offset = rect.min.to_vec2() + self.pan;
                 (layouts_by_stack, stack_bounds) = self.layout_cache.screen_stacks(offset);
@@ -307,6 +310,9 @@ impl BlocksCanvas {
                 }
             }
             last_layouts = layouts_by_stack;
+            if crate::comments::show_comments_layer(ui, &painter, rect, self.pan, self.zoom, &mut self.comments, &mut self.comment_ui, blocks, &last_layouts, &self.exprs.embedded_hits, &self.dropped_positions) {
+                modified = true;
+            }
             if crate::object_drop::handle_external_object_drag_drop(ui.ctx(), &painter, rect, self.pan, self.zoom, self.external_drag_object.as_deref(), &mut self.external_drop_object, &self.inline_inputs.hits, &self.exprs, blocks, catalog, &mut self.dropped_positions, &mut self.z_order) {
                 self.layout_cache.invalidate(); modified = true;
             }

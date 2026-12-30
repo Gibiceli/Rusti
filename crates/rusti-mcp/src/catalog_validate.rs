@@ -120,6 +120,12 @@ pub fn validate_script_map(blocks_val: &Value, scope: &str, issues: &mut Vec<Val
     };
     let cat = CatalogIndex::global();
     for (id, bval) in map {
+        if id == "comments" {
+            if !bval.is_object() {
+                push_issue(issues, "error", "INVALID_COMMENTS", scope, "El campo 'comments' debe ser un objeto JSON".into());
+            }
+            continue;
+        }
         let Some(b) = bval.as_object() else {
             push_issue(issues, "error", "INVALID_BLOCK_ENTRY", scope, format!("Bloque '{}' no es objeto JSON", id));
             continue;

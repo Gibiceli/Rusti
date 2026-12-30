@@ -13,6 +13,9 @@ pub struct BlockContextMenu {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextAction {
     ToggleCollapse,
+    AddComment,
+    FocusComment,
+    DeleteComment,
     DuplicateStack,
     DeleteSingle,
     DeleteStack,
@@ -24,6 +27,17 @@ pub fn show_context_menu(
     menu: &mut Option<BlockContextMenu>,
     has_next: bool,
     collapse_label: Option<&str>,
+) -> Option<(String, ContextAction)> {
+    show_context_menu_ext(ctx, menu, has_next, collapse_label, false)
+}
+
+/// Variante extendida con opciones de comentarios `//`.
+pub fn show_context_menu_ext(
+    ctx: &Context,
+    menu: &mut Option<BlockContextMenu>,
+    has_next: bool,
+    collapse_label: Option<&str>,
+    has_comment: bool,
 ) -> Option<(String, ContextAction)> {
     let active = menu.clone()?;
     let mut chosen: Option<ContextAction> = None;
@@ -37,7 +51,7 @@ pub fn show_context_menu(
                 .rounding(Rounding::same(6.0))
                 .inner_margin(6.0)
                 .show(ui, |ui| {
-                    ui.set_min_width(168.0);
+                    ui.set_min_width(178.0);
                     if let Some(lbl) = collapse_label {
                         if ui.button(lbl).clicked() {
                             chosen = Some(ContextAction::ToggleCollapse);
@@ -45,6 +59,13 @@ pub fn show_context_menu(
                         }
                         ui.separator();
                     }
+                    if has_comment {
+                        if ui.button("Ir al comentario").clicked() { chosen = Some(ContextAction::FocusComment); close = true; }
+                        if ui.button("Eliminar comentario").clicked() { chosen = Some(ContextAction::DeleteComment); close = true; }
+                    } else if ui.button("Añadir comentario (//)").clicked() {
+                        chosen = Some(ContextAction::AddComment); close = true;
+                    }
+                    ui.separator();
                     let dup_label = if has_next { "Duplicar pila" } else { "Duplicar bloque" };
                     if ui.button(dup_label).clicked() {
                         chosen = Some(ContextAction::DuplicateStack);
@@ -81,10 +102,21 @@ pub fn poll_context_action(
     blocks: &HashMap<String, BlockDef>,
     catalog: &crate::catalog::BlockCatalog,
 ) -> Option<(String, ContextAction)> {
-    let (has_next, collapse_label) = menu
+    poll_context_action_ext(ctx, menu, blocks, catalog, &HashMap::new())
+}
+
+/// Variante de `poll_context_action` consciente de comentarios `//` existentes.
+pub fn poll_context_action_ext(
+    ctx: &Context,
+    menu: &mut Option<BlockContextMenu>,
+    blocks: &HashMap<String, BlockDef>,
+    catalog: &crate::catalog::BlockCatalog,
+    comments: &HashMap<String, crate::comments::ScriptComment>,
+) -> Option<(String, ContextAction)> {
+    let (has_next, collapse_label, has_comment) = menu
         .as_ref()
-        .and_then(|m| blocks.get(&m.block_id))
-        .map(|b| {
+        .and_then(|m| blocks.get(&m.block_id).map(|b| (m.block_id.as_str(), b)))
+        .map(|(bid, b)| {
             let shape = catalog
                 .get_block(&b.opcode)
                 .map(|s| s.shape)
@@ -99,10 +131,10 @@ pub fn poll_context_action(
             } else {
                 None
             };
-            (b.next.is_some(), lbl)
+            (b.next.is_some(), lbl, crate::comments::find_comment_id_for_block(comments, bid).is_some())
         })
-        .unwrap_or((false, None));
-    show_context_menu(ctx, menu, has_next, collapse_label)
+        .unwrap_or((false, None, false));
+    show_context_menu_ext(ctx, menu, has_next, collapse_label, has_comment)
 }
 
 /// Ejecuta acciones del menú contextual distintas de `DuplicateStack` (gestionado por `canvas_drag`).
@@ -127,7 +159,7 @@ pub fn execute_non_dup_action(
             if selected_block_id.as_deref() == Some(bid) { *selected_block_id = None; }
             true
         }
-        ContextAction::DuplicateStack => false,
+        ContextAction::DuplicateStack | ContextAction::AddComment | ContextAction::FocusComment | ContextAction::DeleteComment => false,
     }
 }
 

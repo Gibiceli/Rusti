@@ -1,4 +1,4 @@
-use crate::history::{encode_script_snapshot, HistoryScope};
+use crate::history::{encode_script_snapshot_full, HistoryScope};
 use crate::RustiEditorApp;
 use eframe::egui::{self, Button, Key, Modifiers, Pos2, Ui};
 use rusti_blocks::{BlockCatalog, BlocksCanvas};
@@ -239,7 +239,7 @@ impl RustiEditorApp {
     pub fn perform_script_selection_op(&mut self, duplicate: bool) {
         let Some((path, obj_name, rel)) = self.active_script_path_and_rel() else { return };
         self.pending_edits.scope_override = None;
-        let before = encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+        let before = encode_script_snapshot_full(&self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
         let changed = if duplicate {
             duplicate_selected_block(&mut self.blocks_canvas, &mut self.active_script_blocks)
         } else {
@@ -248,9 +248,10 @@ impl RustiEditorApp {
         if !changed {
             return;
         }
-        let after = encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+        rusti_blocks::comments::sync_orphaned_comments(&mut self.blocks_canvas.comments, &self.active_script_blocks);
+        let after = encode_script_snapshot_full(&self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
         self.history.record(HistoryScope::Script(path), before, &after);
-        self.dirty_state.mark_script_dirty(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+        self.dirty_state.mark_script_dirty_full(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
         self.refresh_selected_merged_blocks();
         self.status = if duplicate { "Selección duplicada (sin guardar)".into() } else { "Selección eliminada (sin guardar)".into() };
     }

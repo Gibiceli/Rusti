@@ -266,3 +266,27 @@ fn mcp_validates_v048_ui_and_pen_canvas_blocks() {
     let _ = fs::remove_dir_all(&tmp);
 }
 
+#[test]
+fn mcp_validate_project_accepts_comments_in_blocks_json() {
+    let tmp = temp_dir("v049a_comments_mcp");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("objects/Hero")).unwrap();
+    fs::write(tmp.join("project.rusti.json"), json!({
+        "format": "rusti-project", "name": "V049aMcp", "objectsOrder": ["Hero"]
+    }).to_string()).unwrap();
+    fs::write(tmp.join("objects/Hero/object.json"), json!({
+        "name": "Hero", "isStage": false, "spawnOnStart": true,
+        "nodes": [{ "id": "script_main", "kind": "script", "name": "Script", "file": "blocks.json" }]
+    }).to_string()).unwrap();
+    fs::write(tmp.join("objects/Hero/blocks.json"), json!({
+        "h": { "opcode": "event_whenflagclicked", "topLevel": true },
+        "comments": {
+            "cmt_1": { "id": "cmt_1", "block_id": "h", "text": "Inicio", "x": 220.0, "y": 10.0, "width": 220.0, "height": 110.0, "minimized": false, "color": "#EAB308" },
+            "cmt_2": { "id": "cmt_2", "text": "Nota libre", "x": 40.0, "y": 160.0, "width": 220.0, "height": 110.0, "minimized": true, "color": "#3B82F6" }
+        }
+    }).to_string()).unwrap();
+    let val = handle_folder_tool("validate_project", &json!({}), &tmp).unwrap();
+    assert_eq!(val["valid"], true, "issues: {:?}", val["issues"]);
+    let _ = fs::remove_dir_all(&tmp);
+}
+

@@ -1,5 +1,5 @@
 use crate::history::{
-    decode_script_snapshot, encode_script_snapshot, HistoryScope, HistorySnapshot,
+    decode_script_snapshot_full, encode_script_snapshot_full, HistoryScope, HistorySnapshot,
     InspectorSnapshot,
 };
 use crate::inspector::InspectorEditResult;
@@ -101,7 +101,7 @@ impl RustiEditorApp {
             .unwrap_or_else(|| self.project_path.join("objects").join(obj_name).join(&rel));
 
         let was_in_flight =
-            self.blocks_canvas.active_drag.is_some() || self.blocks_canvas.inline_inputs.is_editing();
+            self.blocks_canvas.active_drag.is_some() || self.blocks_canvas.inline_inputs.is_editing() || self.blocks_canvas.comment_ui.is_interacting();
         let pre_snap = self
             .pending_edits
             .script_drag_before
@@ -109,14 +109,14 @@ impl RustiEditorApp {
             .filter(|(p, _)| p == &script_path)
             .map(|(_, s)| s.clone())
             .unwrap_or_else(|| {
-                encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions)
+                encode_script_snapshot_full(&self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments)
             });
 
         self.blocks_canvas.external_drag_object = drag_obj;
         self.blocks_canvas.external_drop_object = drop_obj;
         let modified = self.blocks_canvas.show_titled(ui, &self.catalog, &title, &mut self.active_script_blocks);
         let now_in_flight =
-            self.blocks_canvas.active_drag.is_some() || self.blocks_canvas.inline_inputs.is_editing();
+            self.blocks_canvas.active_drag.is_some() || self.blocks_canvas.inline_inputs.is_editing() || self.blocks_canvas.comment_ui.is_interacting();
 
         if modified || now_in_flight || (ui.rect_contains_pointer(ui.max_rect()) && ui.input(|i| i.pointer.any_pressed())) {
             self.pending_edits.scope_override = None;
@@ -134,16 +134,17 @@ impl RustiEditorApp {
                 .map(|(_, s)| s)
                 .unwrap_or(pre_snap);
             if modified || was_in_flight {
-                let after = encode_script_snapshot(
+                let after = encode_script_snapshot_full(
                     &self.active_script_blocks,
                     &self.blocks_canvas.dropped_positions,
+                    &self.blocks_canvas.comments,
                 );
                 self.history.record(HistoryScope::Script(script_path), before, &after);
             }
         }
 
         if modified {
-            self.dirty_state.mark_script_dirty(obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+            self.dirty_state.mark_script_dirty_full(obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
             self.refresh_selected_merged_blocks();
             self.blocks_canvas.available_custom_blocks = crate::custom_blocks_io::collect_custom_blocks_for_object(&self.viewport.engine.project.objects[self.selected_idx]);
             self.status = format!("Script editado: {} / {} (sin guardar)", obj_name, node.name);
@@ -206,12 +207,14 @@ impl RustiEditorApp {
         match &scope {
             HistoryScope::Script(_) => {
                 let Some((_, obj_name, rel)) = self.active_script_path_and_rel() else { return };
-                let cur = encode_script_snapshot(&self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+                let cur = encode_script_snapshot_full(&self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
                 let target = if is_undo { self.history.undo(&scope, cur) } else { self.history.redo(&scope, cur) };
                 let Some(HistorySnapshot::Script(val)) = target else { return };
-                let (blocks, pos) = decode_script_snapshot(&val);
+                let (blocks, pos, cmts) = decode_script_snapshot_full(&val);
                 self.active_script_blocks = blocks;
                 self.blocks_canvas.dropped_positions = pos;
+                self.blocks_canvas.comments = cmts;
+                self.blocks_canvas.comment_ui.clear_runtime();
                 self.blocks_canvas.active_drag = None;
                 self.blocks_canvas.inline_inputs.cancel();
                 self.blocks_canvas.context_menu = None;
@@ -219,7 +222,7 @@ impl RustiEditorApp {
                 if self.blocks_canvas.selected_block_id.as_ref().is_some_and(|id| !self.active_script_blocks.contains_key(id)) {
                     self.blocks_canvas.selected_block_id = None;
                 }
-                self.dirty_state.mark_script_dirty(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions);
+                self.dirty_state.mark_script_dirty_full(&obj_name, &rel, &self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.comments);
                 self.blocks_canvas.layout_cache.invalidate();
                 self.refresh_selected_merged_blocks();
                 self.status = format!("{}: {} (sin guardar)", verb, label);

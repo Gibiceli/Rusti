@@ -75,16 +75,23 @@ pub fn arrange_root_blocks(
     changed
 }
 
-/// Dibuja el menú contextual compacto de espacio vacío con la acción manual "Ordenar bloques".
-pub fn show_empty_canvas_menu(
+/// Acción elegida desde el menú contextual del fondo vacío del lienzo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyMenuAction {
+    ArrangeBlocks,
+    AddNote(Pos2),
+}
+
+/// Dibuja el menú contextual compacto de espacio vacío con "Ordenar bloques" y "Añadir nota (//)".
+pub fn show_empty_canvas_menu_ext(
     ctx: &Context,
     menu_pos: &mut Option<Pos2>,
     blocks: &HashMap<String, BlockDef>,
     dropped_positions: &mut HashMap<String, Pos2>,
     catalog: &BlockCatalog,
-) -> bool {
-    let Some(pos) = *menu_pos else { return false };
-    let mut do_arrange = false;
+) -> Option<EmptyMenuAction> {
+    let pos = (*menu_pos)?;
+    let mut chosen: Option<EmptyMenuAction> = None;
     let mut close = false;
     let has_roots = blocks.values().any(|b| b.top_level && !b.shadow);
 
@@ -96,12 +103,17 @@ pub fn show_empty_canvas_menu(
                 .rounding(Rounding::same(6.0))
                 .inner_margin(6.0)
                 .show(ui, |ui| {
-                    ui.set_min_width(156.0);
+                    ui.set_min_width(166.0);
+                    if ui.button("Añadir nota (//)").clicked() {
+                        chosen = Some(EmptyMenuAction::AddNote(pos));
+                        close = true;
+                    }
+                    ui.separator();
                     if ui
                         .add_enabled(has_roots, egui::Button::new("Ordenar bloques"))
                         .clicked()
                     {
-                        do_arrange = true;
+                        chosen = Some(EmptyMenuAction::ArrangeBlocks);
                         close = true;
                     }
                 });
@@ -110,16 +122,23 @@ pub fn show_empty_canvas_menu(
     let esc = ctx.input(|i| i.key_pressed(Key::Escape));
     let outside = ctx.input(|i| i.pointer.any_pressed())
         && ctx.pointer_interact_pos().is_some_and(|p| !area_resp.response.rect.contains(p));
-    if esc || outside {
-        close = true;
+    if esc || outside { close = true; }
+    if close { *menu_pos = None; }
+    if matches!(chosen, Some(EmptyMenuAction::ArrangeBlocks)) {
+        return arrange_root_blocks(blocks, dropped_positions, catalog).then_some(EmptyMenuAction::ArrangeBlocks);
     }
-    if close {
-        *menu_pos = None;
-    }
-    if do_arrange {
-        return arrange_root_blocks(blocks, dropped_positions, catalog);
-    }
-    false
+    chosen
+}
+
+/// Dibuja el menú contextual compacto de espacio vacío con la acción manual "Ordenar bloques".
+pub fn show_empty_canvas_menu(
+    ctx: &Context,
+    menu_pos: &mut Option<Pos2>,
+    blocks: &HashMap<String, BlockDef>,
+    dropped_positions: &mut HashMap<String, Pos2>,
+    catalog: &BlockCatalog,
+) -> bool {
+    matches!(show_empty_canvas_menu_ext(ctx, menu_pos, blocks, dropped_positions, catalog), Some(EmptyMenuAction::ArrangeBlocks))
 }
 
 #[cfg(test)]

@@ -21,6 +21,8 @@ impl RustiEditorApp {
         self.blocks_canvas.context_menu = None;
         self.blocks_canvas.z_order.clear();
         self.blocks_canvas.dropped_positions.clear();
+        self.blocks_canvas.comments.clear();
+        self.blocks_canvas.comment_ui.clear_runtime();
         self.blocks_canvas.layout_cache.invalidate();
         if self.selected_idx >= self.viewport.engine.project.objects.len() {
             self.selected_node_id = None;
@@ -76,16 +78,17 @@ impl RustiEditorApp {
             .filter(|n| n.kind == NodeKind::Script)
         {
             let rel = n.script_file().to_string();
-            let (blks, pos) = if let Some(draft) = self.dirty_state.get_dirty_script(&obj.name, &rel) {
+            let (blks, pos, cmts) = if let Some(draft) = self.dirty_state.get_dirty_script(&obj.name, &rel) {
                 draft.clone()
             } else {
-                nodes_io::load_script_with_positions(&self.project_path, &obj.name, &rel).unwrap_or_default()
+                nodes_io::load_script_full(&self.project_path, &obj.name, &rel).unwrap_or_default()
             };
             let key = format!("{}/{}", obj.name, rel);
             let (pan, zoom) = rusti_blocks::script_persist::load_script_camera(&self.script_cameras, &key);
             self.blocks_canvas.pan = pan;
             self.blocks_canvas.zoom = zoom;
             self.blocks_canvas.dropped_positions = pos;
+            self.blocks_canvas.comments = cmts;
             self.active_script_blocks = blks;
             self.active_script_file = Some(rel);
             self.active_script_cam_key = Some(key);
@@ -101,12 +104,12 @@ impl RustiEditorApp {
         let mut merged = self
             .dirty_state
             .get_dirty_script(&obj.name, "blocks.json")
-            .map(|(b, _)| b.clone())
+            .map(|(b, _, _)| b.clone())
             .unwrap_or_else(|| nodes_io::load_script_blocks(&self.project_path, &obj.name, "blocks.json").unwrap_or_default());
         let _ = load_and_merge_extra_scripts(&dir, &obj.nodes, &mut merged);
         for n in obj.nodes.iter().filter(|n| n.kind == NodeKind::Script && n.script_file() != "blocks.json") {
             let rel = n.script_file();
-            if let Some((draft_b, _)) = self.dirty_state.get_dirty_script(&obj.name, rel) {
+            if let Some((draft_b, _, _)) = self.dirty_state.get_dirty_script(&obj.name, rel) {
                 let pfx = rusti_player::nodes::script_prefix_for_file(rel).unwrap_or_default();
                 merged.retain(|k, _| !k.starts_with(&format!("{}__", pfx)));
                 for (id, blk) in draft_b {

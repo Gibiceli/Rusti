@@ -9,13 +9,19 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
+pub type DirtyScriptEntry = (
+    HashMap<String, BlockDef>,
+    HashMap<String, eframe::egui::Pos2>,
+    HashMap<String, rusti_blocks::comments::ScriptComment>,
+);
+
 /// Tracks all in-memory edits so nothing overwrites the project folder on disk until manual Save (`Ctrl+S`).
 #[derive(Default)]
 pub struct ProjectDirtyState {
     pub dirty: bool,
     pub dirty_objects: HashSet<String>,
     pub dirty_rooms: HashSet<String>,
-    pub dirty_scripts: HashMap<(String, String), (HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>)>,
+    pub dirty_scripts: HashMap<(String, String), DirtyScriptEntry>,
     pub dirty_settings: Option<ProjectSettings>,
     pub dirty_extensions: Option<Vec<String>>,
 }
@@ -31,25 +37,22 @@ impl ProjectDirtyState {
         self.dirty_rooms.insert(room_name.to_string());
     }
 
-    pub fn mark_script_dirty(
+    pub fn mark_script_dirty_full(
         &mut self,
         obj_name: &str,
         rel_file: &str,
         blocks: &HashMap<String, BlockDef>,
         positions: &HashMap<String, eframe::egui::Pos2>,
+        comments: &HashMap<String, rusti_blocks::comments::ScriptComment>,
     ) {
         self.dirty = true;
         self.dirty_scripts.insert(
             (obj_name.to_string(), rel_file.to_string()),
-            (blocks.clone(), positions.clone()),
+            (blocks.clone(), positions.clone(), comments.clone()),
         );
     }
 
-    pub fn get_dirty_script(
-        &self,
-        obj_name: &str,
-        rel_file: &str,
-    ) -> Option<&(HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>)> {
+    pub fn get_dirty_script(&self, obj_name: &str, rel_file: &str) -> Option<&DirtyScriptEntry> {
         self.dirty_scripts.get(&(obj_name.to_string(), rel_file.to_string()))
     }
 
@@ -70,8 +73,8 @@ impl ProjectDirtyState {
                 persist_object_full_to_disk(dest_root, sprite)?;
             }
         }
-        for ((obj_name, rel_file), (blocks, positions)) in &self.dirty_scripts {
-            nodes_io::save_script_with_positions(dest_root, obj_name, rel_file, blocks, positions)?;
+        for ((obj_name, rel_file), (blocks, positions, comments)) in &self.dirty_scripts {
+            nodes_io::save_script_full(dest_root, obj_name, rel_file, blocks, positions, comments)?;
         }
         if let Some(ref settings) = self.dirty_settings {
             update_project_settings_full(dest_root, settings)?;

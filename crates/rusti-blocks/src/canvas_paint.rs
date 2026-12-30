@@ -125,12 +125,53 @@ pub fn finish_frame_interactions(
     if drag_mod {
         modified = true;
     }
-    if canvas_drag::resolve_context_menu_sticky(canvas, ctx, layouts_by_stack, blocks, catalog) {
-        modified = true;
+    if let Some((bid, action)) = context_menu::poll_context_action_ext(ctx, &mut canvas.context_menu, blocks, catalog, &canvas.comments) {
+        match action {
+            context_menu::ContextAction::DuplicateStack => {
+                let ptr = ctx.pointer_hover_pos().or_else(|| ctx.pointer_interact_pos()).unwrap_or(canvas.last_canvas_rect.center());
+                canvas_drag::start_sticky_duplicate(canvas, &bid, ptr, layouts_by_stack, blocks, catalog, ctx.cumulative_pass_nr());
+            }
+            context_menu::ContextAction::AddComment => {
+                let sr = canvas_drag::find_block_screen_rect(&bid, layouts_by_stack, &canvas.exprs.embedded_hits)
+                    .map(|(r, _)| r)
+                    .unwrap_or_else(|| Rect::from_min_size(canvas.last_canvas_rect.center(), Vec2::new(140.0 * canvas.zoom, 30.0 * canvas.zoom)));
+                let wmin = viewport_nav::screen_to_world(canvas_rect.min, canvas.pan, canvas.zoom, sr.min);
+                let wmax = viewport_nav::screen_to_world(canvas_rect.min, canvas.pan, canvas.zoom, sr.max);
+                let cid = crate::comments::add_block_comment(&mut canvas.comments, &bid, Rect::from_min_max(wmin, wmax));
+                canvas.comment_ui.focus_request_id = Some(cid);
+                modified = true;
+            }
+            context_menu::ContextAction::FocusComment => {
+                if let Some(cid) = crate::comments::find_comment_id_for_block(&canvas.comments, &bid) {
+                    if let Some(c) = canvas.comments.get_mut(&cid) {
+                        c.minimized = false;
+                        canvas.pan = crate::comments::focus_comment_pan(c, canvas_rect, canvas.zoom);
+                        canvas.comment_ui.focus_request_id = Some(cid);
+                    }
+                }
+            }
+            context_menu::ContextAction::DeleteComment => {
+                if crate::comments::remove_comment_for_block(&mut canvas.comments, &bid) { modified = true; }
+            }
+            other => {
+                if context_menu::execute_non_dup_action(&bid, other, blocks, catalog, &mut canvas.dropped_positions, &mut canvas.z_order, &mut canvas.selected_block_id) {
+                    crate::comments::sync_orphaned_comments(&mut canvas.comments, blocks);
+                    canvas.layout_cache.invalidate();
+                    modified = true;
+                }
+            }
+        }
     }
-    if crate::empty_menu::show_empty_canvas_menu(ctx, &mut canvas.empty_menu_pos, blocks, &mut canvas.dropped_positions, catalog) {
-        canvas.layout_cache.invalidate();
-        modified = true;
+    if let Some(act) = crate::empty_menu::show_empty_canvas_menu_ext(ctx, &mut canvas.empty_menu_pos, blocks, &mut canvas.dropped_positions, catalog) {
+        match act {
+            crate::empty_menu::EmptyMenuAction::ArrangeBlocks => { canvas.layout_cache.invalidate(); modified = true; }
+            crate::empty_menu::EmptyMenuAction::AddNote(sp) => {
+                let wp = viewport_nav::screen_to_world(canvas_rect.min, canvas.pan, canvas.zoom, sp);
+                let cid = crate::comments::add_floating_comment(&mut canvas.comments, wp);
+                canvas.comment_ui.focus_request_id = Some(cid);
+                modified = true;
+            }
+        }
     }
     if let Some(opcode) = canvas.dragging_opcode.clone() {
         let pointer_pos = ctx.pointer_interact_pos().or_else(|| ctx.pointer_hover_pos());

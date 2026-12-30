@@ -1,0 +1,7 @@
+# Checkpoint v0.4.9 (`feat-v049`)
+
+- [x] v0.4.9a — Comentarios `//` en el Editor de Bloques (`crates/rusti-blocks`) — archivos: `comments.rs`, `comments_ui.rs`, `canvas.rs`, `canvas_paint.rs`, `context_menu.rs`, `empty_menu.rs`, `nodes_io.rs`, `project_dirty.rs`, `history.rs`, `history_sync.rs`, `editor_sync.rs`, `edit_menu.rs`, `catalog_validate.rs`, `tests.rs` (0 warnings, 293 tests verdes)
+- [ ] v0.4.9b — Escritura por teclado con bloqueo configurable + Ctrl+V/F-keys y matemática Easing/Damping
+- [ ] v0.4.9c — Nueva extensión `json_data` (8 bloques) y carga de audio externo en `sys_files`
+- [ ] v0.4.9d — Empaquetado 1-imagen en `.rml`, importar/exportar `.rml`/`.xml` Sparrow y extensión `atlas_xml`
+- [ ] v0.4.9e — Docs, validación MCP, build Linux y verificación visual con capturas

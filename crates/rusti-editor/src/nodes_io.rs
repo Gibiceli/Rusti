@@ -22,77 +22,69 @@ fn write_object_json(dir: &Path, val: &Value) -> Result<(), String> {
 }
 
 fn extract_nodes(val: &Value) -> Vec<NodeDef> {
-    let has_costumes = val
-        .get("costumes")
-        .and_then(|v| v.as_array())
-        .map(|a| !a.is_empty())
-        .unwrap_or(false);
-    let has_hitbox = val
-        .get("hitbox")
-        .and_then(|v| v.get("shape"))
-        .and_then(|s| s.as_str())
-        .map(|s| s != "none")
-        .unwrap_or(false);
+    let has_costumes = val.get("costumes").and_then(|v| v.as_array()).is_some_and(|a| !a.is_empty());
+    let has_hitbox = val.get("hitbox").and_then(|v| v.get("shape")).and_then(|s| s.as_str()).is_some_and(|s| s != "none");
     parse_nodes_or_infer(val, has_costumes, has_hitbox)
 }
 
 fn unique_node_id(nodes: &[NodeDef], base: &str) -> String {
-    if !nodes.iter().any(|n| n.id == base) {
-        return base.to_string();
-    }
+    if !nodes.iter().any(|n| n.id == base) { return base.to_string(); }
     let mut i = 2usize;
     loop {
         let cand = format!("{}_{}", base, i);
-        if !nodes.iter().any(|n| n.id == cand) {
-            return cand;
-        }
+        if !nodes.iter().any(|n| n.id == cand) { return cand; }
         i += 1;
     }
 }
 
 fn unique_node_name(nodes: &[NodeDef], base: &str) -> String {
-    if !nodes.iter().any(|n| n.name.eq_ignore_ascii_case(base)) {
-        return base.to_string();
-    }
+    if !nodes.iter().any(|n| n.name.eq_ignore_ascii_case(base)) { return base.to_string(); }
     let mut i = 2usize;
     loop {
         let cand = format!("{}_{}", base, i);
-        if !nodes.iter().any(|n| n.name.eq_ignore_ascii_case(&cand)) {
-            return cand;
-        }
+        if !nodes.iter().any(|n| n.name.eq_ignore_ascii_case(&cand)) { return cand; }
         i += 1;
     }
 }
 
-pub fn load_script_with_positions(
-    project_root: &Path, object_name: &str, rel_file: &str,
-) -> Result<(HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>), String> {
+pub type LoadedScript = (HashMap<String, BlockDef>, HashMap<String, eframe::egui::Pos2>, HashMap<String, rusti_blocks::comments::ScriptComment>);
+
+pub fn load_script_full(project_root: &Path, object_name: &str, rel_file: &str) -> Result<LoadedScript, String> {
     let dir = find_object_dir(&project_root.join("objects"), object_name).ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
     let path = dir.join(rel_file);
-    if !path.is_file() { return Ok((HashMap::new(), HashMap::new())); }
+    if !path.is_file() { return Ok((HashMap::new(), HashMap::new(), HashMap::new())); }
     let raw = fs::read_to_string(&path).map_err(|e| format!("Error leyendo {}: {}", rel_file, e))?;
     let val: Value = serde_json::from_str(&raw).map_err(|e| format!("JSON inválido: {}", e))?;
-    Ok((parse_blocks(&val), rusti_blocks::script_persist::parse_positions_from_json(&val)))
+    Ok((parse_blocks(&val), rusti_blocks::script_persist::parse_positions_from_json(&val), rusti_blocks::comments::parse_comments_from_json(&val)))
 }
 
 pub fn load_script_blocks(project_root: &Path, object_name: &str, rel_file: &str) -> Result<HashMap<String, BlockDef>, String> {
-    Ok(load_script_with_positions(project_root, object_name, rel_file)?.0)
+    Ok(load_script_full(project_root, object_name, rel_file)?.0)
 }
 
 pub fn save_script_blocks(project_root: &Path, object_name: &str, rel_file: &str, blocks: &HashMap<String, BlockDef>) -> Result<(), String> {
-    save_script_inner(project_root, object_name, rel_file, blocks, None)
+    save_script_inner(project_root, object_name, rel_file, blocks, None, None)
 }
 
 pub fn save_script_with_positions(
     project_root: &Path, object_name: &str, rel_file: &str,
     blocks: &HashMap<String, BlockDef>, positions: &HashMap<String, eframe::egui::Pos2>,
 ) -> Result<(), String> {
-    save_script_inner(project_root, object_name, rel_file, blocks, Some(positions))
+    save_script_inner(project_root, object_name, rel_file, blocks, Some(positions), None)
+}
+
+pub fn save_script_full(
+    project_root: &Path, object_name: &str, rel_file: &str,
+    blocks: &HashMap<String, BlockDef>, positions: &HashMap<String, eframe::egui::Pos2>,
+    comments: &HashMap<String, rusti_blocks::comments::ScriptComment>,
+) -> Result<(), String> {
+    save_script_inner(project_root, object_name, rel_file, blocks, Some(positions), Some(comments))
 }
 
 fn save_script_inner(
     project_root: &Path, object_name: &str, rel_file: &str,
     blocks: &HashMap<String, BlockDef>, positions: Option<&HashMap<String, eframe::egui::Pos2>>,
+    comments: Option<&HashMap<String, rusti_blocks::comments::ScriptComment>>,
 ) -> Result<(), String> {
     let dir = find_object_dir(&project_root.join("objects"), object_name).ok_or_else(|| format!("No se encontró carpeta para '{}'", object_name))?;
     let path = dir.join(rel_file);
@@ -112,6 +104,10 @@ fn save_script_inner(
         out.insert(id.clone(), Value::Object(obj));
     }
     if let Some(pos) = positions { rusti_blocks::script_persist::write_positions_to_json(&mut out, blocks, pos); }
+    match comments {
+        Some(cmts) => rusti_blocks::comments::write_comments_to_json(&mut out, cmts),
+        None => { if let Some(prev) = existing.get("comments") { out.insert("comments".into(), prev.clone()); } }
+    }
     let pretty = serde_json::to_string_pretty(&Value::Object(out)).map_err(|e| e.to_string())?;
     fs::write(&path, pretty).map_err(|e| format!("Error guardando {}: {}", rel_file, e))
 }

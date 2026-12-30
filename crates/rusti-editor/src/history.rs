@@ -58,9 +58,10 @@ pub enum HistorySnapshot {
     Tilemap(TilemapData),
 }
 
-pub fn encode_script_snapshot(
+pub fn encode_script_snapshot_full(
     blocks: &HashMap<String, BlockDef>,
     positions: &HashMap<String, Pos2>,
+    comments: &HashMap<String, rusti_blocks::comments::ScriptComment>,
 ) -> HistorySnapshot {
     let mut bmap = serde_json::Map::new();
     let mut ids: Vec<&String> = blocks.keys().collect();
@@ -88,10 +89,17 @@ pub fn encode_script_snapshot(
         let p = positions[id];
         pmap.insert(id.clone(), json!([(p.x * 10.0).round() / 10.0, (p.y * 10.0).round() / 10.0]));
     }
-    HistorySnapshot::Script(json!({ "blocks": Value::Object(bmap), "positions": Value::Object(pmap) }))
+    let mut root = serde_json::Map::new();
+    root.insert("blocks".into(), Value::Object(bmap));
+    root.insert("positions".into(), Value::Object(pmap));
+    rusti_blocks::comments::write_comments_to_json(&mut root, comments);
+    HistorySnapshot::Script(Value::Object(root))
 }
 
-pub fn decode_script_snapshot(val: &Value) -> (HashMap<String, BlockDef>, HashMap<String, Pos2>) {
+pub fn decode_script_snapshot_full(
+    val: &Value,
+) -> (HashMap<String, BlockDef>, HashMap<String, Pos2>, HashMap<String, rusti_blocks::comments::ScriptComment>) {
+    let cmts = rusti_blocks::comments::parse_comments_from_json(val);
     if let (Some(bval), Some(pval)) = (val.get("blocks"), val.get("positions")) {
         let mut pos = HashMap::new();
         if let Some(pobj) = pval.as_object() {
@@ -105,9 +113,15 @@ pub fn decode_script_snapshot(val: &Value) -> (HashMap<String, BlockDef>, HashMa
                 }
             }
         }
-        return (parse_blocks(bval), pos);
+        return (parse_blocks(bval), pos, cmts);
     }
-    (parse_blocks(val), HashMap::new())
+    (parse_blocks(val), HashMap::new(), cmts)
+}
+
+#[allow(dead_code)]
+pub fn decode_script_snapshot(val: &Value) -> (HashMap<String, BlockDef>, HashMap<String, Pos2>) {
+    let (b, p, _) = decode_script_snapshot_full(val);
+    (b, p)
 }
 
 #[derive(Debug, Clone, Default)]
