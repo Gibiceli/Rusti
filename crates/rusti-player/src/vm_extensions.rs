@@ -41,6 +41,16 @@ impl RustiEngine {
                 let content = self.eval_str_input(inst_id, inputs, "CONTENT");
                 let _ = write_text_file_atomic(&path, &content);
             }
+            "sound_load_external" => {
+                let key = self.eval_str_input(inst_id, inputs, "KEY");
+                let path = self.eval_str_input(inst_id, inputs, "PATH");
+                let mode = self.eval_str_input(inst_id, inputs, "MODE");
+                let _ = self.audio.load_external(&key, &path, &mode);
+            }
+            "sound_unload_external" => {
+                let key = self.eval_str_input(inst_id, inputs, "KEY");
+                self.audio.unload_external(&key);
+            }
 
             // === debug_engine ===
             "engine_set_fps" => {
@@ -142,7 +152,7 @@ impl RustiEngine {
                     self.goto_room(&name);
                 }
             }
-            _ => return false,
+            _ => return self.try_exec_json_command(inst_id, opcode, inputs),
         }
         true
     }
@@ -194,7 +204,7 @@ impl RustiEngine {
                 let path = self.eval_str_input(inst_id, inputs, "PATH");
                 Some(json!(self.loading_screen.file_content(&path)))
             }
-            _ => None,
+            _ => return self.try_eval_json_reporter(inst_id, opcode, inputs),
         }
     }
 }

@@ -150,6 +150,13 @@
       "color": "#0FBD8C",
       "colorSecondary": "#0B8E69",
       "extension": "pen_canvas"
+    },
+    {
+      "id": "json_data",
+      "name": "JSON / Datos",
+      "color": "#D97706",
+      "colorSecondary": "#B45309",
+      "extension": "json_data"
     }
   ],
   "blocks": [
@@ -4439,6 +4446,28 @@
       ]
     },
     {
+      "opcode": "sound_load_external",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "cargar audio externo [KEY] ruta [PATH] modo [MODE]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "mod_inst" },
+        { "name": "PATH", "kind": "string", "default": "mods/song/Inst.ogg" },
+        { "name": "MODE", "kind": "menu", "default": "stream" }
+      ]
+    },
+    {
+      "opcode": "sound_unload_external",
+      "category": "sys_files",
+      "extension": "sys_files",
+      "shape": "stack",
+      "label": "descargar audio externo [KEY]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "mod_inst" }
+      ]
+    },
+    {
       "opcode": "engine_set_fps",
       "category": "debug_engine",
       "extension": "debug_engine",
@@ -4897,6 +4926,94 @@
       "label": "fijar profundidad (depth) de capa del lápiz a [DEPTH]",
       "inputs": [
         { "name": "DEPTH", "kind": "number", "default": "-10" }
+      ]
+    },
+    {
+      "opcode": "json_parse",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "stack",
+      "label": "cargar JSON [ID] desde texto [TEXT]",
+      "inputs": [
+        { "name": "ID", "kind": "string", "default": "chart" },
+        { "name": "TEXT", "kind": "string", "default": "{}" }
+      ]
+    },
+    {
+      "opcode": "json_free",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "stack",
+      "label": "liberar JSON [ID]",
+      "inputs": [
+        { "name": "ID", "kind": "string", "default": "chart" }
+      ]
+    },
+    {
+      "opcode": "json_get",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "reporter",
+      "label": "obtener ruta [PATH] de JSON [ID]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "notes.normal.0.t" },
+        { "name": "ID", "kind": "string", "default": "chart" }
+      ]
+    },
+    {
+      "opcode": "json_len",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "reporter",
+      "label": "longitud en ruta [PATH] de JSON [ID]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" },
+        { "name": "ID", "kind": "string", "default": "chart" }
+      ]
+    },
+    {
+      "opcode": "json_has",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "boolean",
+      "label": "¿existe ruta [PATH] en JSON [ID]?",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "notes.normal" },
+        { "name": "ID", "kind": "string", "default": "chart" }
+      ]
+    },
+    {
+      "opcode": "json_keys",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "reporter",
+      "label": "claves en ruta [PATH] de JSON [ID] separadas por [SEP]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "" },
+        { "name": "ID", "kind": "string", "default": "chart" },
+        { "name": "SEP", "kind": "string", "default": "," }
+      ]
+    },
+    {
+      "opcode": "json_set",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "stack",
+      "label": "fijar ruta [PATH] en JSON [ID] a [VALUE]",
+      "inputs": [
+        { "name": "PATH", "kind": "string", "default": "scrollSpeed.normal" },
+        { "name": "ID", "kind": "string", "default": "chart" },
+        { "name": "VALUE", "kind": "string", "default": "2.8" }
+      ]
+    },
+    {
+      "opcode": "json_stringify",
+      "category": "json_data",
+      "extension": "json_data",
+      "shape": "reporter",
+      "label": "JSON [ID] como texto",
+      "inputs": [
+        { "name": "ID", "kind": "string", "default": "chart" }
       ]
     }
   ]

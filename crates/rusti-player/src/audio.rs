@@ -1,7 +1,7 @@
 use crate::audio_clock::{beat_from_pos_ms, clamp_bpm, clamp_offset_ms, secs_to_ms, step_from_pos_ms};
 use crate::audio_track::{file_size_bytes, probe_wav_duration_secs, resolve_sound_path, TrackState};
 use crate::sounds::SoundAsset;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -26,7 +26,8 @@ const MAX_VOLUME: f32 = 1.5;
 /// y degradación segura en modo headless (`--no-default-features`).
 pub struct AudioEngine {
     project_root: PathBuf,
-    registry: HashMap<String, SoundAsset>,
+    pub(crate) registry: HashMap<String, SoundAsset>,
+    pub(crate) external_keys: HashSet<String>,
     pub(crate) tracks: HashMap<String, TrackState>,
     pub(crate) last_error: Option<String>,
     #[cfg(feature = "audio")]
@@ -75,7 +76,7 @@ impl Default for AudioEngine {
 impl AudioEngine {
     pub fn new(project_root: PathBuf) -> Self {
         Self {
-            project_root, registry: HashMap::new(), tracks: HashMap::new(), last_error: None,
+            project_root, registry: HashMap::new(), external_keys: HashSet::new(), tracks: HashMap::new(), last_error: None,
             #[cfg(feature = "audio")] manager: None, #[cfg(feature = "audio")] sync_clock: None,
             #[cfg(feature = "audio")] init_done: false, #[cfg(feature = "audio")] static_cache: HashMap::new(),
             #[cfg(feature = "audio")] pending: HashMap::new(), #[cfg(feature = "audio")] ready_streams: HashMap::new(),

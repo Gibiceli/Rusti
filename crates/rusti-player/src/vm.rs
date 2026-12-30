@@ -61,7 +61,7 @@ pub struct RustiEngine {
     pub room_state: crate::rooms::RoomRuntimeState,
     pub camera: CameraState, pub audio: AudioEngine,
     pub dt: f32, pub elapsed: f32, pub smooth_fps: f32, pub target_fps: u32, pub stage_w: f32, pub stage_h: f32, pub input: InputState, pub tick_count: u64,
-    pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>,
+    pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>, pub json_docs: HashMap<String, Value>,
     pub draw_queue: crate::draw_2d::DrawQueue, pub gui_draw_queue: crate::draw_2d::DrawQueue,
     pub surfaces: crate::surfaces::SurfaceManager, pub pen: crate::pen_canvas::PenCanvasState, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
@@ -121,7 +121,7 @@ impl RustiEngine {
             dt: 1.0 / init_fps, elapsed: 0.0, smooth_fps: init_fps,
             target_fps, stage_w, stage_h, input: InputState::default(),
             tick_count: 0, last_event_return: Value::Null,
-            lists: HashMap::new(), maps: HashMap::new(),
+            lists: HashMap::new(), maps: HashMap::new(), json_docs: HashMap::new(),
             draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
             surfaces: crate::surfaces::SurfaceManager::new(), pen: crate::pen_canvas::PenCanvasState::default(), smooth_textures, smooth_textures_runtime: smooth_runtime,
             current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
@@ -195,9 +195,9 @@ impl RustiEngine {
         self.template_idx_map = self.templates.iter().map(|t| (t.name.to_ascii_lowercase(), t.template_idx)).collect();
         self.tilemaps = self.project.tilemaps.clone();
         self.camera = CameraState::default();
-        self.audio.stop_all(); self.audio.set_registry(&self.project.sounds);
+        self.audio.stop_all(); self.audio.clear_external(); self.audio.set_registry(&self.project.sounds);
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
-        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.pen.reset();
+        self.lists.clear(); self.maps.clear(); self.json_docs.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.pen.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
         self.in_draw_gui = false;
         let init_aa = if self.project.settings.antialiasing_strength.is_finite() { self.project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };

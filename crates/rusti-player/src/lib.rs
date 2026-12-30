@@ -1,12 +1,12 @@
 pub mod animation;
 pub mod atlas_xml;
-pub mod audio; mod audio_async; mod audio_clock; mod audio_poll; mod audio_track;
+pub mod audio; mod audio_async; mod audio_clock; mod audio_external; mod audio_poll; mod audio_track;
 pub mod bitmap_font_data; pub mod bitmap_text;
 pub mod bytecode; mod bytecode_compiler; mod bytecode_compiler_ext; mod bytecode_expr; mod bytecode_vm;
 pub mod costume; pub mod costume_metrics; mod costume_svg;
 pub mod draw_2d; pub mod draw_gui; pub mod draw_part; pub mod input; pub mod instances;
 pub mod loading_screen; pub mod nineslice; pub mod nodes; pub mod pen_canvas; pub mod perf_stats; pub mod physics; pub mod physics_ext; pub mod physics_scale;
-pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch;
+pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch; pub mod runtime_json;
 pub mod rml; pub mod rml_bridge; pub mod room_render; pub mod rooms;
 pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod sys_dialog; pub mod text_input; mod text_style; pub mod math_easing; pub mod tilemap; pub mod tilemap_render; pub mod vector_draw;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
@@ -25,7 +25,7 @@ mod vm_rooms; mod vm_sound; mod vm_sync; mod vm_text; pub mod vm_visuals; mod vm
 #[cfg(feature = "gui")] pub mod renderer_surfaces;
 #[cfg(feature = "gui")] pub mod renderer_text;
 
-pub const RUSTI_VERSION: &str = "v0.4.9b";
+pub const RUSTI_VERSION: &str = "v0.4.9c";
 
 pub use animation::{AnimFrameRef, AnimLoopMode, AnimState, AnimationDef, AtlasFrame, AtlasFrameQuadParams};
 pub use audio::AudioEngine;
@@ -76,7 +76,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v045b_tests;
 #[cfg(test)] mod v045e_tests;
 #[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests; #[cfg(test)] mod v047c_tests; #[cfg(test)] mod v047d_tests; #[cfg(test)] mod v047e_tests; #[cfg(test)] mod v047f_tests; #[cfg(test)] mod v047g_tests;
-#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests;
+#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests; #[cfg(test)] mod v049c_tests;
 
 #[cfg(test)]
 mod tests {

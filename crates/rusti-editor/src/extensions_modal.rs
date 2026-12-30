@@ -28,8 +28,8 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
     ExtensionCatalogItem {
         id: "sys_files",
         name: "Archivos / Sistema",
-        description: "Explorador nativo para elegir uno o varios archivos, carpetas o rutas de guardado con filtros, más lectura/escritura segura de texto y JSON.",
-        blocks_count: 9,
+        description: "Explorador nativo para elegir uno o varios archivos, carpetas o rutas de guardado con filtros, lectura/escritura segura de texto/JSON y carga dinámica de audio externo (mods/).",
+        blocks_count: 11,
         platforms: "Win · Linux · macOS* · Android (SAF plan)",
         accent: Color32::from_rgb(47, 133, 90),
         available: true,
@@ -50,6 +50,15 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
         blocks_count: 18,
         platforms: "Win · Linux · macOS · Android",
         accent: Color32::from_rgb(74, 85, 104),
+        available: true,
+    },
+    ExtensionCatalogItem {
+        id: "json_data",
+        name: "JSON / Datos",
+        description: "Parsea un archivo o texto JSON una sola vez en memoria (0 re-parseo por frame) y consulta/modifica rutas anidadas con puntos e índices (ej. notes.normal.0.t, timeChanges.0.bpm).",
+        blocks_count: 8,
+        platforms: "Win · Linux · macOS · Android",
+        accent: Color32::from_rgb(217, 119, 6),
         available: true,
     },
     ExtensionCatalogItem {
