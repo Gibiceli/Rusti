@@ -29,10 +29,15 @@ impl RustiEngine {
                 let s1 = self.eval_str_input(inst_id, inputs, "SOUND1");
                 let s2 = self.eval_str_input(inst_id, inputs, "SOUND2");
                 let start_s = self.eval_num_input(inst_id, inputs, "START", 0.0) as f64;
-                let mut list: Vec<&str> = Vec::with_capacity(2);
-                if !s1.trim().is_empty() { list.push(s1.trim()); }
-                if !s2.trim().is_empty() && !s2.trim().eq_ignore_ascii_case(s1.trim()) {
-                    list.push(s2.trim());
+                // Acepta 2 pistas directas o varias separadas por coma/punto y coma (ej. "voices_bf,voices_dad").
+                let mut list: Vec<&str> = Vec::with_capacity(4);
+                for raw in [s1.as_str(), s2.as_str()] {
+                    for part in raw.split(|c| c == ',' || c == ';') {
+                        let k = part.trim();
+                        if !k.is_empty() && !list.iter().any(|x| x.eq_ignore_ascii_case(k)) {
+                            list.push(k);
+                        }
+                    }
                 }
                 if !list.is_empty() {
                     let _ = self.audio.play_synced(&list, start_s);
