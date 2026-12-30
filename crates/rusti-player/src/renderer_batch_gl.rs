@@ -108,6 +108,11 @@ pub(crate) fn push_draw_command_to_batch(
                 *tint, cmd.alpha, *flash_color, *flash_amount,
             );
         }
+        DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount } => {
+            if !assets.external_atlases.contains_key(tex_key) { return; }
+            let sq = quad.map(|(wx, wy, u, v)| { let p = view.world_to_screen(wx, wy); (p.x, p.y, u, v) });
+            batch.push_quad(BatchTextureKey::ExternalAtlas(tex_key.clone()), cmd.blend_mode, sq, *tint, cmd.alpha, *flash_color, *flash_amount);
+        }
         DrawKind::Text(td) => {
             if td.text.is_empty() { return; }
             let font = {
@@ -164,7 +169,7 @@ pub(crate) fn emit_egui_fallback(
                 Mesh::with_texture(tid)
             }
             BatchTextureKey::Solid => Mesh::default(),
-            BatchTextureKey::Surface(_) | BatchTextureKey::Background(_) | BatchTextureKey::Tilemap(_) => continue,
+            BatchTextureKey::Surface(_) | BatchTextureKey::Background(_) | BatchTextureKey::Tilemap(_) | BatchTextureKey::ExternalAtlas(_) => continue,
         };
         for v in slice.chunks_exact(BATCH_VERTEX_FLOATS) {
             let col = Color32::from_rgba_unmultiplied(
@@ -235,39 +240,27 @@ pub fn render_scene_batched_scaled(
         }
     }
 
-    let (stats, used_raw, fonts_snapshot) = {
+    let (stats, used_raw, used_atlas, fonts_snapshot) = {
         let Ok(mut batch_list) = batch_arc.lock() else { return BatchFrameStats::default(); };
-        batch_list.clear();
-        scratch.font_keys.clear();
-
+        batch_list.clear(); scratch.font_keys.clear();
         if all_same_depth {
             for inst in instances.values() { push_instance_to_batch(&mut batch_list, world_view, inst, assets); }
         } else {
-            scratch.order_ids.clear();
-            scratch.order_ids.extend(instances.keys().copied());
+            scratch.order_ids.clear(); scratch.order_ids.extend(instances.keys().copied());
             scratch.order_ids.sort_by_key(|id| { let inst = &instances[id]; (inst.depth, inst.id) });
-            scratch.draw_keys.clear();
-            scratch.draw_items.clear();
-            for (i, &id) in scratch.order_ids.iter().enumerate() {
-                if let Some(inst) = instances.get(&id) { scratch.draw_keys.push((inst.depth, 0, id, DrawItem::Sprite { index: i })); }
-            }
+            scratch.draw_keys.clear(); scratch.draw_items.clear();
+            for (i, &id) in scratch.order_ids.iter().enumerate() { if instances.contains_key(&id) { scratch.draw_keys.push((instances[&id].depth, 0, id, DrawItem::Sprite { index: i })); } }
             for (i, cmd) in world_cmds.iter().enumerate() { scratch.draw_keys.push((cmd.depth, 1, cmd.seq, DrawItem::Primitive { index: i })); }
             scratch.draw_keys.sort_by_key(|k| (k.0, k.1, k.2));
             scratch.draw_items.extend(scratch.draw_keys.iter().map(|k| k.3));
             for &item in &scratch.draw_items {
                 match item {
-                    DrawItem::Sprite { index } => if let Some(inst) = instances.get(&scratch.order_ids[index]) {
-                        push_instance_to_batch(&mut batch_list, world_view, inst, assets);
-                    },
-                    DrawItem::Primitive { index } => {
-                        push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, &world_cmds[index], world_view, assets);
-                    }
+                    DrawItem::Sprite { index } => if let Some(inst) = instances.get(&scratch.order_ids[index]) { push_instance_to_batch(&mut batch_list, world_view, inst, assets); },
+                    DrawItem::Primitive { index } => push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, &world_cmds[index], world_view, assets),
                 }
             }
         }
-        for cmd in gui_cmds {
-            push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
-        }
+        for cmd in gui_cmds { push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets); }
         let stats = BatchFrameStats { draw_calls: batch_list.draw_calls(), triangles: batch_list.triangle_count() };
         let has_gl_pending = assets.gl_cache.lock().is_ok_and(|c| c.has_pending_clear()) || assets.text_cache.lock().is_ok_and(|c| c.has_pending_clear());
         if surf_pass.is_none() && batch_list.is_empty() && !has_gl_pending { return stats; }
@@ -276,94 +269,56 @@ pub fn render_scene_batched_scaled(
             return stats;
         }
         let mut used_raw: HashMap<(usize, usize), Arc<RawSpriteImage>> = HashMap::new();
+        let mut used_atlas: HashMap<String, Arc<crate::runtime_atlas::ExternalImageData>> = HashMap::new();
         for b in &batch_list.batches {
-            if let BatchTextureKey::Sprite(si, ci) = b.key {
-                if !used_raw.contains_key(&(si, ci)) {
-                    if let Some(img) = assets.raw_images.get(&(si, ci)) { used_raw.insert((si, ci), Arc::clone(img)); }
-                }
+            match &b.key {
+                BatchTextureKey::Sprite(si, ci) => if !used_raw.contains_key(&(*si, *ci)) { if let Some(img) = assets.raw_images.get(&(*si, *ci)) { used_raw.insert((*si, *ci), Arc::clone(img)); } },
+                BatchTextureKey::ExternalAtlas(k) => if !used_atlas.contains_key(k) { if let Some(img) = assets.external_atlases.get(k) { used_atlas.insert(k.clone(), Arc::clone(img)); } },
+                _ => {}
             }
         }
         let fonts_snapshot = if scratch.font_keys.is_empty() { HashMap::new() } else { scratch.font_keys.clone() };
-        (stats, used_raw, fonts_snapshot)
+        (stats, used_raw, used_atlas, fonts_snapshot)
     };
-
-    let gl_cache = Arc::clone(assets.gl_cache);
-    let surf_cache = Arc::clone(assets.surf_cache);
-    let text_cache = Arc::clone(assets.text_cache);
-    let smooth = assets.smooth_textures;
-    let sprite_smooth: Vec<bool> = (0..assets.project.objects.len())
-        .map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth))
-        .collect();
-
+    let (gl_cache, surf_cache, text_cache, smooth) = (Arc::clone(assets.gl_cache), Arc::clone(assets.surf_cache), Arc::clone(assets.text_cache), assets.smooth_textures);
+    let sprite_smooth: Vec<bool> = (0..assets.project.objects.len()).map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth)).collect();
     let scale_cb = scale_opt.map(|(c, rs, aa)| (Arc::clone(c), rs, aa));
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         unsafe {
-            if let Some(ref pass) = surf_pass {
-                execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache);
-            }
-            let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else {
-                return;
-            };
-            sc.flush_pending_clear(gl);
-            tc.flush_pending_clear(gl);
-            surfs.flush_pending_clear(gl);
+            if let Some(ref pass) = surf_pass { execute_surface_pass_gl(gl, pass, &surf_cache, &gl_cache, &text_cache); }
+            let (Ok(mut sc), Ok(mut tc), Ok(mut surfs)) = (gl_cache.lock(), text_cache.lock(), surf_cache.lock()) else { return };
+            sc.flush_pending_clear(gl); tc.flush_pending_clear(gl); surfs.flush_pending_clear(gl);
             let Ok(batch_list) = batch_arc.lock() else { return };
             if batch_list.is_empty() { return; }
             let mut scaled_active = false;
-            if let Some((ref sc_cache, rs, _)) = scale_cb {
-                if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin(gl, &info, rs); }
-            }
+            if let Some((ref sc_cache, rs, _)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin(gl, &info, rs); } }
             let vp = info.viewport;
-            let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
-            if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {
-                if scaled_active {
-                    if let Some((ref sc_cache, _, aa)) = scale_cb {
-                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
-                    }
-                }
+            if !sc.prepare_batch_draw(gl, [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)], &batch_list.vertices) {
+                if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); } } }
                 return;
             }
-            let mut cur_key: Option<&BatchTextureKey> = None;
-            let mut cur_blend: Option<BlendMode> = None;
-            let mut bound_valid = false;
+            let (mut cur_key, mut cur_blend, mut bound_valid) = (None::<&BatchTextureKey>, None::<BlendMode>, false);
             for batch in &batch_list.batches {
                 if batch.vert_count < 3 { continue; }
                 if cur_key != Some(&batch.key) {
                     let tex_opt = match &batch.key {
-                        BatchTextureKey::Sprite(si, ci) => {
-                            let sp_smooth = sprite_smooth.get(*si).copied().unwrap_or(smooth);
-                            used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, sp_smooth))
-                        }
-                        BatchTextureKey::Font(name) => {
-                            fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, font.effective_smooth(smooth)))
-                        }
+                        BatchTextureKey::Sprite(si, ci) => used_raw.get(&(*si, *ci)).and_then(|img| sc.ensure_texture(gl, (*si, *ci), img, sprite_smooth.get(*si).copied().unwrap_or(smooth))),
+                        BatchTextureKey::ExternalAtlas(k) => used_atlas.get(k).and_then(|img| sc.ensure_atlas_texture(gl, k, img, smooth)),
+                        BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, font.effective_smooth(smooth))),
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
                         BatchTextureKey::Background(_) | BatchTextureKey::Tilemap(_) => None,
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),
                     };
                     cur_key = Some(&batch.key);
-                    if let Some(tex) = tex_opt {
-                        gl.active_texture(glow::TEXTURE0);
-                        gl.bind_texture(glow::TEXTURE_2D, Some(tex));
-                        bound_valid = true;
-                    } else {
-                        bound_valid = false;
-                    }
+                    bound_valid = if let Some(tex) = tex_opt { gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, Some(tex)); true } else { false };
                 }
                 if !bound_valid { continue; }
-                if cur_blend != Some(batch.blend_mode) {
-                    apply_blend_mode(gl, batch.blend_mode);
-                    cur_blend = Some(batch.blend_mode);
-                }
+                if cur_blend != Some(batch.blend_mode) { apply_blend_mode(gl, batch.blend_mode); cur_blend = Some(batch.blend_mode); }
                 gl.draw_arrays(glow::TRIANGLES, batch.vert_start as i32, batch.vert_count as i32);
             }
             sc.finish_batch_draw(gl);
-            if scaled_active {
-                if let Some((ref sc_cache, _, aa)) = scale_cb {
-                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
-                }
-            }
+            if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); } } }
         }
     });
     painter.add(PaintCallback { rect: stage_rect, callback: Arc::new(cb) });

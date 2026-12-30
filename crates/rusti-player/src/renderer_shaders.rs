@@ -113,10 +113,12 @@ pub struct SpriteGlCache {
     white_tex: Option<glow::Texture>,
     textures: HashMap<(usize, usize), glow::Texture>,
     tex_smooth: HashMap<(usize, usize), bool>,
+    atlas_textures: HashMap<String, (u64, glow::Texture, bool)>,
     pub(crate) failed: bool,
     pending_clear: bool,
     pending_delete: Vec<(usize, usize)>,
     pending_delete_objects: Vec<usize>,
+    pending_delete_atlas: Vec<String>,
 }
 
 impl SpriteGlCache {
@@ -125,7 +127,11 @@ impl SpriteGlCache {
     }
 
     pub fn has_pending_clear(&self) -> bool {
-        self.pending_clear || !self.pending_delete.is_empty() || !self.pending_delete_objects.is_empty()
+        self.pending_clear || !self.pending_delete.is_empty() || !self.pending_delete_objects.is_empty() || !self.pending_delete_atlas.is_empty()
+    }
+    pub fn request_delete_atlas(cache: &Arc<Mutex<Self>>, keys: Vec<String>) {
+        if keys.is_empty() { return; }
+        if let Ok(mut g) = cache.lock() { g.pending_delete_atlas.extend(keys); }
     }
 
     pub fn request_clear(cache: &Arc<Mutex<Self>>) {
@@ -157,11 +163,13 @@ impl SpriteGlCache {
     pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
         if self.pending_clear {
             for (_, tex) in self.textures.drain() { gl.delete_texture(tex); }
-            self.tex_smooth.clear();
-            self.pending_delete.clear();
-            self.pending_delete_objects.clear();
+            for (_, (_, tex, _)) in self.atlas_textures.drain() { gl.delete_texture(tex); }
+            self.tex_smooth.clear(); self.pending_delete.clear(); self.pending_delete_objects.clear(); self.pending_delete_atlas.clear();
             self.pending_clear = false;
             return;
+        }
+        for k in self.pending_delete_atlas.drain(..) {
+            if let Some((_, tex, _)) = self.atlas_textures.remove(&k) { gl.delete_texture(tex); }
         }
         for tpl_idx in self.pending_delete_objects.drain(..) {
             let keys: Vec<(usize, usize)> = self.textures.keys().copied().filter(|k| k.0 == tpl_idx).collect();
@@ -197,77 +205,51 @@ impl SpriteGlCache {
         gl.bind_vertex_array(Some(vao));
         gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
         let stride = (BATCH_VERTEX_FLOATS * std::mem::size_of::<f32>()) as i32;
-        gl.enable_vertex_attrib_array(0);
-        gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, stride, 0);
-        gl.enable_vertex_attrib_array(1);
-        gl.vertex_attrib_pointer_f32(1, 2, glow::FLOAT, false, stride, 8);
-        gl.enable_vertex_attrib_array(2);
-        gl.vertex_attrib_pointer_f32(2, 4, glow::FLOAT, false, stride, 16);
-        gl.enable_vertex_attrib_array(3);
-        gl.vertex_attrib_pointer_f32(3, 4, glow::FLOAT, false, stride, 32);
-        gl.bind_vertex_array(None);
-        gl.bind_buffer(glow::ARRAY_BUFFER, None);
-
+        gl.enable_vertex_attrib_array(0); gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, stride, 0);
+        gl.enable_vertex_attrib_array(1); gl.vertex_attrib_pointer_f32(1, 2, glow::FLOAT, false, stride, 8);
+        gl.enable_vertex_attrib_array(2); gl.vertex_attrib_pointer_f32(2, 4, glow::FLOAT, false, stride, 16);
+        gl.enable_vertex_attrib_array(3); gl.vertex_attrib_pointer_f32(3, 4, glow::FLOAT, false, stride, 32);
+        gl.bind_vertex_array(None); gl.bind_buffer(glow::ARRAY_BUFFER, None);
         self.u_cb_rect = gl.get_uniform_location(prog, "u_cb_rect");
         self.u_tex = gl.get_uniform_location(prog, "u_tex");
-        self.program = Some(prog);
-        self.vao = Some(vao);
-        self.vbo = Some(vbo);
-        true
+        self.program = Some(prog); self.vao = Some(vao); self.vbo = Some(vbo); true
     }
 
     pub(crate) unsafe fn ensure_white_texture(&mut self, gl: &glow::Context) -> Option<glow::Texture> {
-        if let Some(tex) = self.white_tex {
-            return Some(tex);
-        }
-        let tex = gl.create_texture().ok()?;
-        let px = [255u8, 255, 255, 255];
+        if let Some(tex) = self.white_tex { return Some(tex); }
+        let tex = gl.create_texture().ok()?; let px = [255u8, 255, 255, 255];
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, glow::NEAREST as i32);
         gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, glow::NEAREST as i32);
-        gl.tex_image_2d(
-            glow::TEXTURE_2D, 0, glow::RGBA as i32, 1, 1, 0,
-            glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&px)),
-        );
-        gl.bind_texture(glow::TEXTURE_2D, None);
-        self.white_tex = Some(tex);
+        gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, 1, 1, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&px)));
+        gl.bind_texture(glow::TEXTURE_2D, None); self.white_tex = Some(tex); Some(tex)
+    }
+
+    pub(crate) unsafe fn ensure_atlas_texture(&mut self, gl: &glow::Context, key: &str, img: &crate::runtime_atlas::ExternalImageData, smooth: bool) -> Option<glow::Texture> {
+        if let Some(&mut (rev, tex, ref mut sm)) = self.atlas_textures.get_mut(key) {
+            if rev == img.rev {
+                if *sm != smooth { gl.bind_texture(glow::TEXTURE_2D, Some(tex)); apply_tex_filter(gl, smooth); gl.bind_texture(glow::TEXTURE_2D, None); *sm = smooth; }
+                return Some(tex);
+            }
+        }
+        if let Some((_, old, _)) = self.atlas_textures.remove(key) { gl.delete_texture(old); }
+        let tex = upload_rgba_mip(gl, img.width, img.height, &img.rgba, smooth)?;
+        self.atlas_textures.insert(key.to_string(), (img.rev, tex, smooth));
         Some(tex)
     }
 
-    pub(crate) unsafe fn ensure_texture(
-        &mut self,
-        gl: &glow::Context,
-        key: (usize, usize),
-        img: &RawSpriteImage,
-        smooth: bool,
-    ) -> Option<glow::Texture> {
+    pub(crate) unsafe fn ensure_texture(&mut self, gl: &glow::Context, key: (usize, usize), img: &RawSpriteImage, smooth: bool) -> Option<glow::Texture> {
         if let Some(&tex) = self.textures.get(&key) {
             if self.tex_smooth.get(&key) != Some(&smooth) {
-                gl.bind_texture(glow::TEXTURE_2D, Some(tex));
-                apply_tex_filter(gl, smooth);
-                gl.bind_texture(glow::TEXTURE_2D, None);
+                gl.bind_texture(glow::TEXTURE_2D, Some(tex)); apply_tex_filter(gl, smooth); gl.bind_texture(glow::TEXTURE_2D, None);
                 self.tex_smooth.insert(key, smooth);
             }
             return Some(tex);
         }
-        let tex = gl.create_texture().ok()?;
-        gl.bind_texture(glow::TEXTURE_2D, Some(tex));
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
-        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
-        gl.tex_image_2d(
-            glow::TEXTURE_2D, 0, glow::RGBA as i32,
-            img.width as i32, img.height as i32, 0,
-            glow::RGBA, glow::UNSIGNED_BYTE,
-            glow::PixelUnpackData::Slice(Some(&img.rgba)),
-        );
-        gl.generate_mipmap(glow::TEXTURE_2D);
-        apply_tex_filter(gl, smooth);
-        gl.bind_texture(glow::TEXTURE_2D, None);
-        self.textures.insert(key, tex);
-        self.tex_smooth.insert(key, smooth);
-        Some(tex)
+        let tex = upload_rgba_mip(gl, img.width, img.height, &img.rgba, smooth)?;
+        self.textures.insert(key, tex); self.tex_smooth.insert(key, smooth); Some(tex)
     }
 
     /// Prepara el programa, VAO/VBO y sube todo el buffer de vértices en una sola llamada GPU.
@@ -327,6 +309,18 @@ impl SpriteGlCache {
         gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
         self.finish_batch_draw(gl);
     }
+}
+
+unsafe fn upload_rgba_mip(gl: &glow::Context, w: usize, h: usize, rgba: &[u8], smooth: bool) -> Option<glow::Texture> {
+    let tex = gl.create_texture().ok()?;
+    gl.bind_texture(glow::TEXTURE_2D, Some(tex));
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE as i32);
+    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE as i32);
+    gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, w as i32, h as i32, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(rgba)));
+    gl.generate_mipmap(glow::TEXTURE_2D);
+    apply_tex_filter(gl, smooth);
+    gl.bind_texture(glow::TEXTURE_2D, None);
+    Some(tex)
 }
 
 pub(crate) unsafe fn apply_tex_filter(gl: &glow::Context, smooth: bool) {

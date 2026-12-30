@@ -249,10 +249,12 @@ impl RustiPlayerApp {
                     center_x: stage_center.x, center_y: stage_center.y, base_scale,
                 };
                 let gui_view = StageCameraView::neutral_gui(stage_center.x, stage_center.y, base_scale);
+                SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
                     textures: &self.textures, raw_images: &self.raw_images,
-                    gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
+                    gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache,
+                    external_atlases: &self.engine.atlases.images, smooth_textures: self.engine.smooth_textures_runtime,
                 };
                 let scale_opt = Some((&self.scale_cache, self.engine.render_scale, self.engine.antialiasing_strength));
                 let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {

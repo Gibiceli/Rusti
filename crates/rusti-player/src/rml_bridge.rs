@@ -25,6 +25,10 @@ pub fn resolve_category_pivot(
     match cat.pivot {
         RmlPivot::Fixed(px, py) => (px, py),
         RmlPivot::Auto => {
+            if let Some(af) = cat.frame_rect(0) {
+                let (lw, lh) = crate::animation::atlas_frame_logical_size(&af);
+                return (lw * 0.5, lh * 0.5);
+            }
             let Some(first) = cat.frames.first() else { return (32.0, 32.0); };
             let norm = first.replace('\\', "/");
             let sz = *size_cache.entry(norm.clone()).or_insert_with(|| {
@@ -65,7 +69,7 @@ pub fn build_from_rml(object_dir: &Path, rml: &RmlSprite) -> RmlLoadedData {
         let mut frame_refs: Vec<AnimFrameRef> = Vec::with_capacity(cat.frames.len());
         let mut first_costume_idx: Option<usize> = None;
 
-        for rel_raw in &cat.frames {
+        for (fi, rel_raw) in cat.frames.iter().enumerate() {
             let rel = rel_raw.replace('\\', "/");
             if rel.is_empty() {
                 continue;
@@ -107,7 +111,10 @@ pub fn build_from_rml(object_dir: &Path, rml: &RmlSprite) -> RmlLoadedData {
             if first_costume_idx.is_none() {
                 first_costume_idx = Some(ci);
             }
-            frame_refs.push(AnimFrameRef::Costume(ci));
+            frame_refs.push(match cat.frame_rect(fi) {
+                Some(af) => AnimFrameRef::Atlas(af),
+                None => AnimFrameRef::Costume(ci),
+            });
         }
 
         let fps = if cat.fps.is_finite() && cat.fps > 0.0 { cat.fps } else { 12.0 };

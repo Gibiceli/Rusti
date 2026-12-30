@@ -80,7 +80,7 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             .resizable(false).exact_width(RIGHT_PROPS_W).frame(side_panel_frame())
             .show_inside(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("rml_prev_settings_scroll").auto_shrink([false, false]).show(ui, |ui| {
-                    show_settings_cards(ui, st, obj, &rml, &mut out);
+                    show_settings_cards(ui, st, work_dir, obj, &rml, &mut out);
                 });
             });
     }
@@ -112,7 +112,7 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             st.canvas.handle_zoom_pan(ui, rect, &resp);
             let sr = st.canvas.sprite_rect(rect, fw, fh);
             if let Some(t) = tex {
-                painter.image(t.id(), sr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                crate::rml_atlas_tools::paint_rml_frame(&painter, t, sr, cat.frame_rect(st.selected_frame).or_else(|| cat.frame_rect(0)));
             } else {
                 painter.text(sr.center(), Align2::CENTER_CENTER, "Sin imagen en esta categoría", FontId::proportional(12.0), TEXT_MUTED);
             }
@@ -201,7 +201,7 @@ fn show_transport_bar(ui: &mut Ui, st: &mut SpriteStudioState, obj: &mut SpriteD
     });
 }
 
-fn show_settings_cards(ui: &mut Ui, st: &mut SpriteStudioState, obj: &mut SpriteDef, rml_before: &RmlSprite, out: &mut PreviewScreenOutcome) {
+fn show_settings_cards(ui: &mut Ui, st: &mut SpriteStudioState, work_dir: &Path, obj: &mut SpriteDef, rml_before: &RmlSprite, out: &mut PreviewScreenOutcome) {
     let obj_name = obj.name.clone();
     let Some(rml) = obj.rml_sprite.as_mut() else { return };
     studio_card(ui, "Calidad SVG", |ui| {
@@ -267,4 +267,8 @@ fn show_settings_cards(ui: &mut Ui, st: &mut SpriteStudioState, obj: &mut Sprite
             if stopped { out.commit = true; }
         }
     });
+    if let Some((changed, reload, before, msg)) = crate::rml_atlas_tools::show_atlas_tools_card(ui, work_dir, obj) {
+        if changed { out.changed = true; out.commit = true; out.reload_textures = reload; out.before_rml = before; }
+        out.status = Some(msg);
+    }
 }

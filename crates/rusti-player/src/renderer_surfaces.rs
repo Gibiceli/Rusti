@@ -121,6 +121,7 @@ enum PreparedOp {
     Clear { name: String, rgba: [f32; 4] },
     DrawSolid { name: String, verts_12f: Vec<f32>, blend_mode: BlendMode },
     DrawTextured { name: String, tex_key: (usize, usize), raw_img: Arc<RawSpriteImage>, verts_12f: Vec<f32>, blend_mode: BlendMode },
+    DrawAtlas { name: String, atlas_key: String, img: Arc<crate::runtime_atlas::ExternalImageData>, verts_12f: Vec<f32>, blend_mode: BlendMode },
     DrawText { name: String, font: Arc<BitmapFont>, verts_12f: Vec<f32>, blend_mode: BlendMode },
     Free { name: String },
 }
@@ -207,6 +208,13 @@ fn prepare_ops(
                         if verts_12f.len() >= BATCH_VERTEX_FLOATS * 3 {
                             out.push(PreparedOp::DrawText { name, font, verts_12f, blend_mode: cmd.blend_mode });
                         }
+                    }
+                    DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount } => {
+                        let Some(img) = assets.external_atlases.get(&tex_key) else { continue };
+                        let q = quad.map(|(wx, wy, u, v)| { let p = view.world_to_screen(wx, wy); (p.x, p.y, u, v) });
+                        let verts = [q[0].0, q[0].1, q[0].2, q[0].3, q[1].0, q[1].1, q[1].2, q[1].3, q[2].0, q[2].1, q[2].2, q[2].3, q[0].0, q[0].1, q[0].2, q[0].3, q[2].0, q[2].1, q[2].2, q[2].3, q[3].0, q[3].1, q[3].2, q[3].3];
+                        let verts_12f = pack_tex_verts_12f(&verts, tint, cmd.alpha, flash_color, flash_amount);
+                        if verts_12f.len() >= BATCH_VERTEX_FLOATS * 3 { out.push(PreparedOp::DrawAtlas { name, atlas_key: tex_key, img: Arc::clone(img), verts_12f, blend_mode: cmd.blend_mode }); }
                     }
                     DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } => {}
                     _ => {
@@ -311,6 +319,15 @@ pub(crate) unsafe fn execute_surface_pass_gl(
                     }
                 }
             }
+            PreparedOp::DrawAtlas { name, atlas_key, img, verts_12f, blend_mode } => {
+                if let Some(entry) = surfs.entries.get(name) {
+                    gl.bind_framebuffer(glow::FRAMEBUFFER, Some(entry.fbo)); gl.viewport(0, 0, entry.width as i32, entry.height as i32);
+                    if let Ok(mut sc) = sprite_cache.lock() {
+                        sc.flush_pending_clear(gl);
+                        if let Some(tex) = sc.ensure_atlas_texture(gl, atlas_key, img, pass.smooth) { sc.draw_batch_verts(gl, tex, [0.0, 0.0, entry.width as f32, entry.height as f32], verts_12f, *blend_mode); }
+                    }
+                }
+            }
             PreparedOp::DrawTextured { name, tex_key, raw_img, verts_12f, blend_mode } => {
                 if let Some(entry) = surfs.entries.get(name) {
                     gl.bind_framebuffer(glow::FRAMEBUFFER, Some(entry.fbo));
@@ -326,12 +343,8 @@ pub(crate) unsafe fn execute_surface_pass_gl(
             }
         }
     }
-    gl.bind_texture(glow::TEXTURE_2D, None);
-    gl.use_program(None);
-    gl.bind_vertex_array(None);
-    gl.bind_buffer(glow::ARRAY_BUFFER, None);
-    gl.bind_framebuffer(glow::FRAMEBUFFER, prev_fbo);
-    gl.viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+    gl.bind_texture(glow::TEXTURE_2D, None); gl.use_program(None); gl.bind_vertex_array(None); gl.bind_buffer(glow::ARRAY_BUFFER, None);
+    gl.bind_framebuffer(glow::FRAMEBUFFER, prev_fbo); gl.viewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
     if prev_scissor { gl.enable(glow::SCISSOR_TEST); } else { gl.disable(glow::SCISSOR_TEST); }
     restore_blend_state(gl);
 }

@@ -74,7 +74,7 @@ pub fn render_room_scene_batched_scaled(
         base_scale: world_view.base_scale,
     };
 
-    let (stats, used_raw, fonts_snapshot) = {
+    let (stats, used_raw, used_atlas, fonts_snapshot) = {
         let Ok(mut batch_list) = batch_arc.lock() else { return BatchFrameStats::default() };
         batch_list.clear();
         scratch.font_keys.clear();
@@ -117,17 +117,20 @@ pub fn render_room_scene_batched_scaled(
             return stats;
         }
         let mut used_raw: HashMap<(usize, usize), Arc<RawSpriteImage>> = HashMap::new();
+        let mut used_atlas: HashMap<String, Arc<crate::runtime_atlas::ExternalImageData>> = HashMap::new();
         for b in &batch_list.batches {
-            if let BatchTextureKey::Sprite(si, ci) = b.key {
-                if !used_raw.contains_key(&(si, ci)) {
-                    if let Some(img) = assets.raw_images.get(&(si, ci)) {
-                        used_raw.insert((si, ci), Arc::clone(img));
-                    }
-                }
+            match &b.key {
+                BatchTextureKey::Sprite(si, ci) => if !used_raw.contains_key(&(*si, *ci)) {
+                    if let Some(img) = assets.raw_images.get(&(*si, *ci)) { used_raw.insert((*si, *ci), Arc::clone(img)); }
+                },
+                BatchTextureKey::ExternalAtlas(k) => if !used_atlas.contains_key(k) {
+                    if let Some(img) = assets.external_atlases.get(k) { used_atlas.insert(k.clone(), Arc::clone(img)); }
+                },
+                _ => {}
             }
         }
         let fonts_snapshot = if scratch.font_keys.is_empty() { HashMap::new() } else { scratch.font_keys.clone() };
-        (stats, used_raw, fonts_snapshot)
+        (stats, used_raw, used_atlas, fonts_snapshot)
     };
 
     let (gl_cache, surf_cache, text_cache, bg_cache_gl, smooth) = (
@@ -170,6 +173,7 @@ pub fn render_room_scene_batched_scaled(
                         BatchTextureKey::Background(name) | BatchTextureKey::Tilemap(name) => bgc.ensure_texture(gl, name, smooth),
                         BatchTextureKey::Font(name) => fonts_snapshot.get(name).and_then(|font| tc.ensure_gl_texture(gl, font, font.effective_smooth(smooth))),
                         BatchTextureKey::Surface(name) => surfs.ensure_filter_and_get_tex(gl, name, smooth),
+                        BatchTextureKey::ExternalAtlas(k) => used_atlas.get(k).and_then(|img| sc.ensure_atlas_texture(gl, k, img, smooth)),
                         BatchTextureKey::Solid => sc.ensure_white_texture(gl),
                     };
                     cur_key = Some(&batch.key);

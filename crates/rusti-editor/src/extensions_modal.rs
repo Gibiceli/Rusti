@@ -62,6 +62,15 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
         available: true,
     },
     ExtensionCatalogItem {
+        id: "atlas_xml",
+        name: "Atlas XML / Sprites",
+        description: "Carga en vivo atlas Sparrow (.png + .xml con rotated/frameX/Y), sprites .rml externos o imágenes sueltas desde mods/ usando 1 sola textura GPU (1 Draw Call).",
+        blocks_count: 9,
+        platforms: "Win · Linux · macOS · Android",
+        accent: Color32::from_rgb(14, 165, 233),
+        available: true,
+    },
+    ExtensionCatalogItem {
         id: "screen_fx",
         name: "Efectos de Pantalla (Post-FX)",
         description: "Shader OpenGL opcional (blur, brillo, contraste, viñeta, pixelado, aberración cromática). Inspirada en theshovelcanvaseffects.",

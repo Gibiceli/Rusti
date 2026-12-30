@@ -205,10 +205,12 @@ impl StageViewport {
             center_x: center.x, center_y: center.y, base_scale,
         };
         let gui_view = StageCameraView::neutral_gui(center.x, center.y, base_scale);
+        SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
         let assets = SceneRenderAssets {
             project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
             textures: &self.textures, raw_images: &self.raw_images,
-            gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache, smooth_textures: self.engine.smooth_textures_runtime,
+            gl_cache: &self.gl_cache, surf_cache: &self.surf_cache, text_cache: &self.text_cache,
+            external_atlases: &self.engine.atlases.images, smooth_textures: self.engine.smooth_textures_runtime,
         };
         let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
             let vp_sz = (self.engine.stage_w, self.engine.stage_h);

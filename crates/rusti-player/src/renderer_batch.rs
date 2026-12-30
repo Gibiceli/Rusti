@@ -13,6 +13,7 @@ pub enum BatchTextureKey {
     Tilemap(String),
     Font(String),
     Surface(String),
+    ExternalAtlas(String),
     Solid,
 }
 

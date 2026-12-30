@@ -124,7 +124,7 @@ fn svg_round_trip_two_layers_and_rml_project_load() {
     let mut rml = RmlSprite::empty();
     rml.categories.push(RmlCategory {
         name: "idle".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop, pivot: RmlPivot::Auto,
-        hitbox: RmlHitbox::None, sensors: Vec::new(), frames: vec!["frames/draw_1.svg".into()],
+        hitbox: RmlHitbox::None, sensors: Vec::new(), frames: vec!["frames/draw_1.svg".into()], frame_rects: Vec::new(),
     });
     fs::write(dir.join("objects/Hero/sprite.rml"), serialize_rml(&rml)).unwrap();
     let proj = RustiProject::load_from_folder(&dir).unwrap();

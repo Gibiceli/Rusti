@@ -46,7 +46,7 @@ fn rml_parse_serialize_round_trip_with_escapes_comments_and_all_variants() {
             RmlCategory {
                 name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop,
                 pivot: RmlPivot::Auto, hitbox: RmlHitbox::None, sensors: vec![],
-                frames: vec!["frames/my \"idle\" #1.svg".into()],
+                frames: vec!["frames/my \"idle\" #1.svg".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "correr\\rapido".into(), fps: 16.5, loop_mode: RmlLoopMode::PingPong,
@@ -62,14 +62,14 @@ fn rml_parse_serialize_round_trip_with_escapes_comments_and_all_variants() {
                         shape: RmlSensorShape::Circle { r: 18.0, ox: -12.0, oy: 4.0 },
                     },
                 ],
-                frames: vec!["frames/run 01.png".into(), "frames/run 02.png".into()],
+                frames: vec!["frames/run 01.png".into(), "frames/run 02.png".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "feliz".into(), fps: 8.0, loop_mode: RmlLoopMode::Once,
                 pivot: RmlPivot::Fixed(16.0, 16.0),
                 hitbox: RmlHitbox::Circle { r: 15.0, ox: 1.0, oy: -2.0, trigger: true, debug: false },
                 sensors: vec![],
-                frames: vec!["frames/happy.png".into()],
+                frames: vec!["frames/happy.png".into()], frame_rects: vec![],
             },
         ],
     };
@@ -138,14 +138,14 @@ fn e2e_rml_categories_single_vs_multi_frame_sensor_espada_and_unified_pivot() {
                 pivot: RmlPivot::Fixed(32.0, 64.0), // Base-Center on 64x64
                 hitbox: RmlHitbox::Rect { w: 64.0, h: 64.0, ox: 0.0, oy: 32.0, trigger: false, debug: false },
                 sensors: vec![],
-                frames: vec!["frames/idle.svg".into()],
+                frames: vec!["frames/idle.svg".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "feliz".into(), fps: 12.0, loop_mode: RmlLoopMode::Once,
                 pivot: RmlPivot::Fixed(24.0, 48.0),
                 hitbox: RmlHitbox::Rect { w: 30.0, h: 40.0, ox: 0.0, oy: 20.0, trigger: false, debug: false },
                 sensors: vec![],
-                frames: vec!["frames/happy.svg".into()],
+                frames: vec!["frames/happy.svg".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "correr".into(), fps: 10.0, loop_mode: RmlLoopMode::Loop,
@@ -155,14 +155,14 @@ fn e2e_rml_categories_single_vs_multi_frame_sensor_espada_and_unified_pivot() {
                     name: "espada".into(), enabled: true, trigger: true,
                     shape: RmlSensorShape::Rect { w: 40.0, h: 20.0, ox: 30.0, oy: 14.0 },
                 }],
-                frames: vec!["frames/run_01.png".into(), "frames/run_02.png".into()],
+                frames: vec!["frames/run_01.png".into(), "frames/run_02.png".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "correr_alias".into(), fps: 10.0, loop_mode: RmlLoopMode::Loop,
                 pivot: RmlPivot::Fixed(16.0, 32.0),
                 hitbox: RmlHitbox::Rect { w: 20.0, h: 28.0, ox: 0.0, oy: 14.0, trigger: false, debug: false },
                 sensors: vec![],
-                frames: vec!["frames/run_01.png".into()], // Duplicate path -> MUST deduplicate!
+                frames: vec!["frames/run_01.png".into()], frame_rects: vec![], // Duplicate path -> MUST deduplicate!
             },
         ],
     };
@@ -257,12 +257,12 @@ fn explicit_shared_hitbox_stays_40x60_across_666x666_and_440x440_frames() {
             RmlCategory {
                 name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop,
                 pivot: RmlPivot::Auto, hitbox: shared_hb.clone(), sensors: vec![],
-                frames: vec!["frames/big_666.svg".into()],
+                frames: vec!["frames/big_666.svg".into()], frame_rects: vec![],
             },
             RmlCategory {
                 name: "compacto".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop,
                 pivot: RmlPivot::Auto, hitbox: shared_hb, sensors: vec![],
-                frames: vec!["frames/mid_440.svg".into()],
+                frames: vec!["frames/mid_440.svg".into()], frame_rects: vec![],
             },
         ],
     };

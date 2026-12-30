@@ -1,6 +1,7 @@
-use crate::animation::AnimLoopMode;
+use crate::animation::{AnimLoopMode, AtlasFrame};
 use crate::nineslice::NineSlice;
 use crate::project_types::{HitboxConfig, NamedHitbox};
+use crate::rml_frame::{format_frame_line, norm_rml_num, parse_frame_line, parse_quoted_str};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RmlSmooth { #[default] Auto, True, False }
@@ -53,9 +54,41 @@ impl RmlSensor {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RmlSettings { pub smooth: RmlSmooth, pub svg_scale: RmlSvgScale, pub nine_slice: Option<NineSlice> }
 #[derive(Debug, Clone, PartialEq)]
-pub struct RmlCategory { pub name: String, pub fps: f32, pub loop_mode: RmlLoopMode, pub pivot: RmlPivot, pub hitbox: RmlHitbox, pub sensors: Vec<RmlSensor>, pub frames: Vec<String> }
+pub struct RmlCategory {
+    pub name: String,
+    pub fps: f32,
+    pub loop_mode: RmlLoopMode,
+    pub pivot: RmlPivot,
+    pub hitbox: RmlHitbox,
+    pub sensors: Vec<RmlSensor>,
+    pub frames: Vec<String>,
+    pub frame_rects: Vec<Option<AtlasFrame>>,
+}
+impl RmlCategory {
+    pub fn frame_rect(&self, idx: usize) -> Option<AtlasFrame> {
+        self.frame_rects.get(idx).copied().flatten()
+    }
+    pub fn ensure_frame_rects_len(&mut self) {
+        if self.frame_rects.len() < self.frames.len() {
+            self.frame_rects.resize(self.frames.len(), None);
+        } else if self.frame_rects.len() > self.frames.len() {
+            self.frame_rects.truncate(self.frames.len());
+        }
+    }
+    pub fn push_frame(&mut self, path: String, rect: Option<AtlasFrame>) {
+        if rect.is_none() && self.frame_rects.is_empty() {
+            self.frames.push(path);
+            return;
+        }
+        self.ensure_frame_rects_len();
+        self.frames.push(path);
+        self.frame_rects.push(rect);
+    }
+}
 impl Default for RmlCategory {
-    fn default() -> Self { Self { name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop, pivot: RmlPivot::Auto, hitbox: RmlHitbox::None, sensors: Vec::new(), frames: Vec::new() } }
+    fn default() -> Self {
+        Self { name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop, pivot: RmlPivot::Auto, hitbox: RmlHitbox::None, sensors: Vec::new(), frames: Vec::new(), frame_rects: Vec::new() }
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct RmlSprite { pub version: u32, pub settings: RmlSettings, pub categories: Vec<RmlCategory> }
@@ -79,20 +112,10 @@ impl RmlSprite {
     }
 }
 
-fn norm_num(v: f32) -> f32 {
-    if !v.is_finite() || v == 0.0 { 0.0 } else { v }
-}
+fn norm_num(v: f32) -> f32 { norm_rml_num(v) }
 fn fmt_num(v: f32) -> String { format!("{}", norm_num(v)) }
 fn escape_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"), '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"), '\r' => out.push_str("\\r"), '\t' => out.push_str("\\t"),
-            c => out.push(c),
-        }
-    }
-    out
+    s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n").replace('\r', "\\r").replace('\t', "\\t")
 }
 
 pub fn serialize_rml(doc: &RmlSprite) -> String {
@@ -124,7 +147,9 @@ pub fn serialize_rml(doc: &RmlSprite) -> String {
                 RmlSensorShape::Circle { r, ox, oy } => out.push_str(&format!("    sensor \"{}\" circle {} {} {} {} {}\n", nm, fmt_num(r), fmt_num(ox), fmt_num(oy), s.enabled, s.trigger)),
             }
         }
-        for f in &cat.frames { out.push_str(&format!("    frame \"{}\"\n", escape_str(&f.replace('\\', "/")))); }
+        for (i, f) in cat.frames.iter().enumerate() {
+            out.push_str(&format_frame_line(f, cat.frame_rect(i)));
+        }
         out.push_str("}\n");
     }
     out
@@ -141,23 +166,7 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-fn parse_quoted(s: &str) -> Result<(String, &str), String> {
-    let t = s.trim_start();
-    let Some(rest) = t.strip_prefix('"') else { return Err("Se esperaba cadena entre comillas".into()) };
-    let (mut out, mut chars) = (String::new(), rest.char_indices());
-    while let Some((idx, ch)) = chars.next() {
-        if ch == '\\' {
-            let Some((_, next)) = chars.next() else { return Err("Escape incompleto en cadena".into()) };
-            match next {
-                '"' => out.push('"'), '\\' => out.push('\\'), 'n' => out.push('\n'),
-                'r' => out.push('\r'), 't' => out.push('\t'), o => return Err(format!("Escape desconocido '\\{}'", o)),
-            }
-        } else if ch == '"' {
-            return Ok((out, &rest[idx + 1..]));
-        } else { out.push(ch); }
-    }
-    Err("Comillas sin cerrar en archivo .rml".into())
-}
+fn parse_quoted(s: &str) -> Result<(String, &str), String> { parse_quoted_str(s) }
 
 fn parse_f32(tok: &str, label: &str) -> Result<f32, String> {
     let v = tok.trim().parse::<f32>().map_err(|_| format!("Número inválido '{}' para {}", tok, label))?;
@@ -218,9 +227,8 @@ fn parse_hitbox_val(v: &str) -> Result<RmlHitbox, String> {
 
 fn parse_category_line(cat: &mut RmlCategory, line: &str) -> Result<(), String> {
     if let Some(rest) = line.strip_prefix("frame").filter(|r| r.starts_with(char::is_whitespace)) {
-        let (path, tail) = parse_quoted(rest)?;
-        if !tail.trim().is_empty() { return Err(format!("Texto inesperado tras frame: '{}'", tail.trim())); }
-        cat.frames.push(path.replace('\\', "/"));
+        let (path, rect_opt) = parse_frame_line(rest)?;
+        cat.push_frame(path, rect_opt);
         return Ok(());
     }
     if let Some(rest) = line.strip_prefix("sensor").filter(|r| r.starts_with(char::is_whitespace)) {

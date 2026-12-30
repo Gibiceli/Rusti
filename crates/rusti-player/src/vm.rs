@@ -63,7 +63,7 @@ pub struct RustiEngine {
     pub dt: f32, pub elapsed: f32, pub smooth_fps: f32, pub target_fps: u32, pub stage_w: f32, pub stage_h: f32, pub input: InputState, pub tick_count: u64,
     pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>, pub json_docs: HashMap<String, Value>,
     pub draw_queue: crate::draw_2d::DrawQueue, pub gui_draw_queue: crate::draw_2d::DrawQueue,
-    pub surfaces: crate::surfaces::SurfaceManager, pub pen: crate::pen_canvas::PenCanvasState, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
+    pub surfaces: crate::surfaces::SurfaceManager, pub atlases: crate::runtime_atlas::ExternalAtlasStore, pub pen: crate::pen_canvas::PenCanvasState, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
     pub(crate) in_draw_gui: bool, pub(crate) threads: Vec<ThreadState>, pub(crate) bc_threads: Vec<BcThreadState>,
     pub(crate) compiled: Arc<CompiledProgram>,
@@ -123,7 +123,7 @@ impl RustiEngine {
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(), json_docs: HashMap::new(),
             draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
-            surfaces: crate::surfaces::SurfaceManager::new(), pen: crate::pen_canvas::PenCanvasState::default(), smooth_textures, smooth_textures_runtime: smooth_runtime,
+            surfaces: crate::surfaces::SurfaceManager::new(), atlases: crate::runtime_atlas::ExternalAtlasStore::default(), pen: crate::pen_canvas::PenCanvasState::default(), smooth_textures, smooth_textures_runtime: smooth_runtime,
             current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
             threads: Vec::new(), bc_threads: Vec::new(), compiled: Arc::new(CompiledProgram::default()),
             stage_id: None, global_vars: VarStore::new(), costume_metrics: Vec::new(), ids_scratch: Vec::new(),
@@ -197,7 +197,7 @@ impl RustiEngine {
         self.camera = CameraState::default();
         self.audio.stop_all(); self.audio.clear_external(); self.audio.set_registry(&self.project.sounds);
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
-        self.lists.clear(); self.maps.clear(); self.json_docs.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.pen.reset();
+        self.lists.clear(); self.maps.clear(); self.json_docs.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.atlases.reset(); self.pen.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
         self.in_draw_gui = false;
         let init_aa = if self.project.settings.antialiasing_strength.is_finite() { self.project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };

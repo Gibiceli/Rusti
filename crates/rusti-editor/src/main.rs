@@ -5,11 +5,11 @@ mod object_tree; mod project_create; mod project_dirty; mod project_io; mod proj
 mod room_app_bridge; mod room_canvas; mod room_canvas_draw; mod room_canvas_input; mod room_editor; mod room_inspector; mod room_inspector_items; mod room_io; mod room_layers_panel; mod room_modal; mod room_panel; mod room_render_ui;
 mod tilemap_bridge; mod tilemap_canvas; mod tilemap_io; mod tilemap_modal; mod tilemap_ops; mod tilemap_palette;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
-mod session_actions; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_hitbox_sensors; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
+mod session_actions; mod rml_atlas_tools; mod sprite_rml_io; mod sprite_studio; mod sprite_studio_canvas; mod sprite_studio_edit; mod sprite_studio_hitbox; mod sprite_studio_hitbox_sensors; mod sprite_studio_modal; mod sprite_studio_preview; mod sprite_studio_tex; mod sprite_studio_theme;
 mod img_editor; mod img_editor_io; mod img_editor_modals; mod img_editor_pixel; mod img_editor_pixel_ui; mod img_editor_svg; mod img_editor_svg_panels; mod img_editor_svg_render;
 mod theme; mod tree_dnd; mod tree_preview; mod tree_thumbs; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
-#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests; #[cfg(test)] mod v047_editor_tests;
+#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests; #[cfg(test)] mod v047_editor_tests; #[cfg(test)] mod v049d_editor_tests;
 
 use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};

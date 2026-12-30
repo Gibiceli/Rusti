@@ -152,7 +152,7 @@ impl RustiEngine {
                     self.goto_room(&name);
                 }
             }
-            _ => return self.try_exec_json_command(inst_id, opcode, inputs),
+            _ => return self.try_exec_json_command(inst_id, opcode, inputs) || self.try_exec_atlas_command(inst_id, opcode, inputs),
         }
         true
     }
@@ -204,7 +204,7 @@ impl RustiEngine {
                 let path = self.eval_str_input(inst_id, inputs, "PATH");
                 Some(json!(self.loading_screen.file_content(&path)))
             }
-            _ => return self.try_eval_json_reporter(inst_id, opcode, inputs),
+            _ => return self.try_eval_json_reporter(inst_id, opcode, inputs).or_else(|| self.try_eval_atlas_reporter(inst_id, opcode, inputs)),
         }
     }
 }

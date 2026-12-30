@@ -9,7 +9,7 @@ use image::ImageFormat;
 use rusti_core::pixel_doc::{PixelCanvas, MAX_PIXEL_CANVAS_DIM};
 use rusti_core::svg_doc::SvgDocument;
 use rusti_player::project::SpriteDef;
-use rusti_player::rml::{RmlCategory, RmlHitbox, RmlLoopMode, RmlPivot};
+use rusti_player::rml::RmlCategory;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -183,10 +183,7 @@ pub fn create_new_drawing_frame(
     let (ci, fi) = {
         let rml = ensure_rml_sprite(obj);
         if rml.categories.is_empty() {
-            rml.categories.push(RmlCategory {
-                name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop,
-                pivot: RmlPivot::Auto, hitbox: RmlHitbox::None, sensors: Vec::new(), frames: Vec::new(),
-            });
+            rml.categories.push(RmlCategory::default());
         }
         let ci = target_cat_idx.filter(|&i| i < rml.categories.len()).unwrap_or(0);
         rml.categories[ci].frames.push(rel.clone());

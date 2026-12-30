@@ -157,6 +157,13 @@
       "color": "#D97706",
       "colorSecondary": "#B45309",
       "extension": "json_data"
+    },
+    {
+      "id": "atlas_xml",
+      "name": "Atlas XML / Sprites",
+      "color": "#0EA5E9",
+      "colorSecondary": "#0284C7",
+      "extension": "atlas_xml"
     }
   ],
   "blocks": [
@@ -5014,6 +5021,121 @@
       "label": "JSON [ID] como texto",
       "inputs": [
         { "name": "ID", "kind": "string", "default": "chart" }
+      ]
+    },
+    {
+      "opcode": "atlas_load",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "cargar atlas XML [KEY] imagen [PNG_PATH] xml [XML_PATH]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" },
+        { "name": "PNG_PATH", "kind": "string", "default": "mods/bf.png" },
+        { "name": "XML_PATH", "kind": "string", "default": "mods/bf.xml" }
+      ]
+    },
+    {
+      "opcode": "atlas_load_rml",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "cargar sprite RML externo [KEY] ruta [RML_PATH]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "mod_char" },
+        { "name": "RML_PATH", "kind": "string", "default": "mods/char/sprite.rml" }
+      ]
+    },
+    {
+      "opcode": "atlas_load_image",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "cargar imagen externa [KEY] ruta [PNG_PATH]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bg" },
+        { "name": "PNG_PATH", "kind": "string", "default": "mods/bg.png" }
+      ]
+    },
+    {
+      "opcode": "atlas_draw",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "dibujar atlas [KEY] anim [PREFIX] frame [FRAME] en ([X], [Y]) escala ([SX], [SY]) rot [ROT] pivote ([PX], [PY]) opacidad [ALPHA]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" },
+        { "name": "PREFIX", "kind": "string", "default": "idle" },
+        { "name": "FRAME", "kind": "number", "default": "0" },
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "SX", "kind": "number", "default": "1" },
+        { "name": "SY", "kind": "number", "default": "1" },
+        { "name": "ROT", "kind": "number", "default": "0" },
+        { "name": "PX", "kind": "number", "default": "0.5" },
+        { "name": "PY", "kind": "number", "default": "0.5" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "atlas_draw_part",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "dibujar parte de atlas [KEY] anim [PREFIX] frame [FRAME] en ([X], [Y]) tamaño [W] x [H] recorte Y [TOP_PCT] a [BOT_PCT] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" },
+        { "name": "PREFIX", "kind": "string", "default": "idle" },
+        { "name": "FRAME", "kind": "number", "default": "0" },
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "W", "kind": "number", "default": "64" },
+        { "name": "H", "kind": "number", "default": "64" },
+        { "name": "TOP_PCT", "kind": "number", "default": "0" },
+        { "name": "BOT_PCT", "kind": "number", "default": "100" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "atlas_frame_count",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "reporter",
+      "label": "frames de atlas [KEY] anim [PREFIX]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" },
+        { "name": "PREFIX", "kind": "string", "default": "idle" }
+      ]
+    },
+    {
+      "opcode": "atlas_anim_names",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "reporter",
+      "label": "animaciones de atlas [KEY] separadas por [SEP]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" },
+        { "name": "SEP", "kind": "string", "default": "," }
+      ]
+    },
+    {
+      "opcode": "atlas_is_loaded",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "boolean",
+      "label": "¿atlas externo [KEY] cargado?",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" }
+      ]
+    },
+    {
+      "opcode": "atlas_unload",
+      "category": "atlas_xml",
+      "extension": "atlas_xml",
+      "shape": "stack",
+      "label": "descargar atlas externo [KEY]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "bf" }
       ]
     }
   ]

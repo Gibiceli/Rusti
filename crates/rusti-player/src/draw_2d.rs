@@ -63,6 +63,10 @@ pub enum DrawKind {
         name: String, x: f32, y: f32, w: f32, h: f32, sx: f32, sy: f32, sw: f32, sh: f32,
         surf_w: f32, surf_h: f32, tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
+    ExternalAtlasQuad {
+        tex_key: String, quad: [(f32, f32, f32, f32); 4],
+        tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+    },
     Text(crate::bitmap_text::TextDraw),
     Vector(Vec<[f32; 2]>),
 }
@@ -222,7 +226,7 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
             out.extend_from_slice(tris);
         }
         DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::SpritePart { .. }
-        | DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } | DrawKind::Text(_) => {}
+        | DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } | DrawKind::ExternalAtlasQuad { .. } | DrawKind::Text(_) => {}
     }
     out
 }

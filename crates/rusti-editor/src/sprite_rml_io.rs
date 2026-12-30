@@ -2,7 +2,7 @@ use crate::object_io::find_object_dir;
 use rusti_player::costume_metrics::probe_costume_logical_size;
 use rusti_player::project::SpriteDef;
 use rusti_player::rml::{
-    serialize_rml, RmlCategory, RmlHitbox, RmlLoopMode, RmlPivot, RmlSprite,
+    serialize_rml, RmlCategory, RmlHitbox, RmlPivot, RmlSprite,
 };
 use rusti_player::rml_bridge::sync_sprite_from_rml;
 use std::collections::HashSet;
@@ -93,10 +93,7 @@ pub fn import_images_to_work_dir(
             fs::copy(src, &dst).map_err(|e| format!("Error copiando '{}': {}", src.display(), e))?;
             // Reserve path in memory during multi-file loop to prevent intra-batch collisions.
             if rml.categories.is_empty() {
-                rml.categories.push(RmlCategory {
-                    name: "default".into(), fps: 12.0, loop_mode: RmlLoopMode::Loop,
-                    pivot: RmlPivot::Auto, hitbox: RmlHitbox::None, sensors: Vec::new(), frames: Vec::new(),
-                });
+                rml.categories.push(RmlCategory::default());
             }
             let ci = target_cat_idx.filter(|&i| i < rml.categories.len()).unwrap_or(0);
             rml.categories[ci].frames.push(rel.clone());
@@ -150,7 +147,7 @@ pub fn resolve_frame_and_pivot(
     tex_size: Option<(f32, f32)>,
 ) -> (f32, f32, f32, f32) {
     let frame_rel = cat.frames.get(frame_idx).or_else(|| cat.frames.first());
-    let (w, h) = frame_rel
+    let (w, h) = cat.frame_rect(frame_idx).or_else(|| cat.frame_rect(0)).map(|af| rusti_player::animation::atlas_frame_logical_size(&af)).or_else(|| frame_rel
         .and_then(|rel| {
             let norm = rel.replace('\\', "/");
             obj.costumes.iter().find(|c| c.file == norm).and_then(|c| c.logical_size).or_else(|| {
@@ -160,8 +157,7 @@ pub fn resolve_frame_and_pivot(
                 probe_costume_logical_size(&full, &ext, 1.0)
             })
         })
-        .or(tex_size)
-        .unwrap_or((64.0, 64.0));
+        .or(tex_size)).unwrap_or((64.0, 64.0));
     let (fw, fh) = (w.max(1.0), h.max(1.0));
     let (px, py) = match cat.pivot {
         RmlPivot::Auto => (fw * 0.5, fh * 0.5),
@@ -243,14 +239,18 @@ pub fn move_frame(cat: &mut RmlCategory, idx: usize, delta: isize) -> Option<usi
     let target = idx as isize + delta;
     if idx >= cat.frames.len() || target < 0 || target >= cat.frames.len() as isize { return None; }
     let t = target as usize;
+    cat.ensure_frame_rects_len();
     cat.frames.swap(idx, t);
+    cat.frame_rects.swap(idx, t);
     Some(t)
 }
 
 /// Removes a frame reference from `.rml` without deleting the physical image in `work_dir/frames/`.
 pub fn remove_frame(cat: &mut RmlCategory, idx: usize) -> Option<usize> {
     if idx >= cat.frames.len() { return None; }
+    cat.ensure_frame_rects_len();
     cat.frames.remove(idx);
+    cat.frame_rects.remove(idx);
     if cat.frames.is_empty() { None } else { Some(idx.min(cat.frames.len() - 1)) }
 }
 

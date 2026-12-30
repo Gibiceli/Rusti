@@ -46,6 +46,7 @@ pub mod gl_draw {
         pub gl_cache: &'a Arc<Mutex<SpriteGlCache>>,
         pub surf_cache: &'a Arc<Mutex<SurfaceGlCache>>,
         pub text_cache: &'a Arc<Mutex<TextGlCache>>,
+        pub external_atlases: &'a HashMap<String, Arc<crate::runtime_atlas::ExternalImageData>>,
         pub smooth_textures: bool,
     }
 

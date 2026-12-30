@@ -13,13 +13,9 @@ use crate::sprite_studio_theme::{
     bottom_bar_frame, canvas_frame, category_list_panel, draw_canvas_pill, draw_v_sep,
     side_panel_frame, studio_badge, studio_card, studio_icon_btn, studio_toggle_pill, studio_tool_btn,
     top_bar_frame, zoom_control_pill, CategoryPanelAction, ACCENT, ACCENT_TEXT, BOTTOM_STRIP_H, CARD_BG,
-    CARD_BORDER, CARD_SEL_BG, LEFT_CATS_W, PILL_BG, RIGHT_PROPS_W, TEAL, TEXT, TEXT_DIM,
-    TEXT_MUTED, TOP_BAR_H,
+    CARD_BORDER, CARD_SEL_BG, LEFT_CATS_W, PILL_BG, RIGHT_PROPS_W, TEAL, TEXT, TEXT_DIM, TEXT_MUTED, TOP_BAR_H,
 };
-use eframe::egui::{
-    self, Align, Align2, Color32, CursorIcon, FontId, Key, Layout, Margin, PointerButton, Pos2,
-    Rect, RichText, Rounding, Sense, Stroke, TextureHandle, Ui, Vec2,
-};
+use eframe::egui::{self, Align, Align2, Color32, CursorIcon, FontId, Key, Layout, Margin, PointerButton, Pos2, Rect, RichText, Rounding, Sense, Stroke, TextureHandle, Ui, Vec2};
 use rusti_player::project::SpriteDef;
 use rusti_player::rml::{RmlLoopMode, RmlPivot, RmlSmooth, RmlSprite};
 use std::path::{Path, PathBuf};
@@ -52,16 +48,11 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 5.0;
             if studio_tool_btn(ui, Some(StudioIcon::Back), "Volver", 24.0, false, false, true, 0.0, "Regresar a la Vista previa").clicked() { out.back_to_main = true; }
-            draw_v_sep(ui);
-            ui.label(RichText::new("Editar").strong().size(12.5).color(TEXT));
+            draw_v_sep(ui); ui.label(RichText::new("Editar").strong().size(12.5).color(TEXT));
             if let Some(c) = edited.categories.get(st.selected_cat) { studio_badge(ui, &c.name, ACCENT_TEXT, PILL_BG); }
             draw_v_sep(ui);
-            if studio_tool_btn(ui, Some(StudioIcon::Image), "+ Imagen", 24.0, false, false, true, 0.0, "Subir una imagen PNG o SVG").clicked() {
-                if let Some(p) = rfd::FileDialog::new().add_filter("Imágenes", &["png", "svg"]).pick_file() { out.import_paths = Some(vec![p]); }
-            }
-            if studio_tool_btn(ui, Some(StudioIcon::Layers), "+ Varios", 24.0, false, false, true, 0.0, "Importar secuencia de PNGs").clicked() {
-                if let Some(ps) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_files() { if !ps.is_empty() { out.import_paths = Some(ps); } }
-            }
+            if studio_tool_btn(ui, Some(StudioIcon::Image), "+ Imagen", 24.0, false, false, true, 0.0, "Subir una imagen PNG o SVG").clicked() { if let Some(p) = rfd::FileDialog::new().add_filter("Imágenes", &["png", "svg"]).pick_file() { out.import_paths = Some(vec![p]); } }
+            if studio_tool_btn(ui, Some(StudioIcon::Layers), "+ Varios", 24.0, false, false, true, 0.0, "Importar secuencia de PNGs").clicked() { if let Some(ps) = rfd::FileDialog::new().add_filter("PNG", &["png"]).pick_files() { if !ps.is_empty() { out.import_paths = Some(ps); } } }
             let has_frame = edited.categories.get(st.selected_cat).is_some_and(|c| !c.frames.is_empty());
             if studio_tool_btn(ui, Some(StudioIcon::Brush), "Dibujar", 24.0, false, false, true, 0.0, "Editar el frame actual o crear un dibujo nuevo").clicked() { out.open_draw = true; }
             if studio_tool_btn(ui, Some(StudioIcon::Plus), "Nuevo dibujo", 24.0, false, false, true, 0.0, "Crear un nuevo dibujo (Píxeles PNG o Vectorial SVG)").clicked() { out.open_new_draw = true; }
@@ -136,7 +127,7 @@ where F: Fn(&str) -> Option<&'a TextureHandle> {
             } else if resp.hovered() && ptr.is_some_and(|p| sr.contains(p)) {
                 ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
             }
-            if let Some(t) = tex { painter.image(t.id(), sr, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE); }
+            if let Some(t) = tex { crate::rml_atlas_tools::paint_rml_frame(&painter, t, sr, cat.frame_rect(st.selected_frame).or_else(|| cat.frame_rect(0))); }
             else { painter.text(sr.center(), Align2::CENTER_CENTER, "Sin imágenes en esta categoría", FontId::proportional(12.0), TEXT_MUTED); }
             painter.rect_stroke(sr, Rounding::ZERO, Stroke::new(1.0_f32, Color32::from_white_alpha(42)));
             if st.canvas.show_grid { draw_grid(&painter, sr, fw, fh, st.canvas.grid_step, st.canvas.zoom); }
@@ -268,6 +259,11 @@ fn show_edit_cards<'a, F>(
         out.changed = true; out.commit = true; out.status = Some("Pivote aplicado a todas".into());
     }
 
+    let mut tmp = obj.clone(); tmp.rml_sprite = Some(edited.clone());
+    if let Some((ch, rl, bef, msg)) = crate::rml_atlas_tools::show_atlas_tools_card(ui, work_dir, &mut tmp) {
+        out.status = Some(msg);
+        if ch { if let Some(nr) = tmp.rml_sprite { *edited = nr; } out.changed = true; out.commit = true; out.reload_textures = rl; out.before_rml = bef; }
+    }
     studio_card(ui, "Lienzo", |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
