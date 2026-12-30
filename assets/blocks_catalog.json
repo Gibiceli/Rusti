@@ -2692,6 +2692,68 @@
       ]
     },
     {
+      "opcode": "sensing_text_input_start",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "activar escritura de teclado texto inicial [TEXT]",
+      "inputs": [
+        { "name": "TEXT", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "sensing_text_input_stop",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "detener escritura de teclado",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_text_input_set_text",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "fijar texto de escritura a [TEXT]",
+      "inputs": [
+        { "name": "TEXT", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "sensing_text_input_set_block_keys",
+      "category": "sensing",
+      "shape": "stack",
+      "label": "bloquear teclas de juego al escribir [MODE]",
+      "inputs": [
+        { "name": "MODE", "kind": "menu", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "sensing_text_input_text",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "texto escrito por teclado",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_text_input_active",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿escritura de teclado activa?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_text_input_submitted",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿escritura confirmada (Enter)?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_typed_chars",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "caracteres escritos este frame",
+      "inputs": []
+    },
+    {
       "opcode": "sensing_timer",
       "category": "sensing",
       "shape": "reporter",
@@ -3337,6 +3399,52 @@
       "shape": "reporter",
       "label": "nueva línea",
       "inputs": []
+    },
+    {
+      "opcode": "operator_ease",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "curva ease [CURVE] progreso [T]",
+      "inputs": [
+        { "name": "CURVE", "kind": "menu", "default": "quadOut" },
+        { "name": "T", "kind": "number", "default": "0.5" }
+      ]
+    },
+    {
+      "opcode": "operator_damp",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "suavizar de [A] hacia [B] velocidad [SPEED] dt [DT]",
+      "inputs": [
+        { "name": "A", "kind": "number", "default": "0" },
+        { "name": "B", "kind": "number", "default": "100" },
+        { "name": "SPEED", "kind": "number", "default": "8" },
+        { "name": "DT", "kind": "number", "default": "0.016" }
+      ]
+    },
+    {
+      "opcode": "operator_remap",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "remapear [VAL] de [IN_MIN]..[IN_MAX] a [OUT_MIN]..[OUT_MAX]",
+      "inputs": [
+        { "name": "VAL", "kind": "number", "default": "0.5" },
+        { "name": "IN_MIN", "kind": "number", "default": "0" },
+        { "name": "IN_MAX", "kind": "number", "default": "1" },
+        { "name": "OUT_MIN", "kind": "number", "default": "0" },
+        { "name": "OUT_MAX", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "operator_wrap",
+      "category": "operators",
+      "shape": "reporter",
+      "label": "envolver [VAL] entre [MIN] y [MAX]",
+      "inputs": [
+        { "name": "VAL", "kind": "number", "default": "370" },
+        { "name": "MIN", "kind": "number", "default": "0" },
+        { "name": "MAX", "kind": "number", "default": "360" }
+      ]
     },
     {
       "opcode": "operator_substring",

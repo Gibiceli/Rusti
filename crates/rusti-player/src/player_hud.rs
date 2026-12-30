@@ -34,6 +34,7 @@ pub fn sync_keyboard_and_mouse(
         engine.input.set_key("shift", i.modifiers.shift);
         engine.input.set_key("ctrl", i.modifiers.ctrl || i.modifiers.command);
         engine.input.set_key("alt", i.modifiers.alt);
+        crate::text_input::capture_egui_text_events(i, &mut engine.input);
         if let Some((wx, wy)) = mouse_world {
             engine.input.mouse_x = wx;
             engine.input.mouse_y = wy;

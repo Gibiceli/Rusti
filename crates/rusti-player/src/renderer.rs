@@ -168,21 +168,28 @@ impl RustiPlayerApp {
             }
         }
 
-        let mut pending = None;
-        let mut toggle_perf = false;
+        let (mut pending, mut toggle_perf, mut toggle_fs) = (None, false, false);
+        let (typing, block_keys) = (self.engine.input.text_input_active, self.engine.input.text_input_block_game_keys);
         ctx.input(|i| {
-            if i.key_pressed(Key::Escape) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+            if !typing && i.key_pressed(Key::Escape) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             if !i.modifiers.ctrl && !i.modifiers.command {
                 if i.key_pressed(Key::F3) { toggle_perf = true; }
-                else if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
-                else if i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
-                else if i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
-                else if i.key_pressed(Key::Num2) { pending = Some(HudAction::SetFps(FpsCap::Fixed(60))); }
-                else if i.key_pressed(Key::Num3) { pending = Some(HudAction::SetFps(FpsCap::Fixed(120))); }
-                else if i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
+                else if i.key_pressed(Key::F11) { toggle_fs = true; }
+                else if !(typing && block_keys) {
+                    if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
+                    else if i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
+                    else if i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
+                    else if i.key_pressed(Key::Num2) { pending = Some(HudAction::SetFps(FpsCap::Fixed(60))); }
+                    else if i.key_pressed(Key::Num3) { pending = Some(HudAction::SetFps(FpsCap::Fixed(120))); }
+                    else if i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
+                }
             }
         });
         if toggle_perf { self.show_perf = !self.show_perf; }
+        if toggle_fs {
+            self.engine.fullscreen_runtime = !self.engine.fullscreen_runtime;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.engine.fullscreen_runtime));
+        }
         if let Some(act) = pending { self.apply_hud_action(act); }
         let now = Instant::now();
         let raw_dt = now.duration_since(self.last_frame).as_secs_f32();

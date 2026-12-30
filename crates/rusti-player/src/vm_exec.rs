@@ -296,6 +296,7 @@ impl RustiEngine {
                     && !self.try_exec_surface_command(inst_id, opcode, inputs)
                     && !self.try_exec_collection_command(inst_id, opcode, inputs)
                     && !self.try_exec_sound_command(inst_id, opcode, inputs)
+                    && !self.try_exec_text_input_command(inst_id, opcode, inputs)
                     && !self.try_exec_extension_command(inst_id, opcode, inputs)
                 {
                     self.exec_world_command(inst_id, opcode, inputs);

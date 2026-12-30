@@ -301,6 +301,7 @@ impl RustiEngine {
                 if let Some(v) = self.try_eval_math_operator(inst_id, other, &block.inputs) {
                     return v;
                 }
+                if let Some(v) = self.try_eval_text_input_reporter(other) { return v; }
                 if let Some(v) = self.try_eval_text_operator(inst_id, other, &block.inputs) {
                     return v;
                 }

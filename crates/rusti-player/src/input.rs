@@ -10,30 +10,42 @@ pub struct InputState {
     pub gui_mouse_y: f32,
     pub mouse_down: bool,
     pub mouse_down_prev: bool,
+    pub text_input_active: bool,
+    pub text_input_block_game_keys: bool,
+    pub text_input_buffer: String,
+    pub text_input_submitted: bool,
+    pub typed_chars_frame: String,
 }
 
 impl InputState {
+    pub fn is_key_down(&self, raw_key: &str) -> bool {
+        self.is_key_pressed(raw_key)
+    }
+
     pub fn is_key_pressed(&self, raw_key: &str) -> bool {
         let norm = normalize_key_name(raw_key);
         if norm == "any" {
-            return !self.keys_down.is_empty();
+            return self.keys_down.iter().any(|k| !self.is_key_blocked(k));
         }
+        if self.is_key_blocked(&norm) { return false; }
         self.keys_down.contains(&norm)
     }
 
     pub fn is_key_just_pressed(&self, raw_key: &str) -> bool {
         let norm = normalize_key_name(raw_key);
         if norm == "any" {
-            return self.keys_down.iter().any(|k| !self.prev_keys_down.contains(k));
+            return self.keys_down.iter().any(|k| !self.is_key_blocked(k) && !self.prev_keys_down.contains(k));
         }
+        if self.is_key_blocked(&norm) { return false; }
         self.keys_down.contains(&norm) && !self.prev_keys_down.contains(&norm)
     }
 
     pub fn is_key_just_released(&self, raw_key: &str) -> bool {
         let norm = normalize_key_name(raw_key);
         if norm == "any" {
-            return self.prev_keys_down.iter().any(|k| !self.keys_down.contains(k));
+            return self.prev_keys_down.iter().any(|k| !self.is_key_blocked(k) && !self.keys_down.contains(k));
         }
+        if self.is_key_blocked(&norm) { return false; }
         !self.keys_down.contains(&norm) && self.prev_keys_down.contains(&norm)
     }
 
@@ -60,6 +72,7 @@ impl InputState {
     pub fn end_step(&mut self) {
         self.prev_keys_down.clone_from(&self.keys_down);
         self.mouse_down_prev = self.mouse_down;
+        self.reset_text_input_frame();
     }
 
     pub fn clear(&mut self) {
@@ -67,6 +80,7 @@ impl InputState {
         self.prev_keys_down.clear();
         self.mouse_down = false;
         self.mouse_down_prev = false;
+        self.reset_text_input_all();
     }
 }
 

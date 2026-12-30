@@ -247,6 +247,7 @@ impl StageViewport {
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
         ctx.input(|i| {
             rusti_blocks::key_picker::sync_egui_keys(i, &mut self.engine.input);
+            rusti_player::text_input::capture_egui_text_events(i, &mut self.engine.input);
             if let Some(pos) = i.pointer.hover_pos() {
                 let c = stage_rect.center();
                 let (dx, dy) = (pos.x - c.x, -(pos.y - c.y));

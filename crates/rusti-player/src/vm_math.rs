@@ -154,7 +154,7 @@ impl RustiEngine {
                     self.eval_value_input(inst_id, inputs, "ELSE")
                 }
             }
-            _ => return None,
+            _ => return self.try_eval_easing_operator(inst_id, opcode, inputs),
         };
         Some(val)
     }
