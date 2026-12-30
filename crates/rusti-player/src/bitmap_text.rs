@@ -1,8 +1,4 @@
-use crate::bitmap_font_data::{default_font, resolve_font, BitmapFont, ProportionalGlyph, DEFAULT_FONT_NAME};
-use crate::draw_2d::DrawKind;
-use crate::vm::RustiEngine;
-use crate::vm_visuals::parse_color_rgb_unit;
-use serde_json::{json, Value};
+use crate::bitmap_font_data::{default_font, BitmapFont, ProportionalGlyph};
 use std::collections::HashMap;
 
 const LINE_HEIGHT_FACTOR: f32 = 1.25;
@@ -43,6 +39,7 @@ pub struct TextDraw {
     pub y: f32,
     pub size_px: f32,
     pub align: TextAlign,
+    pub valign: crate::text_style::TextVAlign,
     pub max_width: f32,
 }
 
@@ -53,7 +50,7 @@ pub struct TextQuad {
     pub uv_rect: [f32; 4],  // [u0, v0, u1, v1]
 }
 
-fn sanitize_size(size_px: f32) -> f32 {
+pub(crate) fn sanitize_size(size_px: f32) -> f32 {
     if size_px.is_finite() { size_px.max(1.0) } else { 16.0 }
 }
 
@@ -196,10 +193,18 @@ pub fn build_text_quads(text: &str, x: f32, y: f32, size_px: f32, align: TextAli
     build_text_quads_with_font(&default_font(), text, x, y, size_px, align, max_width)
 }
 
-/// Genera los quads de glifos para una fuente bitmap fija o proporcional.
-/// `(x, y)` marca el ancla horizontal (`left`/`center`/`right`) y el borde superior de la primera línea.
+/// Genera los quads de glifos para una fuente bitmap fija o proporcional con `TextVAlign::Top`.
 pub fn build_text_quads_with_font(
     font: &BitmapFont, text: &str, x: f32, y: f32, size_px: f32, align: TextAlign, max_width: f32,
+) -> Vec<TextQuad> {
+    build_text_quads_with_font_valign(font, text, x, y, size_px, align, crate::text_style::TextVAlign::Top, max_width)
+}
+
+/// Genera los quads de glifos aplicando alineación horizontal, vertical y ajuste de línea.
+#[allow(clippy::too_many_arguments)]
+pub fn build_text_quads_with_font_valign(
+    font: &BitmapFont, text: &str, x: f32, y: f32, size_px: f32,
+    align: TextAlign, valign: crate::text_style::TextVAlign, max_width: f32,
 ) -> Vec<TextQuad> {
     if text.is_empty() { return Vec::new(); }
     let (x, y, glyph_h) = (finite(x), finite(y), sanitize_size(size_px));
@@ -210,10 +215,12 @@ pub fn build_text_quads_with_font(
         let max_w = (max_width.is_finite() && max_width > 0.0).then_some(max_width);
         let mut lines = Vec::new();
         for raw in text.split('\n') { lines.extend(wrap_paragraph_prop(raw.trim_end_matches('\r'), props, scale, max_w)); }
+        let total_h = if lines.len() <= 1 { glyph_h } else { (lines.len() - 1) as f32 * line_h + glyph_h };
+        let y_top = y + valign.top_offset(total_h);
         for (row, line) in lines.iter().enumerate() {
             let line_w = prop_str_width(props, line, scale);
             let mut pen_x = match align { TextAlign::Left => x, TextAlign::Center => x - line_w * 0.5, TextAlign::Right => x - line_w };
-            let baseline_y = y - (row as f32) * line_h - ascent;
+            let baseline_y = y_top - (row as f32) * line_h - ascent;
             for ch in line.chars() {
                 let Some(g) = prop_glyph(props, ch) else { continue };
                 if ch != ' ' && g.w > 0.0 && g.h > 0.0 && g.uv[2] > g.uv[0] {
@@ -227,12 +234,14 @@ pub fn build_text_quads_with_font(
         return quads;
     }
     let (lines, glyph_w, glyph_h, line_h) = layout_lines(font, text, size_px, max_width);
+    let total_h = if lines.len() <= 1 { glyph_h } else { (lines.len() - 1) as f32 * line_h + glyph_h };
+    let y_top = y + valign.top_offset(total_h);
     for (row, line) in lines.iter().enumerate() {
         let char_count = line.chars().count();
         if char_count == 0 { continue; }
         let line_w = char_count as f32 * glyph_w;
         let start_x = match align { TextAlign::Left => x, TextAlign::Center => x - line_w * 0.5, TextAlign::Right => x - line_w };
-        let top_y = y - (row as f32) * line_h;
+        let top_y = y_top - (row as f32) * line_h;
         for (col, ch) in line.chars().enumerate() {
             if ch == ' ' { continue; }
             let x0 = start_x + (col as f32) * glyph_w;
@@ -240,88 +249,5 @@ pub fn build_text_quads_with_font(
         }
     }
     quads
-}
-
-impl RustiEngine {
-    pub fn invalidate_font(&mut self, name: &str) {
-        self.font_cache.remove(name.trim());
-    }
-    pub(crate) fn try_exec_text_command(
-        &mut self,
-        inst_id: u64,
-        opcode: &str,
-        inputs: &HashMap<String, Value>,
-    ) -> bool {
-        match opcode {
-            "looks_set_font" => {
-                let raw = self.eval_str_input(inst_id, inputs, "FONT");
-                let resolved = resolve_font(&mut self.font_cache, &self.project.root_path, &raw);
-                self.current_font = if resolved.name.is_empty() {
-                    DEFAULT_FONT_NAME.to_string()
-                } else {
-                    resolved.name.clone()
-                };
-                true
-            }
-            "draw_text" | "draw_text_ext" => {
-                let Some((depth, blend_mode, alpha)) = self
-                    .pool
-                    .items
-                    .get(&inst_id)
-                    .map(|sp| (sp.depth, sp.blend_mode, sp.alpha))
-                else {
-                    return true;
-                };
-                let text = self.eval_str_input(inst_id, inputs, "TEXT");
-                let x = self.eval_num_input(inst_id, inputs, "X", 0.0);
-                let y = self.eval_num_input(inst_id, inputs, "Y", 0.0);
-                let size_px = sanitize_size(self.eval_num_input(inst_id, inputs, "SIZE", 16.0));
-                let color = parse_color_rgb_unit(&self.eval_value_input(inst_id, inputs, "COLOR"));
-                let (align, max_width) = if opcode == "draw_text_ext" {
-                    let al = TextAlign::parse(&self.eval_str_input(inst_id, inputs, "ALIGN"));
-                    let mw = self.eval_num_input(inst_id, inputs, "MAX_WIDTH", 0.0);
-                    (al, if mw.is_finite() && mw > 0.0 { mw } else { 0.0 })
-                } else {
-                    (TextAlign::Left, 0.0)
-                };
-                let kind = DrawKind::Text(TextDraw {
-                    text,
-                    font: self.current_font.clone(),
-                    x,
-                    y,
-                    size_px,
-                    align,
-                    max_width,
-                });
-                if self.surfaces.has_active_target() {
-                    self.surfaces.push_draw(depth, blend_mode, color, alpha, kind);
-                } else if self.in_draw_gui {
-                    self.gui_draw_queue.push(depth, blend_mode, color, alpha, kind);
-                } else {
-                    self.draw_queue.push(depth, blend_mode, color, alpha, kind);
-                }
-                true
-            }
-            _ => false,
-        }
-    }
-
-    pub(crate) fn try_eval_text_reporter(
-        &mut self,
-        inst_id: u64,
-        opcode: &str,
-        inputs: &HashMap<String, Value>,
-    ) -> Option<Value> {
-        match opcode {
-            "text_measure_width" | "text_measure_height" => {
-                let text = self.eval_str_input(inst_id, inputs, "TEXT");
-                let size_px = sanitize_size(self.eval_num_input(inst_id, inputs, "SIZE", 16.0));
-                let font = resolve_font(&mut self.font_cache, &self.project.root_path, &self.current_font);
-                let (w, h) = measure_text_with_font(&font, &text, size_px, 0.0);
-                Some(if opcode == "text_measure_width" { json!(w) } else { json!(h) })
-            }
-            _ => None,
-        }
-    }
 }
 

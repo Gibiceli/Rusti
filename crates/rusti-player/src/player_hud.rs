@@ -7,6 +7,7 @@ pub fn sync_keyboard_and_mouse(
     ctx: &egui::Context,
     engine: &mut RustiEngine,
     mouse_world: Option<(f32, f32)>,
+    mouse_gui: Option<(f32, f32)>,
 ) {
     ctx.input(|i| {
         const KEYS: &[(Key, &str)] = &[
@@ -36,6 +37,10 @@ pub fn sync_keyboard_and_mouse(
         if let Some((wx, wy)) = mouse_world {
             engine.input.mouse_x = wx;
             engine.input.mouse_y = wy;
+        }
+        if let Some((gx, gy)) = mouse_gui {
+            engine.input.gui_mouse_x = gx;
+            engine.input.gui_mouse_y = gy;
         }
         engine.input.mouse_down = i.pointer.primary_down();
     });

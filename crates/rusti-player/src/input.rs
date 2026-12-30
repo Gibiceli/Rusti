@@ -6,7 +6,10 @@ pub struct InputState {
     pub prev_keys_down: HashSet<String>,
     pub mouse_x: f32,
     pub mouse_y: f32,
+    pub gui_mouse_x: f32,
+    pub gui_mouse_y: f32,
     pub mouse_down: bool,
+    pub mouse_down_prev: bool,
 }
 
 impl InputState {
@@ -43,15 +46,27 @@ impl InputState {
         }
     }
 
-    /// Snapshot current pressed keys as previous-tick state at the end of a simulation step.
+    #[inline]
+    pub fn is_mouse_just_pressed(&self) -> bool {
+        self.mouse_down && !self.mouse_down_prev
+    }
+
+    #[inline]
+    pub fn is_mouse_just_released(&self) -> bool {
+        !self.mouse_down && self.mouse_down_prev
+    }
+
+    /// Snapshot current pressed keys and mouse button as previous-tick state at the end of a step.
     pub fn end_step(&mut self) {
         self.prev_keys_down.clone_from(&self.keys_down);
+        self.mouse_down_prev = self.mouse_down;
     }
 
     pub fn clear(&mut self) {
         self.keys_down.clear();
         self.prev_keys_down.clear();
         self.mouse_down = false;
+        self.mouse_down_prev = false;
     }
 }
 

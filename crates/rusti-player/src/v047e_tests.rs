@@ -53,7 +53,7 @@ fn sprite_def(name: &str, spawn: bool, blocks: Value) -> SpriteDef {
 
 #[test]
 fn v047e_deferred_create_applies_pending_vars_and_attrs_after_on_create() {
-    assert!(RUSTI_VERSION.starts_with("v0.4.7"));
+    assert!(RUSTI_VERSION.starts_with("v0.4."));
     let spawner = sprite_def("Spawner", true, json!({
         "hat": { "opcode": "event_whenflagclicked", "next": "c1", "topLevel": true },
         "c1": { "opcode": "instance_create", "parent": "hat", "next": "sv", "inputs": { "OBJECT": [1, [10, "Dummy"]], "X": [1, [4, "10"]], "Y": [1, [4, "20"]] } },

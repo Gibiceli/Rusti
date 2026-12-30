@@ -140,21 +140,13 @@ impl StageViewport {
 
     pub fn sync_all_previews_when_stopped(&mut self) {
         if self.playing { return; }
-        for si in 0..self.engine.project.objects.len() {
-            self.sync_object_preview(si);
-        }
+        for si in 0..self.engine.project.objects.len() { self.sync_object_preview(si); }
     }
 
     /// Invalidates and reloads textures, raw images, SVG cache, metrics and GL textures for ONLY object `si`.
     pub fn reload_object_textures_now(&mut self, ctx: &egui::Context, si: usize) {
-        if !self.textures_loaded {
-            self.ensure_textures(ctx);
-            return;
-        }
-        rusti_player::svg_dynamic::gui_sync::reload_object_costumes_with_dynamic_svg(
-            ctx, &mut self.engine, si, &mut self.textures, &mut self.raw_images,
-            &self.gl_cache, &mut self.svg_cache, "ed_tex",
-        );
+        if !self.textures_loaded { self.ensure_textures(ctx); return; }
+        rusti_player::svg_dynamic::gui_sync::reload_object_costumes_with_dynamic_svg(ctx, &mut self.engine, si, &mut self.textures, &mut self.raw_images, &self.gl_cache, &mut self.svg_cache, "ed_tex");
         self.sync_object_preview(si);
     }
 
@@ -257,9 +249,15 @@ impl StageViewport {
             rusti_blocks::key_picker::sync_egui_keys(i, &mut self.engine.input);
             if let Some(pos) = i.pointer.hover_pos() {
                 let c = stage_rect.center();
-                let inv = 1.0 / (self.engine.camera.scale * base_scale).max(0.0001);
-                self.engine.input.mouse_x = (pos.x - c.x) * inv + self.engine.camera.x;
-                self.engine.input.mouse_y = -(pos.y - c.y) * inv + self.engine.camera.y;
+                let (dx, dy) = (pos.x - c.x, -(pos.y - c.y));
+                let inv_gui = 1.0 / base_scale.max(0.0001);
+                self.engine.input.gui_mouse_x = dx * inv_gui;
+                self.engine.input.gui_mouse_y = dy * inv_gui;
+                let inv = inv_gui / self.engine.camera.scale.max(0.0001);
+                let rad = self.engine.camera.dir.to_radians();
+                let (rx, ry) = (dx * inv, dy * inv);
+                self.engine.input.mouse_x = rx * rad.cos() - ry * rad.sin() + self.engine.camera.x;
+                self.engine.input.mouse_y = rx * rad.sin() + ry * rad.cos() + self.engine.camera.y;
             }
             self.engine.input.mouse_down = i.pointer.primary_down();
         });
@@ -267,15 +265,9 @@ impl StageViewport {
 
     fn world_to_screen(&self, wx: f32, wy: f32, center: Pos2, base_scale: f32) -> Pos2 {
         let cam = &self.engine.camera;
-        let dx = wx - cam.x;
-        let dy = wy - cam.y;
-        let rad = (-cam.dir).to_radians();
-        let rx = dx * rad.cos() - dy * rad.sin();
-        let ry = dx * rad.sin() + dy * rad.cos();
-        Pos2::new(
-            center.x + rx * cam.scale * base_scale,
-            center.y - ry * cam.scale * base_scale,
-        )
+        let (dx, dy, rad) = (wx - cam.x, wy - cam.y, (-cam.dir).to_radians());
+        let (rx, ry) = (dx * rad.cos() - dy * rad.sin(), dx * rad.sin() + dy * rad.cos());
+        Pos2::new(center.x + rx * cam.scale * base_scale, center.y - ry * cam.scale * base_scale)
     }
 
     fn draw_tilemap(&self, painter: &egui::Painter, center: Pos2, base_scale: f32) {

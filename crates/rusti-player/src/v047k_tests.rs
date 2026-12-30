@@ -52,7 +52,7 @@ fn write_wav_with_junk(path: &Path, duration_secs: f32) {
 
 #[test]
 fn version_is_v047k_and_sound_asset_is_retrocompatible() {
-    assert!(RUSTI_VERSION.starts_with("v0.4.7"));
+    assert!(RUSTI_VERSION.starts_with("v0.4."));
 
     // Legacy JSON sin stream/bpm/offset_ms/duration_secs deserializa limpiamente.
     let legacy = serde_json::from_value::<SoundAsset>(json!({

@@ -120,9 +120,18 @@ impl RustiEngine {
                 .get(&inst_id)
                 .map(|i| i.last_event_return.clone())
                 .unwrap_or_else(|| self.last_event_return.clone()),
-            "sensing_mousex" => json!(self.input.mouse_x),
-            "sensing_mousey" => json!(self.input.mouse_y),
+            "sensing_mousex" => json!(self.input.mouse_x), "sensing_mousey" => json!(self.input.mouse_y),
             "sensing_mousedown" => json!(self.input.mouse_down),
+            "sensing_mouse_just_pressed" => json!(self.input.is_mouse_just_pressed()),
+            "sensing_mouse_just_released" => json!(self.input.is_mouse_just_released()),
+            "sensing_gui_mouse_x" => json!(self.input.gui_mouse_x), "sensing_gui_mouse_y" => json!(self.input.gui_mouse_y),
+            "sensing_gui_width" => json!(self.stage_w), "sensing_gui_height" => json!(self.stage_h),
+            "sensing_point_in_rect" => {
+                let (px, py) = (self.eval_num_input(inst_id, &block.inputs, "PX", 0.0), self.eval_num_input(inst_id, &block.inputs, "PY", 0.0));
+                let (x, y) = (self.eval_num_input(inst_id, &block.inputs, "X", 0.0), self.eval_num_input(inst_id, &block.inputs, "Y", 0.0));
+                let (w, h) = (self.eval_num_input(inst_id, &block.inputs, "W", 0.0).abs(), self.eval_num_input(inst_id, &block.inputs, "H", 0.0).abs());
+                json!((px - x).abs() <= w * 0.5 && (py - y).abs() <= h * 0.5)
+            }
             "sensing_timer" => json!(self.elapsed),
             // Instances
             "instance_my_id" => json!(inst_id),

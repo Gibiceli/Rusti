@@ -146,6 +146,12 @@ impl RustiEngine {
             ExprOp::KeyJustReleased(e) => { let v = self.eval_expr_value(inst_id, exprs, *e); if self.input.is_key_just_released(&val_to_str(&v)) { 1.0 } else { 0.0 } }
             ExprOp::MouseX => self.input.mouse_x as f64,
             ExprOp::MouseY => self.input.mouse_y as f64,
+            ExprOp::MouseJustPressed => if self.input.is_mouse_just_pressed() { 1.0 } else { 0.0 },
+            ExprOp::MouseJustReleased => if self.input.is_mouse_just_released() { 1.0 } else { 0.0 },
+            ExprOp::GuiMouseX => self.input.gui_mouse_x as f64,
+            ExprOp::GuiMouseY => self.input.gui_mouse_y as f64,
+            ExprOp::GuiWidth => self.stage_w as f64,
+            ExprOp::GuiHeight => self.stage_h as f64,
             ExprOp::Timer => self.elapsed as f64,
             ExprOp::TouchingEdge => if self.is_touching_edge_fast(inst_id) { 1.0 } else { 0.0 },
             ExprOp::RoomCurrent => self.active_room_name().unwrap_or("").trim().parse::<f64>().unwrap_or(0.0),
@@ -184,6 +190,8 @@ impl RustiEngine {
             ExprOp::KeyJustPressedConst(k) => self.input.is_key_just_pressed(k),
             ExprOp::KeyJustPressed(e) => { let v = self.eval_expr_value(inst_id, exprs, *e); self.input.is_key_just_pressed(&val_to_str(&v)) }
             ExprOp::KeyJustReleased(e) => { let v = self.eval_expr_value(inst_id, exprs, *e); self.input.is_key_just_released(&val_to_str(&v)) }
+            ExprOp::MouseJustPressed => self.input.is_mouse_just_pressed(),
+            ExprOp::MouseJustReleased => self.input.is_mouse_just_released(),
             ExprOp::TouchingEdge => self.is_touching_edge_fast(inst_id),
             ExprOp::GetAntialiasing => self.smooth_textures_runtime,
             ExprOp::GetGlobalVar(slot) => self.read_global_var_slot(*slot).is_some_and(val_to_bool),
@@ -268,6 +276,12 @@ impl RustiEngine {
             ExprOp::KeyJustPressedConst(k) => json!(self.input.is_key_just_pressed(k)),
             ExprOp::KeyJustPressed(e) => { let v = self.eval_expr_value(inst_id, exprs, *e); json!(self.input.is_key_just_pressed(&val_to_str(&v))) }
             ExprOp::KeyJustReleased(e) => { let v = self.eval_expr_value(inst_id, exprs, *e); json!(self.input.is_key_just_released(&val_to_str(&v))) }
+            ExprOp::MouseJustPressed => json!(self.input.is_mouse_just_pressed()),
+            ExprOp::MouseJustReleased => json!(self.input.is_mouse_just_released()),
+            ExprOp::GuiMouseX => json!(self.input.gui_mouse_x),
+            ExprOp::GuiMouseY => json!(self.input.gui_mouse_y),
+            ExprOp::GuiWidth => json!(self.stage_w),
+            ExprOp::GuiHeight => json!(self.stage_h),
             ExprOp::TouchingEdge => json!(self.is_touching_edge_fast(inst_id)),
             ExprOp::RoomCurrent => json!(self.active_room_name().unwrap_or("")),
             ExprOp::RoomWidth => json!(self.room_width()),

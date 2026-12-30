@@ -78,8 +78,8 @@
     {
       "id": "sensing",
       "name": "Sensores",
-      "color": "#5CB1D6",
-      "colorSecondary": "#2E8EB8"
+      "color": "#C2185B",
+      "colorSecondary": "#8C1041"
     },
     {
       "id": "operators",
@@ -143,6 +143,13 @@
       "color": "#4A5568",
       "colorSecondary": "#2D3748",
       "extension": "loading_screen"
+    },
+    {
+      "id": "pen_canvas",
+      "name": "Lápiz y Vectorial",
+      "color": "#0FBD8C",
+      "colorSecondary": "#0B8E69",
+      "extension": "pen_canvas"
     }
   ],
   "blocks": [
@@ -2030,6 +2037,54 @@
       ]
     },
     {
+      "opcode": "draw_roundrect",
+      "category": "draw",
+      "shape": "stack",
+      "label": "dibujar rectángulo redondeado en ([X], [Y]) tamaño [W] x [H] radio [RADIUS] grosor [THICKNESS] color [COLOR] relleno [FILLED]",
+      "inputs": [
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "W", "kind": "number", "default": "120" },
+        { "name": "H", "kind": "number", "default": "48" },
+        { "name": "RADIUS", "kind": "number", "default": "10" },
+        { "name": "THICKNESS", "kind": "number", "default": "2" },
+        { "name": "COLOR", "kind": "color", "default": "#FFFFFF" },
+        { "name": "FILLED", "kind": "menu", "default": "sí" }
+      ]
+    },
+    {
+      "opcode": "looks_set_text_valign",
+      "category": "draw",
+      "shape": "stack",
+      "label": "fijar alineación vertical de texto a [VALIGN]",
+      "inputs": [
+        { "name": "VALIGN", "kind": "menu", "default": "arriba" }
+      ]
+    },
+    {
+      "opcode": "looks_set_text_shadow",
+      "category": "draw",
+      "shape": "stack",
+      "label": "fijar sombra de texto dx [DX] dy [DY] color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "DX", "kind": "number", "default": "2" },
+        { "name": "DY", "kind": "number", "default": "-2" },
+        { "name": "COLOR", "kind": "color", "default": "#000000" },
+        { "name": "ALPHA", "kind": "number", "default": "60" }
+      ]
+    },
+    {
+      "opcode": "text_measure_height_ext",
+      "category": "draw",
+      "shape": "reporter",
+      "label": "alto de texto [TEXT] con ancho máx [MAX_WIDTH] tamaño [SIZE]",
+      "inputs": [
+        { "name": "TEXT", "kind": "string", "default": "Hola mundo" },
+        { "name": "MAX_WIDTH", "kind": "number", "default": "120" },
+        { "name": "SIZE", "kind": "number", "default": "16" }
+      ]
+    },
+    {
       "opcode": "sound_play",
       "category": "sound",
       "shape": "stack",
@@ -2579,6 +2634,62 @@
       "shape": "boolean",
       "label": "¿ratón presionado?",
       "inputs": []
+    },
+    {
+      "opcode": "sensing_mouse_just_pressed",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿ratón recién presionado?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_mouse_just_released",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿ratón recién soltado?",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_gui_mouse_x",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "x del ratón (GUI)",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_gui_mouse_y",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "y del ratón (GUI)",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_gui_width",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "ancho de pantalla (GUI)",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_gui_height",
+      "category": "sensing",
+      "shape": "reporter",
+      "label": "alto de pantalla (GUI)",
+      "inputs": []
+    },
+    {
+      "opcode": "sensing_point_in_rect",
+      "category": "sensing",
+      "shape": "boolean",
+      "label": "¿punto ([PX], [PY]) dentro de rectángulo ([X], [Y]) tamaño [W] x [H]?",
+      "inputs": [
+        { "name": "PX", "kind": "number", "default": "0" },
+        { "name": "PY", "kind": "number", "default": "0" },
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "W", "kind": "number", "default": "120" },
+        { "name": "H", "kind": "number", "default": "48" }
+      ]
     },
     {
       "opcode": "sensing_timer",
@@ -4503,6 +4614,182 @@
       "shape": "boolean",
       "label": "¿pantalla de carga activa?",
       "inputs": []
+    },
+    {
+      "opcode": "vec_draw_line_ex",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar línea vectorial de ([X1], [Y1]) a ([X2], [Y2]) grosor [THICKNESS] color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "X1", "kind": "number", "default": "-50" },
+        { "name": "Y1", "kind": "number", "default": "0" },
+        { "name": "X2", "kind": "number", "default": "50" },
+        { "name": "Y2", "kind": "number", "default": "0" },
+        { "name": "THICKNESS", "kind": "number", "default": "4" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "vec_draw_triangle",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar triángulo ([X1], [Y1]) ([X2], [Y2]) ([X3], [Y3]) color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "X1", "kind": "number", "default": "0" },
+        { "name": "Y1", "kind": "number", "default": "40" },
+        { "name": "X2", "kind": "number", "default": "-40" },
+        { "name": "Y2", "kind": "number", "default": "-25" },
+        { "name": "X3", "kind": "number", "default": "40" },
+        { "name": "Y3", "kind": "number", "default": "-25" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "vec_draw_quad",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar cuadrilátero ([X1], [Y1]) ([X2], [Y2]) ([X3], [Y3]) ([X4], [Y4]) color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "X1", "kind": "number", "default": "-40" },
+        { "name": "Y1", "kind": "number", "default": "30" },
+        { "name": "X2", "kind": "number", "default": "40" },
+        { "name": "Y2", "kind": "number", "default": "20" },
+        { "name": "X3", "kind": "number", "default": "30" },
+        { "name": "Y3", "kind": "number", "default": "-30" },
+        { "name": "X4", "kind": "number", "default": "-35" },
+        { "name": "Y4", "kind": "number", "default": "-20" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "vec_draw_bezier",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar curva Bézier de ([X1], [Y1]) control ([CX], [CY]) a ([X2], [Y2]) grosor [THICKNESS] color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "X1", "kind": "number", "default": "-60" },
+        { "name": "Y1", "kind": "number", "default": "0" },
+        { "name": "CX", "kind": "number", "default": "0" },
+        { "name": "CY", "kind": "number", "default": "60" },
+        { "name": "X2", "kind": "number", "default": "60" },
+        { "name": "Y2", "kind": "number", "default": "0" },
+        { "name": "THICKNESS", "kind": "number", "default": "4" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "vec_draw_arc",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar arco/anillo en ([X], [Y]) radio [RADIUS] grosor [THICKNESS] de [START_DEG]° a [END_DEG]° color [COLOR] opacidad [ALPHA]",
+      "inputs": [
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "RADIUS", "kind": "number", "default": "40" },
+        { "name": "THICKNESS", "kind": "number", "default": "6" },
+        { "name": "START_DEG", "kind": "number", "default": "0" },
+        { "name": "END_DEG", "kind": "number", "default": "270" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "vec_draw_polygon",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "dibujar polígono en ([X], [Y]) radio [RADIUS] lados [SIDES] rotación [ROT] color [COLOR] opacidad [ALPHA] relleno [MODE]",
+      "inputs": [
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "RADIUS", "kind": "number", "default": "40" },
+        { "name": "SIDES", "kind": "number", "default": "6" },
+        { "name": "ROT", "kind": "number", "default": "0" },
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
+        { "name": "ALPHA", "kind": "number", "default": "100" },
+        { "name": "MODE", "kind": "menu", "default": "relleno" }
+      ]
+    },
+    {
+      "opcode": "pen_clear",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "borrar todo el lápiz",
+      "inputs": []
+    },
+    {
+      "opcode": "pen_down",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "bajar lápiz",
+      "inputs": []
+    },
+    {
+      "opcode": "pen_up",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "subir lápiz",
+      "inputs": []
+    },
+    {
+      "opcode": "pen_set_color",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "fijar color de lápiz a [COLOR]",
+      "inputs": [
+        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" }
+      ]
+    },
+    {
+      "opcode": "pen_set_size",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "fijar grosor de lápiz a [SIZE]",
+      "inputs": [
+        { "name": "SIZE", "kind": "number", "default": "4" }
+      ]
+    },
+    {
+      "opcode": "pen_set_alpha",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "fijar opacidad de lápiz a [ALPHA]",
+      "inputs": [
+        { "name": "ALPHA", "kind": "number", "default": "100" }
+      ]
+    },
+    {
+      "opcode": "pen_stamp",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "sellar sprite en el lienzo del lápiz",
+      "inputs": []
+    },
+    {
+      "opcode": "pen_set_depth",
+      "category": "pen_canvas",
+      "extension": "pen_canvas",
+      "shape": "stack",
+      "label": "fijar profundidad (depth) de capa del lápiz a [DEPTH]",
+      "inputs": [
+        { "name": "DEPTH", "kind": "number", "default": "-10" }
+      ]
     }
   ]
 }

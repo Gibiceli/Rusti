@@ -55,7 +55,7 @@ pub struct RustiEngine {
     pub(crate) template_idx_map: HashMap<String, usize>,
     pub pool: InstancePool,
     pub sprites: Vec<SpriteState>,
-    sprites_baseline: Vec<SpriteState>,
+    pub(crate) sprites_baseline: Vec<SpriteState>,
     pub tilemaps: Vec<TilemapData>,
     pub active_tilemap: usize,
     pub room_state: crate::rooms::RoomRuntimeState,
@@ -63,7 +63,7 @@ pub struct RustiEngine {
     pub dt: f32, pub elapsed: f32, pub smooth_fps: f32, pub target_fps: u32, pub stage_w: f32, pub stage_h: f32, pub input: InputState, pub tick_count: u64,
     pub last_event_return: Value, pub lists: HashMap<String, Vec<Value>>, pub maps: HashMap<String, HashMap<String, Value>>,
     pub draw_queue: crate::draw_2d::DrawQueue, pub gui_draw_queue: crate::draw_2d::DrawQueue,
-    pub surfaces: crate::surfaces::SurfaceManager, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
+    pub surfaces: crate::surfaces::SurfaceManager, pub pen: crate::pen_canvas::PenCanvasState, pub smooth_textures: bool, pub smooth_textures_runtime: bool, pub current_font: String,
     pub(crate) font_cache: HashMap<String, std::sync::Arc<crate::bitmap_font_data::BitmapFont>>,
     pub(crate) in_draw_gui: bool, pub(crate) threads: Vec<ThreadState>, pub(crate) bc_threads: Vec<BcThreadState>,
     pub(crate) compiled: Arc<CompiledProgram>,
@@ -123,7 +123,7 @@ impl RustiEngine {
             tick_count: 0, last_event_return: Value::Null,
             lists: HashMap::new(), maps: HashMap::new(),
             draw_queue: crate::draw_2d::DrawQueue::new(), gui_draw_queue: crate::draw_2d::DrawQueue::new(),
-            surfaces: crate::surfaces::SurfaceManager::new(), smooth_textures, smooth_textures_runtime: smooth_runtime,
+            surfaces: crate::surfaces::SurfaceManager::new(), pen: crate::pen_canvas::PenCanvasState::default(), smooth_textures, smooth_textures_runtime: smooth_runtime,
             current_font: crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(), font_cache: HashMap::new(), in_draw_gui: false,
             threads: Vec::new(), bc_threads: Vec::new(), compiled: Arc::new(CompiledProgram::default()),
             stage_id: None, global_vars: VarStore::new(), costume_metrics: Vec::new(), ids_scratch: Vec::new(),
@@ -197,14 +197,14 @@ impl RustiEngine {
         self.camera = CameraState::default();
         self.audio.stop_all(); self.audio.set_registry(&self.project.sounds);
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
-        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset();
+        self.lists.clear(); self.maps.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.pen.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();
         self.in_draw_gui = false;
         let init_aa = if self.project.settings.antialiasing_strength.is_finite() { self.project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
         self.set_smooth_textures(self.project.settings.smooth_textures && init_aa > 0.01);
         self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
         self.global_vars.clear(); self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
-        self.input.prev_keys_down.clear();
+        self.input.prev_keys_down.clear(); self.input.mouse_down_prev = false;
         self.sys_dialog.reset(); self.loading_screen.reset();
         self.target_fps = if self.project.settings.target_fps == 0 { 0 } else { self.project.settings.target_fps.clamp(10, 240) };
         self.render_scale = if self.project.settings.render_scale.is_finite() { self.project.settings.render_scale.clamp(0.25, 1.0) } else { 1.0 };
@@ -235,6 +235,7 @@ impl RustiEngine {
             self.flush_deferred_ops(); self.pool.update_hierarchy();
         }
         self.flush_pending_room_goto();
+        self.step_pen_tracking();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();
     }
@@ -296,6 +297,7 @@ impl RustiEngine {
             if self.room_state.pending_room_goto.is_none() { self.flush_deferred_ops(); self.pool.update_hierarchy(); }
         }
         self.flush_pending_room_goto();
+        self.step_pen_tracking();
         self.surfaces.reset_target(); self.run_draw_gui_pass(); self.surfaces.reset_target();
         self.sync_sprites_mirror(); self.input.end_step();
     }
@@ -333,44 +335,5 @@ impl RustiEngine {
                 }
             }
         }
-    }
-
-    fn apply_external_sprite_edits(&mut self) {
-        for (sp, base) in self.sprites.iter().zip(self.sprites_baseline.iter()) {
-            if sp.instance_id == 0 || sp.instance_id != base.instance_id { continue; }
-            let Some(inst) = self.pool.items.get_mut(&sp.instance_id) else { continue };
-            if sp.x != base.x { inst.x = sp.x; }
-            if sp.y != base.y { inst.y = sp.y; }
-            if sp.direction != base.direction { inst.direction = sp.direction; }
-            if sp.size != base.size { inst.size_pct = sp.size; }
-            if sp.visible != base.visible { inst.visible = sp.visible; }
-            if sp.layer_order != base.layer_order { inst.depth = sp.layer_order; }
-            if sp.alpha != base.alpha { inst.alpha = sp.alpha.clamp(0.0, 1.0); }
-            if sp.scale_x != base.scale_x { inst.scale_x = sp.scale_x; }
-            if sp.scale_y != base.scale_y { inst.scale_y = sp.scale_y; }
-            if sp.blend_mode != base.blend_mode { inst.blend_mode = sp.blend_mode; }
-            if sp.tint != base.tint { inst.tint = sp.tint; }
-            if sp.flash_color != base.flash_color { inst.flash_color = sp.flash_color; }
-            if sp.flash_amount != base.flash_amount { inst.flash_amount = sp.flash_amount.clamp(0.0, 1.0); }
-            if sp.current_costume != base.current_costume { inst.current_costume = sp.current_costume; }
-            if sp.rotation_style != base.rotation_style { inst.rotation_style.clone_from(&sp.rotation_style); }
-            if sp.hitbox != base.hitbox { inst.hitbox = sp.hitbox.clone(); }
-            if sp.variables != base.variables { inst.variables.copy_from(&sp.variables); }
-        }
-    }
-
-    pub(crate) fn sync_sprites_mirror(&mut self) {
-        let mut ids = std::mem::take(&mut self.ids_scratch);
-        ids.clear();
-        ids.extend(self.pool.items.keys().copied());
-        ids.sort_unstable();
-        self.sprites.truncate(ids.len());
-        self.sprites_baseline.truncate(ids.len());
-        for (i, &id) in ids.iter().enumerate() {
-            let inst = &self.pool.items[&id];
-            if let Some(sp) = self.sprites.get_mut(i) { sp.update_from_instance(inst); } else { self.sprites.push(SpriteState::from_instance(inst)); }
-            if let Some(b) = self.sprites_baseline.get_mut(i) { b.update_from_instance(inst); } else { self.sprites_baseline.push(SpriteState::from_instance(inst)); }
-        }
-        self.ids_scratch = ids;
     }
 }

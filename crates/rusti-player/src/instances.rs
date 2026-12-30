@@ -44,6 +44,7 @@ pub struct Instance {
     pub parent_id: Option<u64>, pub local_offset: (f32, f32), pub inherit_rotation: bool, pub destroy_with_parent: bool,
     pub create_event_fired: bool, pub last_event_data: Value, pub last_event_return: Value,
     pub last_move_collided: bool, pub last_raycast: Option<crate::physics_ext::RaycastHit>,
+    pub text_style: crate::text_style::TextStyle, pub pen: crate::pen_canvas::PenState,
 }
 
 impl Instance {
@@ -61,6 +62,8 @@ impl Instance {
             inherit_rotation: false, destroy_with_parent: false, create_event_fired: false,
             last_event_data: Value::Null, last_event_return: Value::Null,
             last_move_collided: false, last_raycast: None,
+            text_style: crate::text_style::TextStyle::default(),
+            pen: crate::pen_canvas::PenState::default(),
         };
         if tpl.uses_rml {
             if let Some(cd) = tpl.category_defs.iter().find(|c| c.name.eq_ignore_ascii_case("default")).or_else(|| tpl.category_defs.first()) {

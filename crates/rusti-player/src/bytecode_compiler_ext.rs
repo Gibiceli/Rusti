@@ -41,6 +41,12 @@ impl<'a> ScriptCompiler<'a> {
                 None => ExprOp::KeyJustPressed(self.c_val(ins, "KEY_OPTION", d)),
             },
             "sensing_key_just_released" => ExprOp::KeyJustReleased(self.c_val(ins, "KEY_OPTION", d)),
+            "sensing_mouse_just_pressed" => ExprOp::MouseJustPressed,
+            "sensing_mouse_just_released" => ExprOp::MouseJustReleased,
+            "sensing_gui_mouse_x" => ExprOp::GuiMouseX,
+            "sensing_gui_mouse_y" => ExprOp::GuiMouseY,
+            "sensing_gui_width" => ExprOp::GuiWidth,
+            "sensing_gui_height" => ExprOp::GuiHeight,
             _ => return None,
         };
         Some(node)

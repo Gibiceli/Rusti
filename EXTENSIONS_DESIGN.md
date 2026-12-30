@@ -15,7 +15,7 @@ Se escanearon con lectura case-sensitive las secciones `"extensions"` y `"extens
 |---|---:|---|---|
 | `pmCamera` | 44 | **Ya integrada** | Categoría nativa `Cámara`. |
 | `theshovelcanvaseffects` | 43 | **Extensión nueva (Fase 2)** | `screen_fx` (`Efectos de Pantalla / Post-FX` en shader GL: blur, brillo, contraste, saturación, escala de grises, viñeta, pixelado, aberración cromática). |
-| `pen` | 36 | **Extensión nueva (Fase 2)** | `pen_canvas` (`Lápiz / Trazos` sobre `Surface` persistente: bajar/subir lápiz, color, grosor, borrar). Rusti ya cubre primitivas por frame en `Dibujo / GUI`. |
+| `pen` | 36 | **Implementada (`v0.4.8`)** | Extensión activable **`pen_canvas`** (`Lápiz y Vectorial`, 14 bloques: 8 de lápiz persistente sobre `Surface` lazy `__rusti_pen__` + 6 vectoriales teselados en 1 Draw Call). |
 | `lmsclonesplus` | 34 | **Ya integrada** | Categoría nativa `Instancias` (ID, tags, jerarquía, `instance_set_var`, `instance_nth_id`, `instance_destroy`). |
 | `text` (TurboWarp Lab) | 33 | **Ya integrada** | `Dibujo / GUI` (fuentes bitmap/TTF, alineación, word-wrap) y `Operadores`. |
 | `jgTween` | 30 | **Extensión nueva (Fase 2)** | `tween` (`Tween / Easing` compacto: 3–4 bloques `tween_value` con `linear`, `quad`, `cubic`, `bounce`, `elastic`, `back`). |
@@ -147,9 +147,12 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
   - Botón **`+`** y modal **`Catálogo de Extensiones`** con `extensions` persistidas en `project.rusti.json`.
   - Extensiones iniciales listas y funcionales en runtime: **`sys_files`**, **`debug_engine`** y **`loading_screen`**.
   - Blit GPU de `renderScale` + `antialiasingStrength` (FBO offscreen cuando `renderScale < 0.99`).
+- **Extensión `pen_canvas` (`v0.4.8` — implementada):**
+  - `Lápiz y Vectorial` (`#0FBD8C` / `#0B8E69`, 14 bloques activables desde `+`).
+  - 6 bloques vectoriales (`vec_draw_line_ex`, `vec_draw_triangle`, `vec_draw_quad`, `vec_draw_bezier`, `vec_draw_arc`, `vec_draw_polygon`) teselados en `vector_draw.rs` en 1 Draw Call (`Solid`).
+  - 8 bloques de lápiz persistente (`pen_clear`, `pen_down`, `pen_up`, `pen_set_color`, `pen_set_size`, `pen_set_alpha`, `pen_stamp`, `pen_set_depth`) sobre la `Surface` lazy `__rusti_pen__` (0 VRAM si no se usa, limpieza automática en `reset()`).
 - **Fase 2 (próxima):**
   - Extensión `screen_fx` (`theshovelcanvaseffects` en shader post-FX OpenGL `glow`).
   - Extensión `tween` (`jgTween`).
-  - Extensión `pen_canvas` (`pen` sobre `Surface` persistente).
   - Backend macOS main-thread y Android SAF vía JNI para `sys_files`.
 

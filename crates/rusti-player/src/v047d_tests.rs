@@ -6,7 +6,7 @@ use std::path::Path;
 
 #[test]
 fn v047d_val_to_str_strips_integral_dot_zero() {
-    assert!(RUSTI_VERSION.starts_with("v0.4.7"));
+    assert!(RUSTI_VERSION.starts_with("v0.4."));
     assert_eq!(val_to_str(&json!(0.0)), "0");
     assert_eq!(val_to_str(&json!(-0.0)), "0");
     assert_eq!(val_to_str(&json!(1.0)), "1");

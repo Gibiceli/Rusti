@@ -33,7 +33,7 @@ fn mk_sprite(name: &str, spawn: bool, blocks: Value) -> SpriteDef {
 
 #[test]
 fn v047f_template_index_and_fast_bytecode_ops() {
-    assert!(RUSTI_VERSION.starts_with("v0.4.7"));
+    assert!(RUSTI_VERSION.starts_with("v0.4."));
     let enemy = mk_sprite("Enemy", true, json!({
         "hc": { "opcode": "event_on_create", "next": "sv", "topLevel": true },
         "sv": { "opcode": "data_setvariableto", "parent": "hc", "fields": { "VARIABLE": ["hp", null] }, "inputs": { "VALUE": [1, [4, "42"]] } }

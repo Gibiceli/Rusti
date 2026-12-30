@@ -217,3 +217,52 @@ fn full_v047c_project_roundtrip_and_keys_down_simulation() {
     let _ = fs::remove_dir_all(&ext);
 }
 
+#[test]
+fn mcp_validates_v048_ui_and_pen_canvas_blocks() {
+    let tmp = temp_dir("v048_mcp");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&tmp).unwrap();
+    fs::write(tmp.join("project.rusti.json"), json!({
+        "format": "rusti-project", "name": "V048Mcp", "objectsOrder": ["UI"],
+        "extensions": ["pen_canvas"],
+        "settings": { "stageWidth": 640, "stageHeight": 360 }
+    }).to_string()).unwrap();
+    handle_folder_tool("upsert_object", &json!({ "object": { "name": "UI", "spawnOnStart": true } }), &tmp).unwrap();
+    handle_folder_tool("upsert_script", &json!({
+        "object_id": "UI",
+        "script_file": "scripts/ui_pen.blocks.json",
+        "node_name": "UiPen",
+        "blocks": {
+            "h": { "opcode": "event_on_draw_gui", "next": "rr", "topLevel": true },
+            "rr": { "opcode": "draw_roundrect", "next": "va", "parent": "h", "inputs": {
+                "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "W": [1, [4, "120"]], "H": [1, [4, "48"]],
+                "RADIUS": [1, [4, "10"]], "THICKNESS": [1, [4, "2"]], "COLOR": [1, [10, "#0FBD8C"]], "FILLED": [1, [10, "sí"]]
+            } },
+            "va": { "opcode": "looks_set_text_valign", "next": "sh", "parent": "rr", "inputs": { "VALIGN": [1, [10, "middle"]] } },
+            "sh": { "opcode": "looks_set_text_shadow", "next": "ln", "parent": "va", "inputs": {
+                "DX": [1, [4, "2"]], "DY": [1, [4, "-2"]], "COLOR": [1, [10, "#000000"]], "ALPHA": [1, [4, "60"]]
+            } },
+            "ln": { "opcode": "vec_draw_line_ex", "next": "pd", "parent": "sh", "inputs": {
+                "X1": [1, [4, "0"]], "Y1": [1, [4, "0"]], "X2": [1, [4, "40"]], "Y2": [1, [4, "0"]],
+                "THICKNESS": [1, [4, "4"]], "COLOR": [1, [10, "#FFFFFF"]], "ALPHA": [1, [4, "100"]]
+            } },
+            "pd": { "opcode": "pen_down", "next": "pu", "parent": "ln", "inputs": {} },
+            "pu": { "opcode": "pen_up", "parent": "pd", "inputs": {} },
+            "h2": { "opcode": "event_on_step", "next": "st", "topLevel": true },
+            "st": { "opcode": "data_setvariableto", "parent": "h2", "fields": { "VARIABLE": ["hit", "hit"] }, "inputs": { "VALUE": [2, "pt"] } },
+            "pt": { "opcode": "sensing_point_in_rect", "parent": "st", "inputs": {
+                "PX": [2, "gx"], "PY": [2, "gy"], "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "W": [2, "gw"], "H": [2, "gh"]
+            } },
+            "gx": { "opcode": "sensing_gui_mouse_x", "parent": "pt", "inputs": {} },
+            "gy": { "opcode": "sensing_gui_mouse_y", "parent": "pt", "inputs": {} },
+            "gw": { "opcode": "sensing_gui_width", "parent": "pt", "inputs": {} },
+            "gh": { "opcode": "sensing_gui_height", "parent": "pt", "inputs": {} }
+        }
+    }), &tmp).unwrap();
+    let val = handle_folder_tool("validate_project", &json!({}), &tmp).unwrap();
+    assert_eq!(val["valid"], true, "issues: {:?}", val["issues"]);
+    let cat = handle_folder_tool("get_blocks_catalog", &json!({ "category": "pen_canvas" }), &tmp).unwrap();
+    assert_eq!(cat["blocks"].as_array().unwrap().len(), 14);
+    let _ = fs::remove_dir_all(&tmp);
+}
+

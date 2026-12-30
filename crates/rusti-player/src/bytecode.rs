@@ -227,7 +227,7 @@ pub enum ExprOp {
     MapGet(ExprId, ExprId), ObjectVar { target: ExprId, name: ExprId },
     KeyPressedConst(String), KeyPressed(ExprId),
     KeyJustPressedConst(String), KeyJustPressed(ExprId), KeyJustReleased(ExprId),
-    MouseX, MouseY, Timer, TouchingEdge,
+    MouseX, MouseY, MouseJustPressed, MouseJustReleased, GuiMouseX, GuiMouseY, GuiWidth, GuiHeight, Timer, TouchingEdge,
     RoomCurrent, RoomWidth, RoomHeight, GetAntialiasing,
     FallbackBlock(Arc<crate::project::BlockDef>),
 }

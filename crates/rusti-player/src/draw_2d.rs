@@ -64,6 +64,7 @@ pub enum DrawKind {
         surf_w: f32, surf_h: f32, tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
     },
     Text(crate::bitmap_text::TextDraw),
+    Vector(Vec<[f32; 2]>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -217,6 +218,9 @@ pub fn build_world_triangles(kind: &DrawKind) -> Vec<[f32; 2]> {
                 push_line_quad(&mut out, p3[0], p3[1], p1[0], p1[1], DEFAULT_OUTLINE_THICKNESS);
             }
         }
+        DrawKind::Vector(ref tris) => {
+            out.extend_from_slice(tris);
+        }
         DrawKind::NineSlice { .. } | DrawKind::SpriteAt { .. } | DrawKind::SpritePart { .. }
         | DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } | DrawKind::Text(_) => {}
     }
@@ -245,6 +249,12 @@ impl RustiEngine {
         opcode: &str,
         inputs: &HashMap<String, Value>,
     ) -> bool {
+        if self.try_exec_vector_command(inst_id, opcode, inputs) {
+            return true;
+        }
+        if self.try_exec_pen_command(inst_id, opcode, inputs) {
+            return true;
+        }
         let Some((depth, blend_mode, alpha, tpl_idx, costume_idx, tint, flash_color, flash_amount, inst_ns)) =
             self.pool.items.get(&inst_id).map(|sp| {
                 (sp.depth, sp.blend_mode, sp.alpha, sp.template_idx, sp.current_costume,

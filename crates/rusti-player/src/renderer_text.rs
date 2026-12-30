@@ -1,5 +1,5 @@
 use crate::bitmap_font_data::{resolve_font, BitmapFont};
-use crate::bitmap_text::{build_text_quads_with_font, TextDraw};
+use crate::bitmap_text::{build_text_quads_with_font_valign, TextDraw};
 use crate::renderer_primitives::StageCameraView;
 use eframe::egui::{self, ColorImage, TextureHandle, TextureOptions};
 use eframe::glow::{self, HasContext};
@@ -136,7 +136,7 @@ unsafe fn apply_font_filter(gl: &glow::Context, smooth: bool) {
 
 /// Construye todos los vértices `[x, y, u, v]` de un `TextDraw` proyectados bajo `view`.
 pub(crate) fn build_text_view_verts(font: &BitmapFont, td: &TextDraw, view: StageCameraView) -> Vec<f32> {
-    let quads = build_text_quads_with_font(font, &td.text, td.x, td.y, td.size_px, td.align, td.max_width);
+    let quads = build_text_quads_with_font_valign(font, &td.text, td.x, td.y, td.size_px, td.align, td.valign, td.max_width);
     if quads.is_empty() {
         return Vec::new();
     }
