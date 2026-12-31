@@ -5,7 +5,7 @@ use rusti_player::svg_dynamic::{gui_sync::{sync_costumes_with_dynamic_svg, tick_
 use rusti_player::perf_stats::PerfStats;
 use rusti_player::physics::{self, HitboxShape};
 use rusti_player::renderer_batch::SceneBatchScratch;
-use rusti_player::renderer_batch_gl::render_scene_batched;
+use rusti_player::renderer_batch_gl::render_scene_batched_scaled;
 use rusti_player::renderer_primitives::StageCameraView;
 use rusti_player::renderer_shaders::{RawSpriteImage, SpriteGlCache};
 use rusti_player::renderer_surfaces::SurfaceGlCache;
@@ -25,12 +25,10 @@ pub struct StageViewport {
     surf_cache: Arc<Mutex<SurfaceGlCache>>,
     text_cache: Arc<Mutex<TextGlCache>>,
     room_bg_cache: Arc<Mutex<rusti_player::room_bg_gl::RoomBgGlCache>>,
-    svg_cache: DynamicSvgCache,
-    batch_scratch: SceneBatchScratch,
-    textures_loaded: bool,
-    last_egui_smooth: Option<bool>,
-    perf: PerfStats,
-    last_tick: Instant,
+    scale_cache: Arc<Mutex<rusti_player::renderer_scale_gl::StageScaleGlCache>>,
+    svg_cache: DynamicSvgCache, batch_scratch: SceneBatchScratch,
+    textures_loaded: bool, last_egui_smooth: Option<bool>,
+    perf: PerfStats, last_tick: Instant,
 }
 
 impl StageViewport {
@@ -39,7 +37,7 @@ impl StageViewport {
             engine: RustiEngine::from_project(project), playing: false, show_all_hitboxes: false,
             textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(),
             surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(),
-            room_bg_cache: rusti_player::room_bg_gl::RoomBgGlCache::new_shared(), svg_cache: DynamicSvgCache::new(),
+            room_bg_cache: rusti_player::room_bg_gl::RoomBgGlCache::new_shared(), scale_cache: rusti_player::renderer_scale_gl::StageScaleGlCache::new_shared(), svg_cache: DynamicSvgCache::new(),
             batch_scratch: SceneBatchScratch::new(), textures_loaded: false, last_egui_smooth: None,
             perf: PerfStats::new(), last_tick: Instant::now(),
         }
@@ -207,6 +205,8 @@ impl StageViewport {
         let gui_view = StageCameraView::neutral_gui_zoomed(center.x, center.y, base_scale, self.engine.gui_zoom);
         SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
         self.batch_scratch.fx_time = self.engine.elapsed;
+        self.batch_scratch.post_fx = self.engine.post_fx_snapshot();
+        let scale_opt = self.batch_scratch.post_fx.as_ref().map(|_| (&self.scale_cache, 1.0_f32, 1.0_f32));
         let assets = SceneRenderAssets {
             project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
             textures: &self.textures, raw_images: &self.raw_images,
@@ -214,19 +214,16 @@ impl StageViewport {
             external_atlases: &self.engine.atlases.images, smooth_textures: self.engine.smooth_textures_runtime,
         };
         let batch_stats = if let Some(room) = self.engine.room_state.active_room_idx.and_then(|i| self.engine.project.rooms.get(i)) {
-            let vp_sz = (self.engine.stage_w, self.engine.stage_h);
-            let rm_sz = (self.engine.room_width(), self.engine.room_height());
-            rusti_player::renderer_room_gl::render_room_scene_batched(
-                &painter, stage_rect, room, vp_sz, rm_sz, &self.engine.templates, &self.engine.tilemaps,
-                &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
-                self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                view, gui_view, &assets, &self.room_bg_cache,
+            let (vp_sz, rm_sz) = ((self.engine.stage_w, self.engine.stage_h), (self.engine.room_width(), self.engine.room_height()));
+            rusti_player::renderer_room_gl::render_room_scene_batched_scaled(
+                &painter, stage_rect, room, vp_sz, rm_sz, &self.engine.templates, &self.engine.tilemaps, &mut self.engine.surfaces,
+                &self.engine.pool.items, &mut self.batch_scratch, self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
+                view, gui_view, &assets, &self.room_bg_cache, scale_opt,
             )
         } else {
-            render_scene_batched(
+            render_scene_batched_scaled(
                 &painter, stage_rect, &mut self.engine.surfaces, &self.engine.pool.items, &mut self.batch_scratch,
-                self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(),
-                view, gui_view, &assets,
+                self.engine.draw_queue.commands(), self.engine.gui_draw_queue.commands(), view, gui_view, &assets, scale_opt,
             )
         };
         self.draw_tilemap_hitboxes(&painter, center, base_scale);

@@ -171,6 +171,20 @@
       "color": "#9333EA",
       "colorSecondary": "#7E22CE",
       "extension": "sprite_fx"
+    },
+    {
+      "id": "screen_fx",
+      "name": "Efectos de Pantalla",
+      "color": "#6B46C1",
+      "colorSecondary": "#553C9A",
+      "extension": "screen_fx"
+    },
+    {
+      "id": "lighting_2d",
+      "name": "Iluminación 2D",
+      "color": "#F59E0B",
+      "colorSecondary": "#B45309",
+      "extension": "lighting_2d"
     }
   ],
   "blocks": [
@@ -6195,6 +6209,196 @@
       "extension": "sprite_fx",
       "shape": "boolean",
       "label": "¿sprite tiene shader activo?",
+      "inputs": []
+    },
+    {
+      "opcode": "screenfx_set_color",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla ajuste color brillo: [BRIGHTNESS] matiz: [HUE] contraste: [CONTRAST] saturación: [SATURATION]",
+      "inputs": [
+        { "name": "BRIGHTNESS", "kind": "number", "default": "0" },
+        { "name": "HUE", "kind": "number", "default": "0" },
+        { "name": "CONTRAST", "kind": "number", "default": "0" },
+        { "name": "SATURATION", "kind": "number", "default": "0" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_grayscale",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla escala de grises [AMOUNT]",
+      "inputs": [{ "name": "AMOUNT", "kind": "number", "default": "1" }]
+    },
+    {
+      "opcode": "screenfx_set_blur",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla desenfoque (blur) [AMOUNT] px",
+      "inputs": [{ "name": "AMOUNT", "kind": "number", "default": "2" }]
+    },
+    {
+      "opcode": "screenfx_set_vignette",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla viñeta fuerza: [STRENGTH] radio: [RADIUS]",
+      "inputs": [
+        { "name": "STRENGTH", "kind": "number", "default": "0.5" },
+        { "name": "RADIUS", "kind": "number", "default": "0.75" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_mosaic",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla pixelado (mosaic) bloque: [BLOCK_SIZE] px",
+      "inputs": [{ "name": "BLOCK_SIZE", "kind": "number", "default": "4" }]
+    },
+    {
+      "opcode": "screenfx_set_chromatic",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla aberración cromática [AMOUNT] px",
+      "inputs": [{ "name": "AMOUNT", "kind": "number", "default": "3" }]
+    },
+    {
+      "opcode": "screenfx_set_tint",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla teñir color: [COLOR] fuerza: [AMOUNT]",
+      "inputs": [
+        { "name": "COLOR", "kind": "color", "default": "#000000" },
+        { "name": "AMOUNT", "kind": "number", "default": "0.5" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_rain",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla lluvia intensidad: [INTENSITY] color: [COLOR] escala: [SCALE]",
+      "inputs": [
+        { "name": "INTENSITY", "kind": "number", "default": "0.7" },
+        { "name": "COLOR", "kind": "color", "default": "#6680CC" },
+        { "name": "SCALE", "kind": "number", "default": "1.0" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_wipe",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla transición wipe [MODE] progreso: [PROGRESS] color: [COLOR]",
+      "inputs": [
+        { "name": "MODE", "kind": "menu", "default": "left" },
+        { "name": "PROGRESS", "kind": "number", "default": "0" },
+        { "name": "COLOR", "kind": "color", "default": "#000000" }
+      ]
+    },
+    {
+      "opcode": "screenfx_clear",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "limpiar efectos de pantalla",
+      "inputs": []
+    },
+    {
+      "opcode": "screenfx_is_active",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "boolean",
+      "label": "¿efectos de pantalla activos?",
+      "inputs": []
+    },
+    {
+      "opcode": "screenfx_get_blur",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "reporter",
+      "label": "desenfoque actual de pantalla",
+      "inputs": []
+    },
+    {
+      "opcode": "light_set_ambient",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "stack",
+      "label": "fijar luz ambiental color: [COLOR] fuerza: [STRENGTH]",
+      "inputs": [
+        { "name": "COLOR", "kind": "color", "default": "#182040" },
+        { "name": "STRENGTH", "kind": "number", "default": "0.8" }
+      ]
+    },
+    {
+      "opcode": "light_set_point",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "stack",
+      "label": "luz puntual [ID] x: [X] y: [Y] radio: [RADIUS] color: [COLOR] intensidad: [INTENSITY]",
+      "inputs": [
+        { "name": "ID", "kind": "string", "default": "luz1" },
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "RADIUS", "kind": "number", "default": "200" },
+        { "name": "COLOR", "kind": "color", "default": "#FFE0A0" },
+        { "name": "INTENSITY", "kind": "number", "default": "1.0" }
+      ]
+    },
+    {
+      "opcode": "light_set_cone",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "stack",
+      "label": "foco cono [ID] x: [X] y: [Y] ángulo: [ANGLE] apertura: [SPREAD] radio: [RADIUS] color: [COLOR] int: [INTENSITY]",
+      "inputs": [
+        { "name": "ID", "kind": "string", "default": "foco1" },
+        { "name": "X", "kind": "number", "default": "0" },
+        { "name": "Y", "kind": "number", "default": "0" },
+        { "name": "ANGLE", "kind": "number", "default": "0" },
+        { "name": "SPREAD", "kind": "number", "default": "60" },
+        { "name": "RADIUS", "kind": "number", "default": "260" },
+        { "name": "COLOR", "kind": "color", "default": "#FFFFFF" },
+        { "name": "INTENSITY", "kind": "number", "default": "1.0" }
+      ]
+    },
+    {
+      "opcode": "light_remove",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "stack",
+      "label": "quitar luz [ID]",
+      "inputs": [{ "name": "ID", "kind": "string", "default": "luz1" }]
+    },
+    {
+      "opcode": "light_clear",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "stack",
+      "label": "quitar todas las luces",
+      "inputs": []
+    },
+    {
+      "opcode": "light_count",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "reporter",
+      "label": "cantidad de luces",
+      "inputs": []
+    },
+    {
+      "opcode": "light_is_active",
+      "category": "lighting_2d",
+      "extension": "lighting_2d",
+      "shape": "boolean",
+      "label": "¿iluminación 2D activa?",
       "inputs": []
     }
   ]

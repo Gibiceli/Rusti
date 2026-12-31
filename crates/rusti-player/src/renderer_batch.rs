@@ -304,6 +304,7 @@ pub struct SceneBatchScratch {
     pub draw_items: Vec<DrawItem>,
     pub font_keys: HashMap<String, Arc<crate::bitmap_font_data::BitmapFont>>,
     pub fx_time: f32,
+    pub post_fx: Option<crate::screen_fx::PostFxSnapshot>,
 }
 
 impl SceneBatchScratch {

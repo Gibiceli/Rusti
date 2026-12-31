@@ -79,8 +79,8 @@ pub struct RustiEngine {
     pub(crate) procedures: Vec<HashMap<String, crate::vm_procedures::ProcDef>>,
     pub(crate) event_depth: u8,
     pub(crate) rng_state: u64,
-    pub sys_dialog: crate::sys_dialog::SysDialogState,
-    pub loading_screen: crate::loading_screen::LoadingScreenState,
+    pub sys_dialog: crate::sys_dialog::SysDialogState, pub loading_screen: crate::loading_screen::LoadingScreenState,
+    pub screen_fx: crate::screen_fx::ScreenFxState, pub lighting: crate::lighting_2d::Lighting2DState,
     pub render_scale: f32, pub antialiasing_strength: f32, pub fullscreen_runtime: bool, pub time_scale: f32, pub gui_zoom: f32,
     pub debug_mode: bool, pub debug_keys_enabled: bool, pub vsync_enabled: bool, pub perf_hud_visible: bool, pub show_hitboxes_runtime: bool, pub collisions_enabled: bool,
     pub perf_snapshot: crate::perf_stats::PerfSnapshot,
@@ -127,8 +127,8 @@ impl RustiEngine {
             broadcast_queue: Vec::new(), active_event_payload: Value::Null, active_thread_idx: None,
             proc_base_depth: 0, last_proc_return: Value::Null,
             procedures: Vec::new(), event_depth: 0, rng_state: 0x9E37_79B9_7F4A_7C15,
-            sys_dialog: crate::sys_dialog::SysDialogState::default(),
-            loading_screen: crate::loading_screen::LoadingScreenState::default(),
+            sys_dialog: crate::sys_dialog::SysDialogState::default(), loading_screen: crate::loading_screen::LoadingScreenState::default(),
+            screen_fx: crate::screen_fx::ScreenFxState::default(), lighting: crate::lighting_2d::Lighting2DState::default(),
             render_scale, antialiasing_strength, fullscreen_runtime, time_scale: 1.0, gui_zoom: 1.0,
             debug_mode, debug_keys_enabled: debug_mode, vsync_enabled, perf_hud_visible: false, show_hitboxes_runtime: false, collisions_enabled: true,
             perf_snapshot: crate::perf_stats::PerfSnapshot::default(),
@@ -204,7 +204,7 @@ impl RustiEngine {
         self.threads.clear(); self.bc_threads.clear(); self.broadcast_queue.clear(); self.active_event_payload = Value::Null;
         self.global_vars.clear(); self.proc_base_depth = 0; self.last_proc_return = Value::Null; self.event_depth = 0;
         self.input.prev_keys_down.clear(); self.input.mouse_down_prev = false;
-        self.sys_dialog.reset(); self.loading_screen.reset();
+        self.sys_dialog.reset(); self.loading_screen.reset(); self.screen_fx.reset(); self.lighting.reset();
         self.target_fps = if self.project.settings.target_fps == 0 { 0 } else { self.project.settings.target_fps.clamp(10, 240) };
         self.render_scale = if self.project.settings.render_scale.is_finite() { self.project.settings.render_scale.clamp(0.25, 1.0) } else { 1.0 };
         self.antialiasing_strength = if self.project.settings.antialiasing_strength.is_finite() { self.project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };

@@ -319,6 +319,7 @@ pub fn dropdown_options(
         ("looks_set_blend_mode", "MODE") => vec!["normal", "add", "subtract", "multiply", "screen"],
         ("fx_set_wiggle", "MODE") => vec!["dreamy", "wavy", "heat_h", "heat_v", "flag"],
         ("fx_set_mask", "MODE") => vec!["left", "right", "top", "bottom", "angle"],
+        ("screenfx_set_wipe", "MODE") => vec!["left", "right", "top", "bottom", "circle"],
         (_, "VIS") => vec!["mostrar", "ocultar"],
         (_, "LAYER") => vec!["ground"],
         _ => vec![],
@@ -335,10 +336,8 @@ mod tests {
     fn tokenizes_label_and_applies_numeric_and_field_edits() {
         assert_eq!(tokenize_label("mover [STEPS] pasos"), vec![LabelSegment::Text("mover ".into()), LabelSegment::Slot("STEPS".into()), LabelSegment::Text(" pasos".into())]);
         let mut blocks = HashMap::from([("b1".into(), BlockDef { opcode: "motion_movesteps".into(), next: None, parent: None, inputs: HashMap::from([("STEPS".into(), json!([1, [4, "10"]]))]), fields: HashMap::new(), shadow: false, top_level: true, collapsed: false })]);
-        apply_inline_value(&mut blocks, "b1", "STEPS", false, InlineKind::Number, "42");
-        assert_eq!(blocks["b1"].inputs["STEPS"], json!([1, [4, "42"]]));
-        apply_inline_value(&mut blocks, "b1", "KEY_OPTION", true, InlineKind::Dropdown, "space");
-        assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
+        apply_inline_value(&mut blocks, "b1", "STEPS", false, InlineKind::Number, "42"); assert_eq!(blocks["b1"].inputs["STEPS"], json!([1, [4, "42"]]));
+        apply_inline_value(&mut blocks, "b1", "KEY_OPTION", true, InlineKind::Dropdown, "space"); assert_eq!(blocks["b1"].fields["KEY_OPTION"], json!(["space", null]));
         let objs = vec!["Dango".into(), "Enemigo".into(), "Moneda".into()];
         assert_eq!(dropdown_options("sensing_touchingobject", "TOUCHINGOBJECTMENU", "_edge_", &[], &objs, "Dango", &[], &[]), vec!["_edge_", "_mouse_", "Enemigo", "Moneda"]);
         assert_eq!((dropdown_display_label("TOUCHINGOBJECTMENU", "_edge_"), dropdown_display_label("TOUCHINGOBJECTMENU", "_mouse_"), dropdown_display_label("TOUCHINGOBJECTMENU", "Enemigo")), ("borde", "ratón", "Enemigo"));

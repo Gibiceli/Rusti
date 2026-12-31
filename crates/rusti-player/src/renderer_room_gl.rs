@@ -74,7 +74,7 @@ pub fn render_room_scene_batched_scaled(
         base_scale: world_view.base_scale,
     };
 
-    let (stats, used_raw, used_atlas, fonts_snapshot) = {
+    let (stats, used_raw, used_atlas, fonts_snapshot, gui_batch_start) = {
         let Ok(mut batch_list) = batch_arc.lock() else { return BatchFrameStats::default() };
         batch_list.clear();
         batch_list.fx_time = scratch.fx_time;
@@ -106,6 +106,7 @@ pub fn render_room_scene_batched_scaled(
                 }
             }
         }
+        let gui_batch_start = batch_list.batches.len();
         for cmd in gui_cmds {
             push_draw_command_to_batch(&mut batch_list, &mut scratch.font_keys, cmd, gui_view, assets);
         }
@@ -131,7 +132,7 @@ pub fn render_room_scene_batched_scaled(
             }
         }
         let fonts_snapshot = if scratch.font_keys.is_empty() { HashMap::new() } else { scratch.font_keys.clone() };
-        (stats, used_raw, used_atlas, fonts_snapshot)
+        (stats, used_raw, used_atlas, fonts_snapshot, gui_batch_start)
     };
 
     let (gl_cache, surf_cache, text_cache, bg_cache_gl, smooth) = (
@@ -141,6 +142,7 @@ pub fn render_room_scene_batched_scaled(
     let sprite_smooth: Vec<bool> = (0..assets.project.objects.len())
         .map(|si| crate::vm_visuals::effective_sprite_smooth(assets.project, si, smooth)).collect();
     let scale_cb = scale_opt.map(|(c, rs, aa)| (Arc::clone(c), rs, aa));
+    let post_fx = scratch.post_fx.clone();
     let cb = egui_glow::CallbackFn::new(move |info, gl_painter| {
         let gl = gl_painter.gl();
         unsafe {
@@ -149,22 +151,32 @@ pub fn render_room_scene_batched_scaled(
             sc.flush_pending_clear(gl); tc.flush_pending_clear(gl); surfs.flush_pending_clear(gl); bgc.flush_pending_clear(gl);
             let Ok(batch_list) = batch_arc.lock() else { return };
             if batch_list.is_empty() { return; }
-            let mut scaled_active = false;
-            if let Some((ref sc_cache, rs, _)) = scale_cb {
-                if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin(gl, &info, rs); }
-            }
+            let force_fbo = post_fx.as_ref().is_some_and(|p| p.screen.is_active());
             let vp = info.viewport;
             let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
+            let mut scaled_active = false;
+            if let Some((ref sc_cache, rs, _)) = scale_cb {
+                if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin_fx(gl, &info, rs, force_fbo); }
+            }
             if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {
                 if scaled_active {
                     if let Some((ref sc_cache, _, aa)) = scale_cb {
-                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
+                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); }
                     }
                 }
                 return;
             }
-            let (mut cur_key, mut cur_blend, mut cur_tex, mut cur_ts) = (None::<&BatchTextureKey>, None::<BlendMode>, None::<glow::Texture>, [1.0_f32, 1.0_f32]);
-            for batch in &batch_list.batches {
+            let (mut cur_key, mut cur_blend, mut cur_tex, mut cur_ts, mut light_done) = (None::<&BatchTextureKey>, None::<BlendMode>, None::<glow::Texture>, [1.0_f32, 1.0_f32], false);
+            for (bi, batch) in batch_list.batches.iter().enumerate() {
+                if !light_done && bi >= gui_batch_start {
+                    light_done = true;
+                    if let (Some(ref pfx), Some((ref sc_cache, _, _))) = (&post_fx, &scale_cb) {
+                        if pfx.lighting.is_active() { if let Ok(mut scl) = sc_cache.lock() {
+                            scl.draw_lighting_multiply(gl, cb_rect, &pfx.lighting, world_view);
+                            sc.rebind_batch_program(gl, cur_blend.unwrap_or(BlendMode::Normal)); cur_key = None;
+                        } }
+                    }
+                }
                 if batch.vert_count < 3 { continue; }
                 if cur_key != Some(&batch.key) {
                     let (tex_opt, ts) = match &batch.key {
@@ -192,10 +204,15 @@ pub fn render_room_scene_batched_scaled(
                 if cur_blend != Some(batch.blend_mode) { sc.set_blend_state(gl, batch.blend_mode); cur_blend = Some(batch.blend_mode); }
                 gl.draw_arrays(glow::TRIANGLES, batch.vert_start as i32, batch.vert_count as i32);
             }
+            if !light_done {
+                if let (Some(ref pfx), Some((ref sc_cache, _, _))) = (&post_fx, &scale_cb) {
+                    if pfx.lighting.is_active() { if let Ok(mut scl) = sc_cache.lock() { scl.draw_lighting_multiply(gl, cb_rect, &pfx.lighting, world_view); } }
+                }
+            }
             sc.finish_batch_draw(gl);
             if scaled_active {
                 if let Some((ref sc_cache, _, aa)) = scale_cb {
-                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite(gl, aa); }
+                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); }
                 }
             }
         }

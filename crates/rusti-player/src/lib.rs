@@ -5,9 +5,9 @@ pub mod bitmap_font_data; pub mod bitmap_text;
 pub mod bytecode; mod bytecode_compiler; mod bytecode_compiler_ext; mod bytecode_expr; mod bytecode_vm;
 pub mod costume; pub mod costume_metrics; mod costume_svg;
 pub mod draw_2d; pub mod draw_gui; pub mod draw_part; pub mod input; pub mod instances;
-pub mod loading_screen; pub mod nineslice; pub mod nodes; pub mod pen_canvas; pub mod perf_stats; pub mod physics; pub mod physics_ext; pub mod physics_scale;
+pub mod loading_screen; pub mod lighting_2d; pub mod nineslice; pub mod nodes; pub mod pen_canvas; pub mod perf_stats; pub mod physics; pub mod physics_ext; pub mod physics_scale;
 pub mod project; pub mod project_types; pub mod raycast; pub mod renderer_batch; pub mod runtime_json;
-pub mod rml; pub mod rml_bridge; mod rml_frame; pub mod room_render; pub mod rooms; pub mod runtime_atlas; pub mod sprite_fx;
+pub mod rml; pub mod rml_bridge; mod rml_frame; pub mod room_render; pub mod rooms; pub mod runtime_atlas; pub mod screen_fx; pub mod sprite_fx;
 pub mod sounds; pub mod surfaces; pub mod svg_dynamic; pub mod sys_dialog; pub mod text_input; mod text_style; pub mod math_easing; pub mod tilemap; pub mod tilemap_render; pub mod vector_draw;
 pub mod vm; mod vm_anim; mod vm_api; mod vm_collections; mod vm_control; mod vm_eval;
 mod vm_events; mod vm_exec; mod vm_extensions; mod vm_helpers; mod vm_math; mod vm_object_sense; mod vm_procedures;
@@ -21,6 +21,8 @@ mod vm_rooms; mod vm_sound; mod vm_sync; mod vm_text; pub mod vm_visuals; mod vm
 #[cfg(feature = "gui")] pub mod room_bg_gl;
 #[cfg(feature = "gui")] pub mod renderer_primitives;
 #[cfg(feature = "gui")] pub mod renderer_scale_gl;
+#[cfg(feature = "gui")] pub mod renderer_screen_fx;
+#[cfg(feature = "gui")] mod renderer_screen_fx_glsl;
 #[cfg(feature = "gui")] pub mod renderer_shaders;
 #[cfg(feature = "gui")] pub mod renderer_sprite_fx;
 #[cfg(feature = "gui")] mod renderer_sprite_fx_glsl;
@@ -78,7 +80,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v045b_tests;
 #[cfg(test)] mod v045e_tests;
 #[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests; #[cfg(test)] mod v047c_tests; #[cfg(test)] mod v047d_tests; #[cfg(test)] mod v047e_tests; #[cfg(test)] mod v047f_tests; #[cfg(test)] mod v047g_tests;
-#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests; #[cfg(test)] mod v049c_tests; #[cfg(test)] mod v049d_tests; #[cfg(test)] mod v0410_tests; #[cfg(test)] mod v0410b_tests; #[cfg(test)] mod v0410c_tests;
+#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests; #[cfg(test)] mod v049c_tests; #[cfg(test)] mod v049d_tests; #[cfg(test)] mod v0410_tests; #[cfg(test)] mod v0410b_tests; #[cfg(test)] mod v0410c_tests; #[cfg(test)] mod v0410d_tests;
 
 #[cfg(test)]
 mod tests {

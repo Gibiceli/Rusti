@@ -281,6 +281,7 @@ impl RustiPlayerApp {
                 let gui_view = StageCameraView::neutral_gui_zoomed(stage_center.x, stage_center.y, base_scale, self.engine.gui_zoom);
                 SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
                 self.batch_scratch.fx_time = self.engine.elapsed;
+                self.batch_scratch.post_fx = self.engine.post_fx_snapshot();
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
                     textures: &self.textures, raw_images: &self.raw_images,

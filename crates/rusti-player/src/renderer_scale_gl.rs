@@ -73,6 +73,8 @@ pub struct StageScaleGlCache {
     saved_scissor_on: bool,
     active: bool,
     failed: bool,
+    screen_fx_gl: crate::renderer_screen_fx::ScreenFxGlCache,
+    light_gl: crate::renderer_screen_fx::LightingGlCache,
 }
 
 impl Default for StageScaleGlCache {
@@ -83,6 +85,7 @@ impl Default for StageScaleGlCache {
             u_tex: None, u_tex_size: None, u_aa: None,
             saved_fbo: 0, saved_vp: [0; 4], saved_scissor: [0; 4],
             saved_scissor_on: false, active: false, failed: false,
+            screen_fx_gl: Default::default(), light_gl: Default::default(),
         }
     }
 }
@@ -170,18 +173,25 @@ impl StageScaleGlCache {
         true
     }
 
-    /// Redirects scene rendering into the scaled offscreen FBO if `render_scale < 0.99`.
+    /// Redirects scene rendering into the offscreen FBO if `render_scale < 0.99` or `force_fbo` (screen FX).
     /// # Safety
     /// Requires an active OpenGL context.
     pub unsafe fn begin(&mut self, gl: &glow::Context, info: &PaintCallbackInfo, render_scale: f32) -> bool {
+        self.begin_fx(gl, info, render_scale, false)
+    }
+
+    /// # Safety
+    /// Requires an active OpenGL context.
+    pub unsafe fn begin_fx(&mut self, gl: &glow::Context, info: &PaintCallbackInfo, render_scale: f32, force_fbo: bool) -> bool {
         self.active = false;
-        if render_scale >= 0.99 || self.failed {
+        if (render_scale >= 0.99 && !force_fbo) || self.failed {
             return false;
         }
         let vp_px = info.viewport_in_pixels();
-        let target_w = ((vp_px.width_px as f32) * render_scale.clamp(0.25, 1.0)).round().max(16.0) as i32;
-        let target_h = ((vp_px.height_px as f32) * render_scale.clamp(0.25, 1.0)).round().max(16.0) as i32;
-        if target_w >= vp_px.width_px && target_h >= vp_px.height_px {
+        let scale = render_scale.clamp(0.25, 1.0);
+        let target_w = ((vp_px.width_px as f32) * scale).round().max(16.0) as i32;
+        let target_h = ((vp_px.height_px as f32) * scale).round().max(16.0) as i32;
+        if !force_fbo && target_w >= vp_px.width_px && target_h >= vp_px.height_px {
             return false;
         }
         if !self.ensure_program(gl) {
@@ -205,13 +215,25 @@ impl StageScaleGlCache {
         true
     }
 
+    /// Multiplies the active render target by `ambient + lights` without darkening `Draw GUI`.
+    /// # Safety
+    /// Requires an active OpenGL context.
+    pub unsafe fn draw_lighting_multiply(&mut self, gl: &glow::Context, vp_rect: [f32; 4], lighting: &crate::lighting_2d::Lighting2DState, view: crate::renderer_primitives::StageCameraView) {
+        self.light_gl.draw_multiply(gl, vp_rect, lighting, view);
+    }
+
     /// Restores the main framebuffer and composites the scaled texture with `aa_strength` (`0..=1`).
     /// # Safety
     /// Requires an active OpenGL context and a prior `begin()` returning `true`.
     pub unsafe fn end_and_composite(&mut self, gl: &glow::Context, aa_strength: f32) {
-        if !self.active {
-            return;
-        }
+        self.end_and_composite_fx(gl, aa_strength, None, [0.0, 0.0, 1.0, 1.0], crate::renderer_primitives::StageCameraView::neutral_gui(0.0, 0.0, 1.0));
+    }
+
+    /// Restores the main framebuffer and composites with optional `screen_fx` post-processing.
+    /// # Safety
+    /// Requires an active OpenGL context and a prior `begin_fx()` returning `true`.
+    pub unsafe fn end_and_composite_fx(&mut self, gl: &glow::Context, aa_strength: f32, fx_opt: Option<&crate::screen_fx::PostFxSnapshot>, vp_rect: [f32; 4], view: crate::renderer_primitives::StageCameraView) {
+        if !self.active { return; }
         self.active = false;
         let restore_fbo = std::num::NonZeroU32::new(self.saved_fbo as u32).map(glow::NativeFramebuffer);
         gl.bind_framebuffer(glow::FRAMEBUFFER, restore_fbo);
@@ -223,6 +245,11 @@ impl StageScaleGlCache {
             gl.disable(glow::SCISSOR_TEST);
         }
         let (Some(prog), Some(vbo), Some(tex)) = (self.prog, self.vbo, self.tex) else { return };
+        if let Some(fx) = fx_opt.filter(|f| f.screen.is_active()) {
+            if self.screen_fx_gl.composite_fx(gl, tex, [self.width as f32, self.height as f32], self.vao, vbo, aa_strength, fx, vp_rect, view) {
+                return;
+            }
+        }
         gl.use_program(Some(prog));
         gl.active_texture(glow::TEXTURE0);
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
