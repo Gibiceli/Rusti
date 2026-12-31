@@ -1,4 +1,4 @@
-# Rusti Native (`v0.4.7`) — Motor 2D y Editor Visual en Rust
+# Rusti Native (`v0.4.10`) — Motor 2D y Editor Visual en Rust
 
 > *El lugar donde aprender no tiene límites.*
 
@@ -25,18 +25,18 @@ mi_proyecto/
 └── fonts/                      # Fuentes bitmap proporcionales horneadas desde .ttf / .otf
 ```
 
-### Características principales (`v0.4.7j`)
+### Características principales (`v0.4.10`)
 
 - **Editor visual de bloques (`rusti-blocks`):** geometría real Hat/Stack/Cap/C, reporteros y booleanos con slotting permisivo, selector de teclas con captura física, variables globales/locales, **`Mis Bloques`** con parámetros y **color personalizable**, selector visual de color en slots, desplegables buscables, **`Ordenar bloques`**, plegado, zoom/pan con caché, globo de inspección en vivo y Quick Add (`Tab`/`Ctrl+Espacio`).
-- **Sistema de Extensiones (`+`):** activa o desactiva categorías opcionales (`sys_files`, `debug_engine`, `loading_screen`, etc.) por proyecto desde el catálogo integrado.
+- **Sistema de Extensiones (`+`):** activa o desactiva categorías opcionales (`pen_canvas`, `sys_files`, `debug_engine` con 28 bloques, `loading_screen`, `json_data`, `atlas_xml`, `sprite_fx`, `screen_fx`, `lighting_2d`) por proyecto desde el catálogo integrado.
 - **Sprite Studio (`.rml`) + Editor de Imagen integrado:**
   - 3 vistas (`Principal`, `Editar`, `Hitbox` con zoom hasta **`3200%`**, presets, alpha-fit, flechas y zonas sensor duplicables).
   - 4ª vista **`Dibujar`**: editor **Píxeles PNG** (straight RGBA Source-Over, espejo X, bote, gotero) y **Vectorial SVG**, más botón **`Abrir fuera`** con recarga automática por `mtime`.
 - **Escenas (`Rooms`) y Tilemap nativo:** salas hasta **`32768 × 32768 px`**, `Shift+arrastrar`, bloqueo de superposición (`Superponer`), guía/límite de cámara y editor de Tilemap integrado (`B`/`E`/`F`/`U`/`I`, `H`/`V`/`R`, sólidos).
 - **Motor GPU + Bytecode (`rusti-player`):**
   - Compilador de bloques a **Bytecode** (`Vec<Op>` + variables indexadas) para ejecutar cientos/miles de instancias con bajo overhead.
-  - Batching GPU en un solo pase OpenGL `glow`, `alpha`/`tint`/`flash`, blend modes (`normal`, `add`, `subtract`), `Nine-Slice`, `Surfaces` (FBO off-screen), capa **`Draw GUI`**, texto bitmap proporcional, `renderScale` (`25%`–`100%`) y mezcla `Pixel Perfect` / `Antialiasing`.
-  - Audio nativo con **`kira`** (`.wav`/`.ogg`, loop, pitch, fade, posición de pista).
+  - Batching GPU en un solo pase OpenGL `glow`, `alpha`/`tint`/`flash`, blend modes (`normal`, `add`, `subtract`, `multiply`, `screen`), shaders por sprite (`sprite_fx`), Post-FX de cámara (`screen_fx`), iluminación 2D (`lighting_2d`), `Nine-Slice`, `Surfaces` (FBO off-screen), capa **`Draw GUI`** con `camera_set_gui_zoom`, texto bitmap proporcional, `renderScale` (`25%`–`100%`) y mezcla `Pixel Perfect` / `Antialiasing`.
+  - Audio nativo con **`kira`** (`.wav`/`.ogg`/`.mp3` streaming + SFX, sincronización por reloj, volumen master + mute, loop, pitch, fade, BPM y posición de pista).
 - **Sesión aislada `work_dir` + Sync MCP por archivo:** edita sin sobrescribir `saved_path` hasta pulsar **`Guardar` (`Ctrl+S`)** o **`Guardar como...` (`Ctrl+Shift+S`)**, y detecta cambios externos de `rusti-mcp` archivo por archivo sin pisar borradores locales.
 - **Exportador standalone multiplataforma:**
   - **Windows:** `<Nombre>.exe` + `game/` (+ `.zip` opcional con PowerShell).
@@ -91,7 +91,7 @@ F:\Rusti-target\debug\rusti-mcp.exe --project C:\ruta\al\proyecto
 
 ## Documentación
 
-- [CONTROLS.md](CONTROLS.md) — Atajos, Sprite Studio, Editor de Imagen, Escenas, Tilemap, Proyecto y Exportador (`v0.4.7j`).
+- [CONTROLS.md](CONTROLS.md) — Atajos, Sprite Studio, Editor de Imagen, Escenas, Tilemap, Proyecto y Exportador (`v0.4.10`).
 - [MCP_GUIDE.md](MCP_GUIDE.md) — Guía completa de `rusti-mcp` para IAs (34 herramientas, `.rml`, `blocks.json`, `room.json`, `tilemap.json`, flujo y **capturas de pantalla**).
 - [LINUX_NOTES.md](LINUX_NOTES.md) — Dependencias, `rfd`/`xdg-portal`, compilación y tests en Void Linux.
 - [NATIVE_ARCHITECTURE.md](NATIVE_ARCHITECTURE.md) — Mapa de crates, flujo de datos y reglas para no romper el formato `.rusti`.

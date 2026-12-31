@@ -343,6 +343,20 @@ fn mcp_validates_v0410_debug_engine_gui_zoom_and_debug_mode() {
         "engine_real_fps", "engine_frame_ms", "engine_vm_ms", "engine_render_ms", "engine_draw_calls", "engine_instance_count",
     ] { assert!(cat.get(op).is_some(), "falta opcode {}", op); }
     assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "debug_engine" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 28);
+    for op in [
+        "sound_set_master_volume", "sound_get_master_volume", "sound_set_muted", "sound_is_muted",
+        "fx_set_adjust_color", "fx_set_rim_light", "fx_set_outline", "fx_set_hsv", "fx_set_grayscale",
+        "fx_set_mosaic", "fx_set_wiggle", "fx_set_mask", "fx_set_custom_shader", "fx_set_shader_param",
+        "fx_clear", "fx_has_effect",
+        "screenfx_set_color", "screenfx_set_grayscale", "screenfx_set_blur", "screenfx_set_vignette",
+        "screenfx_set_mosaic", "screenfx_set_chromatic", "screenfx_set_tint", "screenfx_set_rain",
+        "screenfx_set_wipe", "screenfx_clear", "screenfx_is_active", "screenfx_get_blur",
+        "light_set_ambient", "light_set_point", "light_set_cone", "light_remove", "light_clear",
+        "light_count", "light_is_active",
+    ] { assert!(cat.get(op).is_some(), "falta opcode {}", op); }
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "sprite_fx" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 12);
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "screen_fx" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 12);
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "lighting_2d" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 7);
     let _ = fs::remove_dir_all(&tmp);
 }
 

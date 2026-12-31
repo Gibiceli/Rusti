@@ -158,8 +158,13 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
   - **`json_data` (`JSON / Datos`, `#D97706` / `#B45309`, 8 bloques activables desde `+`):** `json_parse`, `json_free`, `json_get`, `json_len`, `json_has`, `json_keys`, `json_set`, `json_stringify`. Almacena `serde_json::Value` en memoria (`json_docs`, limpiado en `reset()`) para evitar re-parsear por frame.
   - **`atlas_xml` (`Atlas XML / Sprites`, `#0EA5E9` / `#0284C7`, 9 bloques activables desde `+`):** `atlas_load`, `atlas_load_rml`, `atlas_load_image`, `atlas_draw`, `atlas_draw_part`, `atlas_frame_count`, `atlas_anim_names`, `atlas_is_loaded`, `atlas_unload`. Usa `BatchTextureKey::ExternalAtlas(String)` (1 textura GPU = 1 Draw Call), soporte `rotated`/`frameX`/`frameY`/`frameWidth`/`frameHeight`, intercalado por `depth` en Mundo/Rooms/Draw GUI/Surfaces y liberación VRAM en `atlas_unload`/`reset()`.
 - **Extensión `debug_engine` ampliada (`v0.4.10` — 28 bloques):** añade `engine_is_vsync`, `engine_is_debug_mode`, `engine_set_debug_keys`, `engine_set_perf_hud`, `engine_is_perf_hud`, `engine_set_show_hitboxes`, `engine_is_show_hitboxes`, `engine_set_collisions_enabled`, `engine_is_collisions_enabled` y 6 reporteros de telemetría (`engine_real_fps`, `engine_frame_ms`, `engine_vm_ms`, `engine_render_ms`, `engine_draw_calls`, `engine_instance_count`).
-- **Fase 2 (próxima):**
-  - Extensión `screen_fx` (`theshovelcanvaseffects` en shader post-FX OpenGL `glow`).
+- **Volumen master + `sprite_fx` + `screen_fx` + `lighting_2d` (`v0.4.10b`–`v0.4.10d`):**
+  - 4 bloques núcleo de audio master (`sound_set_master_volume`, `sound_get_master_volume`, `sound_set_muted`, `sound_is_muted`) + teclas `equal`/`plus`/`minus` en `Sensores`.
+  - Modos de mezcla `Multiply` y `Screen` exactos con alfa no premultiplicada en `renderer_shaders.rs` / `renderer_primitives.rs`.
+  - **`sprite_fx` (`#9333EA`, 12 bloques):** `AdjustColor`, `RimLight`/`DropShadow` (con `u_frame_bounds` para atlas `.rml`/XML y preservación de `AdjustColor`), `Outline`, `HSV`, `Grayscale`, `Mosaic`, `Wiggle`, `Mask` y shader GLSL custom cacheado en GPU.
+  - **`screen_fx` (`#6B46C1`, 12 bloques):** Post-FX de cámara sobre el FBO de `StageScaleGlCache` (0 coste si está inactivo): HSBC, `grayscale`, `blur`, `vignette`, `mosaic`, `chromatic`, `tint`, lluvia procedural iluminada por `lighting_2d` y `wipe`.
+  - **`lighting_2d` (`#F59E0B`, 7 bloques):** luz ambiental + hasta 64 luces puntuales/conos (16 activas en GPU) en un solo pase `Multiply` ejecutado antes de `Draw GUI`.
+- **Próxima fase:**
   - Extensión `tween` (`jgTween`).
   - Backend macOS main-thread y Android SAF vía JNI para `sys_files`.
 
