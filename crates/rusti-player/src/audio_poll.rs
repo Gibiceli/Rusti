@@ -59,7 +59,7 @@ impl AudioEngine {
                 }
             }
         }
-        self.sfx_voices.retain(|(_, h)| {
+        self.sfx_voices.retain(|(_, _, h)| {
             matches!(
                 h.state(),
                 PlaybackState::Playing
@@ -127,6 +127,10 @@ impl AudioEngine {
     }
 
     fn launch_ready_track(&mut self, key: &str, path: &PathBuf, is_stream: bool, start_time: StartTime) {
+        let (eff_vol, eff_fade) = match self.tracks.get(key) {
+            Some(t) => (self.effective_volume(t.volume), self.effective_volume(t.fade_target_vol)),
+            None => { self.ready_streams.remove(key); return; }
+        };
         let Some(track) = self.tracks.get_mut(key) else {
             self.ready_streams.remove(key);
             return;
@@ -150,7 +154,7 @@ impl AudioEngine {
                 cfg = cfg.start_position(start_pos);
             }
             cfg = cfg
-                .volume(amp_to_db(track.volume))
+                .volume(amp_to_db(eff_vol))
                 .playback_rate(track.pitch)
                 .panning(track.panning.clamp(-1.0, 1.0) as f32)
                 .fade_in_tween(None)
@@ -174,7 +178,7 @@ impl AudioEngine {
                 cfg = cfg.start_position(start_pos);
             }
             cfg = cfg
-                .volume(amp_to_db(track.volume))
+                .volume(amp_to_db(eff_vol))
                 .playback_rate(track.pitch)
                 .panning(track.panning.clamp(-1.0, 1.0) as f32)
                 .fade_in_tween(None)
@@ -188,7 +192,7 @@ impl AudioEngine {
                 track.started_hw = true;
                 track.ready = true;
                 if track.fade_duration > track.fade_elapsed {
-                    handle.set_volume(track.fade_target_vol, track.fade_duration - track.fade_elapsed);
+                    handle.set_volume(eff_fade, track.fade_duration - track.fade_elapsed);
                 }
                 if track.paused {
                     handle.pause(instant_tween());

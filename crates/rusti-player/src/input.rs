@@ -104,6 +104,9 @@ pub fn normalize_key_name(raw: &str) -> String {
         "alt" | "option" => "alt".to_string(),
         "tab" | "tabulador" => "tab".to_string(),
         "backspace" | "retroceso" => "backspace".to_string(),
+        "equal" | "equals" | "=" | "igual" => "equal".to_string(),
+        "plus" | "+" | "mas" | "más" => "plus".to_string(),
+        "minus" | "-" | "menos" | "guion" | "guión" => "minus".to_string(),
         other => other.to_string(),
     }
 }

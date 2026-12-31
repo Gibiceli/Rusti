@@ -1,6 +1,6 @@
 pub mod animation;
 pub mod atlas_xml;
-pub mod audio; mod audio_async; mod audio_clock; mod audio_external; mod audio_poll; mod audio_track;
+pub mod audio; mod audio_async; mod audio_clock; mod audio_external; mod audio_master; mod audio_poll; mod audio_track;
 pub mod bitmap_font_data; pub mod bitmap_text;
 pub mod bytecode; mod bytecode_compiler; mod bytecode_compiler_ext; mod bytecode_expr; mod bytecode_vm;
 pub mod costume; pub mod costume_metrics; mod costume_svg;
@@ -76,7 +76,7 @@ pub use vm::RustiEngine;
 #[cfg(test)] mod v045b_tests;
 #[cfg(test)] mod v045e_tests;
 #[cfg(test)] mod v047_tests; #[cfg(test)] mod v047b_tests; #[cfg(test)] mod v047c_tests; #[cfg(test)] mod v047d_tests; #[cfg(test)] mod v047e_tests; #[cfg(test)] mod v047f_tests; #[cfg(test)] mod v047g_tests;
-#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests; #[cfg(test)] mod v049c_tests; #[cfg(test)] mod v049d_tests; #[cfg(test)] mod v0410_tests;
+#[cfg(test)] mod v047h_tests; #[cfg(test)] mod v047i_tests; #[cfg(test)] mod v047k_tests; #[cfg(test)] mod v048_ui_tests; #[cfg(test)] mod v048_pen_tests; #[cfg(test)] mod v049b_tests; #[cfg(test)] mod v049c_tests; #[cfg(test)] mod v049d_tests; #[cfg(test)] mod v0410_tests; #[cfg(test)] mod v0410b_tests;
 
 #[cfg(test)]
 mod tests {

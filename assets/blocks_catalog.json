@@ -2480,6 +2480,46 @@
       ]
     },
     {
+      "opcode": "sound_set_master_volume",
+      "category": "sound",
+      "shape": "stack",
+      "label": "fijar volumen master a [VOLUME] %",
+      "inputs": [
+        {
+          "name": "VOLUME",
+          "kind": "number",
+          "default": "100"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_get_master_volume",
+      "category": "sound",
+      "shape": "reporter",
+      "label": "volumen master (%)",
+      "inputs": []
+    },
+    {
+      "opcode": "sound_set_muted",
+      "category": "sound",
+      "shape": "stack",
+      "label": "silenciar audio master [MUTED]",
+      "inputs": [
+        {
+          "name": "MUTED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "sound_is_muted",
+      "category": "sound",
+      "shape": "boolean",
+      "label": "¿audio master silenciado?",
+      "inputs": []
+    },
+    {
       "opcode": "sensing_keypressed",
       "category": "sensing",
       "shape": "boolean",

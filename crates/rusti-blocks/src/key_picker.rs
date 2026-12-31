@@ -9,6 +9,7 @@ const ALL_KEYS: &[&str] = &[
     "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m",
     "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    "equal", "plus", "minus",
     "enter", "shift", "ctrl", "alt", "tab", "escape", "backspace",
     "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
 ];
@@ -32,6 +33,7 @@ pub fn egui_key_to_option(key: Key) -> Option<&'static str> {
         Key::Z => "z",
         Key::Num0 => "0", Key::Num1 => "1", Key::Num2 => "2", Key::Num3 => "3", Key::Num4 => "4",
         Key::Num5 => "5", Key::Num6 => "6", Key::Num7 => "7", Key::Num8 => "8", Key::Num9 => "9",
+        Key::Equals => "equal", Key::Plus => "plus", Key::Minus => "minus",
         Key::Enter => "enter",
         Key::Tab => "tab",
         Key::Escape => "escape",
@@ -49,9 +51,22 @@ fn capture_physical_key(ctx: &Context) -> Option<String> {
     let prev: Modifiers = ctx.data(|d| d.get_temp(mod_id)).unwrap_or_default();
     let (captured, cur_mods) = ctx.input(|i| {
         for ev in &i.events {
-            if let Event::Key { key, pressed: true, repeat: false, .. } = ev {
+            if let Event::Key { key, pressed: true, repeat: false, modifiers, .. } = ev {
+                if *key == Key::Equals && modifiers.shift {
+                    return (Some("plus".to_string()), i.modifiers);
+                }
                 if let Some(name) = egui_key_to_option(*key) {
                     return (Some(name.to_string()), i.modifiers);
+                }
+            }
+            if let Event::Text(text) = ev {
+                if !i.modifiers.ctrl && !i.modifiers.command && !i.modifiers.alt {
+                    match text.as_str() {
+                        "+" => return (Some("plus".to_string()), i.modifiers),
+                        "-" => return (Some("minus".to_string()), i.modifiers),
+                        "=" => return (Some("equal".to_string()), i.modifiers),
+                        _ => {}
+                    }
                 }
             }
         }
@@ -85,6 +100,7 @@ pub fn sync_egui_keys(i: &egui::InputState, input: &mut rusti_player::vm::InputS
         Key::U, Key::V, Key::W, Key::X, Key::Y, Key::Z,
         Key::Num0, Key::Num1, Key::Num2, Key::Num3, Key::Num4,
         Key::Num5, Key::Num6, Key::Num7, Key::Num8, Key::Num9,
+        Key::Equals, Key::Plus, Key::Minus,
         Key::Enter, Key::Tab, Key::Escape, Key::Backspace,
         Key::F1, Key::F2, Key::F3, Key::F4, Key::F5, Key::F6,
         Key::F7, Key::F8, Key::F9, Key::F10, Key::F11, Key::F12,
@@ -93,6 +109,9 @@ pub fn sync_egui_keys(i: &egui::InputState, input: &mut rusti_player::vm::InputS
         if let Some(name) = egui_key_to_option(k) {
             input.set_key(name, i.key_down(k));
         }
+    }
+    if i.key_down(Key::Equals) && i.modifiers.shift {
+        input.set_key("plus", true);
     }
     input.set_key("shift", i.modifiers.shift);
     input.set_key("ctrl", i.modifiers.ctrl || i.modifiers.command);
@@ -166,13 +185,16 @@ mod tests {
         let opts = key_options();
         for expected in [
             "any", "space", "up", "down", "left", "right",
-            "a", "z", "0", "9", "enter", "shift", "ctrl", "alt", "tab", "escape", "backspace",
+            "a", "z", "0", "9", "equal", "plus", "minus", "enter", "shift", "ctrl", "alt", "tab", "escape", "backspace",
             "F1", "F12",
         ] {
             assert!(opts.contains(&expected), "Falta la tecla {}", expected);
         }
         assert_eq!(egui_key_to_option(Key::Space), Some("space"));
         assert_eq!(egui_key_to_option(Key::ArrowUp), Some("up"));
+        assert_eq!(egui_key_to_option(Key::Plus), Some("plus"));
+        assert_eq!(egui_key_to_option(Key::Minus), Some("minus"));
+        assert_eq!(egui_key_to_option(Key::Equals), Some("equal"));
         assert_eq!(egui_key_to_option(Key::F5), Some("F5"));
     }
 }

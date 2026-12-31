@@ -24,12 +24,16 @@ pub fn sync_keyboard_and_mouse(
             (Key::Num0, "0"), (Key::Num1, "1"), (Key::Num2, "2"), (Key::Num3, "3"),
             (Key::Num4, "4"), (Key::Num5, "5"), (Key::Num6, "6"), (Key::Num7, "7"),
             (Key::Num8, "8"), (Key::Num9, "9"),
+            (Key::Equals, "equal"), (Key::Plus, "plus"), (Key::Minus, "minus"),
             (Key::F1, "f1"), (Key::F2, "f2"), (Key::F3, "f3"), (Key::F4, "f4"),
             (Key::F5, "f5"), (Key::F6, "f6"), (Key::F7, "f7"), (Key::F8, "f8"),
             (Key::F9, "f9"), (Key::F10, "f10"), (Key::F11, "f11"), (Key::F12, "f12"),
         ];
         for &(egui_key, name) in KEYS {
             engine.input.set_key(name, i.key_down(egui_key));
+        }
+        if i.key_down(Key::Equals) && i.modifiers.shift {
+            engine.input.set_key("plus", true);
         }
         engine.input.set_key("shift", i.modifiers.shift);
         engine.input.set_key("ctrl", i.modifiers.ctrl || i.modifiers.command);

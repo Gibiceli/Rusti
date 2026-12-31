@@ -75,6 +75,16 @@ impl RustiEngine {
                 self.audio.set_volume_pct(&name, pct);
                 true
             }
+            "sound_set_master_volume" => {
+                let pct = self.eval_num_input(inst_id, inputs, "VOLUME", 100.0);
+                self.audio.set_master_volume_pct(pct);
+                true
+            }
+            "sound_set_muted" => {
+                let raw = self.eval_value_input(inst_id, inputs, "MUTED");
+                self.audio.set_muted(crate::draw_2d::parse_bool_flag(&raw, true));
+                true
+            }
             "sound_fade_volume" => {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 let pct = self.eval_num_input(inst_id, inputs, "VOLUME", 0.0);
@@ -140,6 +150,8 @@ impl RustiEngine {
                 let name = self.eval_str_input(inst_id, inputs, "SOUND");
                 Some(json!(self.audio.is_ready(&name)))
             }
+            "sound_get_master_volume" => Some(json!(self.audio.master_volume() * 100.0)),
+            "sound_is_muted" => Some(json!(self.audio.is_muted())),
             _ => None,
         }
     }

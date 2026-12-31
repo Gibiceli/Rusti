@@ -194,7 +194,7 @@ impl RustiEngine {
         self.template_idx_map = self.templates.iter().map(|t| (t.name.to_ascii_lowercase(), t.template_idx)).collect();
         self.tilemaps = self.project.tilemaps.clone();
         self.camera = CameraState::default();
-        self.audio.stop_all(); self.audio.clear_external(); self.audio.set_registry(&self.project.sounds);
+        self.audio.stop_all(); self.audio.clear_external(); self.audio.reset_master(); self.audio.set_registry(&self.project.sounds);
         self.last_event_return = Value::Null; self.elapsed = 0.0; self.tick_count = 0;
         self.lists.clear(); self.maps.clear(); self.json_docs.clear(); self.draw_queue.clear(); self.gui_draw_queue.clear(); self.surfaces.reset(); self.atlases.reset(); self.pen.reset();
         self.current_font = crate::bitmap_font_data::DEFAULT_FONT_NAME.to_string(); self.font_cache.clear();

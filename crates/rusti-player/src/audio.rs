@@ -29,6 +29,7 @@ pub struct AudioEngine {
     pub(crate) registry: HashMap<String, SoundAsset>,
     pub(crate) external_keys: HashSet<String>,
     pub(crate) tracks: HashMap<String, TrackState>,
+    pub(crate) master_volume: f32, pub(crate) muted: bool,
     pub(crate) last_error: Option<String>,
     #[cfg(feature = "audio")]
     pub(crate) manager: Option<AudioManager<DefaultBackend>>,
@@ -43,7 +44,7 @@ pub struct AudioEngine {
     #[cfg(feature = "audio")]
     pub(crate) ready_streams: HashMap<String, StreamingSoundData<FromFileError>>,
     #[cfg(feature = "audio")]
-    pub(crate) sfx_voices: Vec<(String, AudioHandle)>,
+    pub(crate) sfx_voices: Vec<(String, f32, AudioHandle)>,
     #[cfg(feature = "audio")]
     next_sync_group: u64,
     #[cfg(feature = "audio")]
@@ -76,7 +77,8 @@ impl Default for AudioEngine {
 impl AudioEngine {
     pub fn new(project_root: PathBuf) -> Self {
         Self {
-            project_root, registry: HashMap::new(), external_keys: HashSet::new(), tracks: HashMap::new(), last_error: None,
+            project_root, registry: HashMap::new(), external_keys: HashSet::new(), tracks: HashMap::new(),
+            master_volume: 1.0, muted: false, last_error: None,
             #[cfg(feature = "audio")] manager: None, #[cfg(feature = "audio")] sync_clock: None,
             #[cfg(feature = "audio")] init_done: false, #[cfg(feature = "audio")] static_cache: HashMap::new(),
             #[cfg(feature = "audio")] pending: HashMap::new(), #[cfg(feature = "audio")] ready_streams: HashMap::new(),
@@ -207,10 +209,10 @@ impl AudioEngine {
             if let Some(mut old) = self.tracks.remove(&key) {
                 if let Some(h) = old.handle.take() {
                     if self.sfx_voices.len() >= MAX_SFX_VOICES {
-                        let (_, mut victim) = self.sfx_voices.remove(0);
+                        let (_, _, mut victim) = self.sfx_voices.remove(0);
                         victim.stop(instant_tween());
                     }
-                    self.sfx_voices.push((key.clone(), h));
+                    self.sfx_voices.push((key.clone(), old.volume, h));
                 }
             }
         } else {
@@ -245,7 +247,7 @@ impl AudioEngine {
         {
             self.pending.remove(key);
             self.ready_streams.remove(key);
-            self.sfx_voices.retain_mut(|(k, h)| {
+            self.sfx_voices.retain_mut(|(k, _, h)| {
                 if k == key { h.stop(instant_tween()); false } else { true }
             });
         }
@@ -257,7 +259,7 @@ impl AudioEngine {
         {
             self.pending.clear();
             self.ready_streams.clear();
-            for (_, h) in &mut self.sfx_voices { h.stop(instant_tween()); }
+            for (_, _, h) in &mut self.sfx_voices { h.stop(instant_tween()); }
             self.sfx_voices.clear();
         }
         for track in self.tracks.values_mut() { track.stop_handle(); }
@@ -279,20 +281,20 @@ impl AudioEngine {
         }
     }
     pub fn set_volume(&mut self, name: &str, volume: f32) {
-        let v = volume.clamp(0.0, MAX_VOLUME);
+        let v = volume.clamp(0.0, MAX_VOLUME); let eff = self.effective_volume(v);
         if let Some(t) = self.tracks.get_mut(name.trim()) {
             t.volume = v; t.fade_duration = 0.0; t.fade_elapsed = 0.0; t.fade_start_vol = v; t.fade_target_vol = v;
-            t.set_handle_volume(v, 0.0);
+            t.set_handle_volume(eff, 0.0);
         }
     }
     pub fn set_volume_pct(&mut self, name: &str, pct: f32) { self.set_volume(name, pct / 100.0); }
     pub fn fade_volume(&mut self, name: &str, target_volume: f32, seconds: f64) {
-        let target = target_volume.clamp(0.0, MAX_VOLUME);
-        let dur = seconds.max(0.0);
+        let target = target_volume.clamp(0.0, MAX_VOLUME); let dur = seconds.max(0.0);
         if dur <= 1e-6 { self.set_volume(name, target); return; }
+        let eff = self.effective_volume(target);
         if let Some(t) = self.tracks.get_mut(name.trim()) {
             t.fade_start_vol = t.volume; t.fade_target_vol = target; t.fade_duration = dur; t.fade_elapsed = 0.0;
-            t.set_handle_volume(target, dur);
+            t.set_handle_volume(eff, dur);
         }
     }
     pub fn fade_volume_pct(&mut self, name: &str, target_pct: f32, seconds: f64) { self.fade_volume(name, target_pct / 100.0, seconds); }
