@@ -166,7 +166,7 @@ impl BatchList {
         };
         let fx_draw = inst.fx.as_deref()
             .filter(|f| !matches!(f.mode, crate::sprite_fx::SpriteFxMode::None))
-            .map(|f| crate::sprite_fx::pack_sprite_fx_draw(f, crate::sprite_fx::quad_uv_bounds(&quad)));
+            .map(|f| crate::sprite_fx::pack_sprite_fx_draw_ex(f, crate::sprite_fx::quad_uv_bounds(&quad), inst.anim.active_atlas_frame.is_some_and(|af| af.rotated)));
         if let Some(draw) = fx_draw {
             let a = clamp_unit(inst.alpha, 0.0);
             if a <= 0.001 || !quad.iter().all(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite() && p.3.is_finite()) { return false; }

@@ -104,3 +104,90 @@ fn sprite_fx_isolates_fx_batch_without_breaking_normal_batching() {
     let quad = [(0.0, 0.0, 0.2, 0.3), (1.0, 0.0, 0.6, 0.3), (1.0, 1.0, 0.6, 0.9), (0.0, 1.0, 0.2, 0.9)];
     assert_eq!(quad_uv_bounds(&quad), [0.2, 0.3, 0.6, 0.9]);
 }
+
+#[test]
+fn external_atlas_fx_full_bounds_rotated_batch_and_surface_pass() {
+    use crate::draw_2d::DrawKind;
+    use std::fs;
+    let ns = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+    let dir = std::env::temp_dir().join(format!("rusti_v0410c_ext_fx_{}", ns));
+    fs::create_dir_all(dir.join("mods")).unwrap();
+    let save_rgba = |p: &std::path::Path, w: u32, h: u32| {
+        let buf = vec![200u8, 120, 80, 255].repeat((w * h) as usize);
+        image::save_buffer(p, &buf, w, h, image::ColorType::Rgba8).unwrap();
+    };
+    save_rgba(&dir.join("mods/sheet.png"), 128, 64);
+    save_rgba(&dir.join("mods/solo.png"), 64, 32);
+    fs::write(dir.join("mods/sheet.xml"), r#"<TextureAtlas imagePath="sheet.png">
+  <SubTexture name="idle0000" x="0" y="0" width="32" height="48" rotated="true" />
+  <SubTexture name="idle0001" x="64" y="0" width="32" height="32" />
+</TextureAtlas>"#).unwrap();
+
+    let sp = make_sprite("Ext", json!({
+        "h": { "opcode": "event_whenflagclicked", "next": "l1", "topLevel": true },
+        "l1": { "opcode": "atlas_load", "next": "l2", "parent": "h", "inputs": { "KEY": [1, [10, "sheet"]], "PNG_PATH": [1, [10, "mods/sheet.png"]], "XML_PATH": [1, [10, "mods/sheet.xml"]] } },
+        "l2": { "opcode": "atlas_load_image", "next": "fx", "parent": "l1", "inputs": { "KEY": [1, [10, "solo"]], "PNG_PATH": [1, [10, "mods/solo.png"]] } },
+        "fx": { "opcode": "fx_set_rim_light", "next": "d0", "parent": "l2", "inputs": { "COLOR": [1, [9, "#ffaa00"]], "ANGLE": [1, [4, "90"]], "DISTANCE": [1, [4, "10"]], "STRENGTH": [1, [4, "0.8"]], "THRESHOLD": [1, [4, "0.2"]] } },
+        "d0": { "opcode": "atlas_draw", "next": "d1", "parent": "fx", "inputs": { "KEY": [1, [10, "sheet"]], "PREFIX": [1, [10, "idle"]], "FRAME": [1, [4, "0"]], "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "SX": [1, [4, "-1"]], "SY": [1, [4, "1"]], "ROT": [1, [4, "0"]], "PX": [1, [4, "0.5"]], "PY": [1, [4, "0.5"]], "ALPHA": [1, [4, "100"]] } },
+        "d1": { "opcode": "atlas_draw_part", "next": "d2", "parent": "d0", "inputs": { "KEY": [1, [10, "sheet"]], "PREFIX": [1, [10, "idle"]], "FRAME": [1, [4, "0"]], "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "W": [1, [4, "48"]], "H": [1, [4, "32"]], "TOP_PCT": [1, [4, "25"]], "BOT_PCT": [1, [4, "75"]], "ALPHA": [1, [4, "100"]] } },
+        "d2": { "opcode": "atlas_draw", "next": "sc", "parent": "d1", "inputs": { "KEY": [1, [10, "solo"]], "PREFIX": [1, [10, ""]], "FRAME": [1, [4, "0"]], "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "SX": [1, [4, "1"]], "SY": [1, [4, "1"]], "ROT": [1, [4, "0"]], "PX": [1, [4, "0.5"]], "PY": [1, [4, "0.5"]], "ALPHA": [1, [4, "100"]] } },
+        "sc": { "opcode": "surface_create", "next": "st", "parent": "d2", "inputs": { "NAME": [1, [10, "fx_s"]], "WIDTH": [1, [4, "128"]], "HEIGHT": [1, [4, "128"]] } },
+        "st": { "opcode": "surface_set_target", "next": "ds", "parent": "sc", "inputs": { "NAME": [1, [10, "fx_s"]] } },
+        "ds": { "opcode": "atlas_draw", "next": "sr", "parent": "st", "inputs": { "KEY": [1, [10, "sheet"]], "PREFIX": [1, [10, "idle"]], "FRAME": [1, [4, "1"]], "X": [1, [4, "0"]], "Y": [1, [4, "0"]], "SX": [1, [4, "1"]], "SY": [1, [4, "1"]], "ROT": [1, [4, "0"]], "PX": [1, [4, "0.5"]], "PY": [1, [4, "0.5"]], "ALPHA": [1, [4, "100"]] } },
+        "sr": { "opcode": "surface_reset_target", "parent": "ds" }
+    }));
+    let mut eng = RustiEngine::from_project(RustiProject {
+        name: "V0410cExt".into(), root_path: dir.clone(), settings: ProjectSettings::default(),
+        extensions: vec!["atlas_xml".into(), "sprite_fx".into()], events: vec![], sounds: vec![],
+        objects: vec![sp], tilemaps: vec![], rooms_order: vec![], initial_room: None, rooms: vec![],
+    });
+    eng.start_green_flag();
+    eng.step(1.0 / 60.0);
+
+    let cmds = eng.draw_queue.commands();
+    assert_eq!(cmds.len(), 3);
+    let (fx0, fx1, fx2) = match (&cmds[0].kind, &cmds[1].kind, &cmds[2].kind) {
+        (DrawKind::ExternalAtlasQuad { fx: Some(a), .. }, DrawKind::ExternalAtlasQuad { fx: Some(b), .. }, DrawKind::ExternalAtlasQuad { fx: Some(c), .. }) => (a, b, c),
+        _ => panic!("Los 3 draws externos deben preservar fx"),
+    };
+    assert_eq!(fx0.mode_id, 2);
+    assert_eq!(fx0.frame_bounds, [0.0, 0.0, 0.25, 0.75]);
+    assert!(fx0.rotated);
+    // `atlas_draw_part` debe conservar el bound del frame completo y `rotated=true`.
+    assert_eq!(fx1.frame_bounds, [0.0, 0.0, 0.25, 0.75]);
+    assert!(fx1.rotated);
+    // `atlas_load_image` usa la imagen completa sin rotación.
+    assert_eq!(fx2.frame_bounds, [0.0, 0.0, 1.0, 1.0]);
+    assert!(!fx2.rotated);
+
+    // Batching: normal + fx + normal no debe fusionar el quad FX.
+    let q = [(0.0, 0.0, 0.0, 0.0), (10.0, 0.0, 1.0, 0.0), (10.0, 10.0, 1.0, 1.0), (0.0, 10.0, 0.0, 1.0)];
+    let mut batch = BatchList::new();
+    batch.push_quad_fx(BatchTextureKey::ExternalAtlas("sheet".into()), BlendMode::Normal, q, [1.0; 3], 1.0, [0.0; 3], 0.0, None);
+    batch.push_quad_fx(BatchTextureKey::ExternalAtlas("sheet".into()), BlendMode::Normal, q, [1.0; 3], 1.0, [0.0; 3], 0.0, Some((**fx0).clone()));
+    batch.push_quad_fx(BatchTextureKey::ExternalAtlas("sheet".into()), BlendMode::Normal, q, [1.0; 3], 1.0, [0.0; 3], 0.0, None);
+    assert_eq!(batch.draw_calls(), 3);
+    assert_eq!(batch.batches[0].fx_idx, None);
+    assert_eq!(batch.batches[1].fx_idx, Some(0));
+    assert_eq!(batch.batches[2].fx_idx, None);
+
+    #[cfg(feature = "gui")]
+    {
+        let (gl_cache, surf_cache, text_cache) = (crate::renderer_shaders::SpriteGlCache::new_shared(), crate::renderer_surfaces::SurfaceGlCache::new_shared(), crate::renderer_text::TextGlCache::new_shared());
+        let (raw_images, textures, costume_metrics) = (HashMap::new(), HashMap::new(), Vec::new());
+        let assets = crate::draw_gui::gl_draw::SceneRenderAssets {
+            project: &eng.project, raw_images: &raw_images, textures: &textures, costume_metrics: &costume_metrics,
+            gl_cache: &gl_cache, surf_cache: &surf_cache, text_cache: &text_cache,
+            external_atlases: &eng.atlases.images, smooth_textures: true,
+        };
+        let pass = crate::renderer_surfaces::prepare_surface_pass(&mut eng.surfaces, &assets, 2.5).expect("surface pass");
+        assert!((pass.fx_time() - 2.5).abs() < 1e-5);
+        let draws = pass.atlas_fx_draws();
+        assert_eq!(draws.len(), 1);
+        let sd = draws[0].expect("DrawAtlas en Surface debe conservar fx");
+        assert_eq!(sd.mode_id, 2);
+        assert_eq!(sd.frame_bounds, [0.5, 0.0, 0.75, 0.5]);
+        assert!(!sd.rotated);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -214,6 +214,13 @@ impl ExternalAtlasStore {
         self.entries.get(key.trim()).map(|e| e.anim_order.join(sep)).unwrap_or_default()
     }
 
+    pub fn frame_fx_meta(&self, key: &str, anim: &str, frame_idx: usize) -> ([f32; 4], bool) {
+        let Some(fr) = self.resolve_frame(key, anim, frame_idx) else { return ([0.0, 0.0, 1.0, 1.0], false) };
+        let Some(img) = self.images.get(&fr.tex_key) else { return ([0.0, 0.0, 1.0, 1.0], false) };
+        let q = compute_atlas_frame_quad_params(img.width as f32, img.height as f32, fr.frame).uv_corners.map(|c| (0.0, 0.0, c[0], c[1]));
+        (crate::sprite_fx::quad_uv_bounds(&q), fr.frame.rotated)
+    }
+
     /// Calcula el quad en espacio mundo (`+Y` arriba) respetando `frameX/Y/W/H`, `rotated`, pivote y flip (`sx < 0`).
     #[allow(clippy::too_many_arguments)]
     pub fn build_draw_quad(
@@ -286,7 +293,8 @@ impl RustiEngine {
                 let (rot, px, py) = (self.eval_num_input(inst_id, inputs, "ROT", 0.0), self.eval_num_input(inst_id, inputs, "PX", 0.5), self.eval_num_input(inst_id, inputs, "PY", 0.5));
                 let alpha = (self.eval_num_input(inst_id, inputs, "ALPHA", 100.0) / 100.0).clamp(0.0, 1.0);
                 let Some((tex_key, quad)) = self.atlases.build_draw_quad(&k, &anim, frame, x, y, sx, sy, rot, px, py) else { return true };
-                self.push_external_atlas_quad(inst_id, tex_key, quad, alpha);
+                let (fb, rotated) = self.atlases.frame_fx_meta(&k, &anim, frame);
+                self.push_external_atlas_quad(inst_id, tex_key, quad, alpha, fb, rotated);
                 true
             }
             "atlas_draw_part" => {
@@ -297,18 +305,19 @@ impl RustiEngine {
                 let (top, bot) = (self.eval_num_input(inst_id, inputs, "TOP_PCT", 0.0), self.eval_num_input(inst_id, inputs, "BOT_PCT", 100.0));
                 let alpha = (self.eval_num_input(inst_id, inputs, "ALPHA", 100.0) / 100.0).clamp(0.0, 1.0);
                 let Some((tex_key, quad)) = self.atlases.build_draw_part_quad(&k, &anim, frame, x, y, w, h, top, bot) else { return true };
-                self.push_external_atlas_quad(inst_id, tex_key, quad, alpha);
+                let (fb, rotated) = self.atlases.frame_fx_meta(&k, &anim, frame);
+                self.push_external_atlas_quad(inst_id, tex_key, quad, alpha, fb, rotated);
                 true
             }
             _ => false,
         }
     }
 
-    fn push_external_atlas_quad(&mut self, inst_id: u64, tex_key: String, quad: [(f32, f32, f32, f32); 4], alpha: f32) {
+    fn push_external_atlas_quad(&mut self, inst_id: u64, tex_key: String, quad: [(f32, f32, f32, f32); 4], alpha: f32, frame_bounds: [f32; 4], rotated: bool) {
         let Some((depth, blend, tint, flash_c, flash_a, fx)) = self.pool.items.get(&inst_id).map(|sp| {
             let fx = sp.fx.as_deref()
                 .filter(|f| !matches!(f.mode, crate::sprite_fx::SpriteFxMode::None))
-                .map(|f| Box::new(crate::sprite_fx::pack_sprite_fx_draw(f, crate::sprite_fx::quad_uv_bounds(&quad))));
+                .map(|f| Box::new(crate::sprite_fx::pack_sprite_fx_draw_ex(f, frame_bounds, rotated)));
             (sp.depth, sp.blend_mode, sp.tint, sp.flash_color, sp.flash_amount, fx)
         }) else { return };
         let kind = DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color: flash_c, flash_amount: flash_a, fx };

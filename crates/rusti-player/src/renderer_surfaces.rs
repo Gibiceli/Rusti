@@ -11,50 +11,21 @@ use std::collections::HashMap;
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
-struct GlSurfaceEntry {
-    fbo: glow::Framebuffer,
-    tex: glow::Texture,
-    width: u32,
-    height: u32,
-    smooth: bool,
-}
+struct GlSurfaceEntry { fbo: glow::Framebuffer, tex: glow::Texture, width: u32, height: u32, smooth: bool }
 
 #[derive(Default)]
-pub struct SurfaceGlCache {
-    entries: HashMap<String, GlSurfaceEntry>,
-    pending_clear: bool,
-}
+pub struct SurfaceGlCache { entries: HashMap<String, GlSurfaceEntry>, pending_clear: bool }
 
 impl SurfaceGlCache {
-    pub fn new_shared() -> Arc<Mutex<Self>> {
-        Arc::new(Mutex::new(Self::default()))
-    }
-
-    pub fn request_clear(cache: &Arc<Mutex<Self>>) {
-        if let Ok(mut guard) = cache.lock() {
-            guard.pending_clear = true;
-        }
-    }
-
-    pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) {
-        if self.pending_clear {
-            self.clear_all(gl);
-        }
-    }
-
+    pub fn new_shared() -> Arc<Mutex<Self>> { Arc::new(Mutex::new(Self::default())) }
+    pub fn request_clear(cache: &Arc<Mutex<Self>>) { if let Ok(mut guard) = cache.lock() { guard.pending_clear = true; } }
+    pub(crate) unsafe fn flush_pending_clear(&mut self, gl: &glow::Context) { if self.pending_clear { self.clear_all(gl); } }
     unsafe fn clear_all(&mut self, gl: &glow::Context) {
-        for (_, entry) in self.entries.drain() {
-            gl.delete_framebuffer(entry.fbo);
-            gl.delete_texture(entry.tex);
-        }
+        for (_, entry) in self.entries.drain() { gl.delete_framebuffer(entry.fbo); gl.delete_texture(entry.tex); }
         self.pending_clear = false;
     }
-
     unsafe fn remove_entry(&mut self, gl: &glow::Context, name: &str) {
-        if let Some(entry) = self.entries.remove(name) {
-            gl.delete_framebuffer(entry.fbo);
-            gl.delete_texture(entry.tex);
-        }
+        if let Some(entry) = self.entries.remove(name) { gl.delete_framebuffer(entry.fbo); gl.delete_texture(entry.tex); }
     }
 
     pub(crate) unsafe fn ensure_filter_and_get_tex(
@@ -121,16 +92,23 @@ enum PreparedOp {
     Clear { name: String, rgba: [f32; 4] },
     DrawSolid { name: String, verts_12f: Vec<f32>, blend_mode: BlendMode },
     DrawTextured { name: String, tex_key: (usize, usize), raw_img: Arc<RawSpriteImage>, verts_12f: Vec<f32>, blend_mode: BlendMode },
-    DrawAtlas { name: String, atlas_key: String, img: Arc<crate::runtime_atlas::ExternalImageData>, verts_12f: Vec<f32>, blend_mode: BlendMode },
+    DrawAtlas { name: String, atlas_key: String, img: Arc<crate::runtime_atlas::ExternalImageData>, verts_12f: Vec<f32>, blend_mode: BlendMode, fx: Option<Box<crate::sprite_fx::SpriteFxDraw>> },
     DrawText { name: String, font: Arc<BitmapFont>, verts_12f: Vec<f32>, blend_mode: BlendMode },
     Free { name: String },
 }
 
 /// Pase off-screen preparado en CPU para ejecutarse dentro del callback OpenGL único del frame.
-pub(crate) struct PreparedSurfacePass {
-    clear_all: bool,
-    smooth: bool,
-    ops: Vec<PreparedOp>,
+pub(crate) struct PreparedSurfacePass { clear_all: bool, smooth: bool, fx_time: f32, ops: Vec<PreparedOp> }
+
+#[cfg(test)]
+impl PreparedSurfacePass {
+    pub(crate) fn fx_time(&self) -> f32 { self.fx_time }
+    pub(crate) fn atlas_fx_draws(&self) -> Vec<Option<&crate::sprite_fx::SpriteFxDraw>> {
+        self.ops.iter().filter_map(|op| match op {
+            PreparedOp::DrawAtlas { fx, .. } => Some(fx.as_deref()),
+            _ => None,
+        }).collect()
+    }
 }
 
 fn prepare_ops(
@@ -209,12 +187,12 @@ fn prepare_ops(
                             out.push(PreparedOp::DrawText { name, font, verts_12f, blend_mode: cmd.blend_mode });
                         }
                     }
-                    DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount, .. } => {
+                    DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount, fx } => {
                         let Some(img) = assets.external_atlases.get(&tex_key) else { continue };
                         let q = quad.map(|(wx, wy, u, v)| { let p = view.world_to_screen(wx, wy); (p.x, p.y, u, v) });
                         let verts = [q[0].0, q[0].1, q[0].2, q[0].3, q[1].0, q[1].1, q[1].2, q[1].3, q[2].0, q[2].1, q[2].2, q[2].3, q[0].0, q[0].1, q[0].2, q[0].3, q[2].0, q[2].1, q[2].2, q[2].3, q[3].0, q[3].1, q[3].2, q[3].3];
                         let verts_12f = pack_tex_verts_12f(&verts, tint, cmd.alpha, flash_color, flash_amount);
-                        if verts_12f.len() >= BATCH_VERTEX_FLOATS * 3 { out.push(PreparedOp::DrawAtlas { name, atlas_key: tex_key, img: Arc::clone(img), verts_12f, blend_mode: cmd.blend_mode }); }
+                        if verts_12f.len() >= BATCH_VERTEX_FLOATS * 3 { out.push(PreparedOp::DrawAtlas { name, atlas_key: tex_key, img: Arc::clone(img), verts_12f, blend_mode: cmd.blend_mode, fx }); }
                     }
                     DrawKind::Surface { .. } | DrawKind::SurfacePart { .. } => {}
                     _ => {
@@ -235,22 +213,14 @@ fn prepare_ops(
     out
 }
 
-pub(crate) fn prepare_surface_pass(
-    manager: &mut SurfaceManager,
-    assets: &SceneRenderAssets<'_>,
-) -> Option<PreparedSurfacePass> {
+pub(crate) fn prepare_surface_pass(manager: &mut SurfaceManager, assets: &SceneRenderAssets<'_>, fx_time: f32) -> Option<PreparedSurfacePass> {
     let force_clear = assets.surf_cache.lock().is_ok_and(|c| c.pending_clear);
-    if !manager.has_pending() && !force_clear {
-        return None;
-    }
+    if !manager.has_pending() && !force_clear { return None; }
     let (clear_all, raw_ops) = manager.take_pending();
-    let mut size_map: HashMap<String, (u32, u32)> = assets
-        .surf_cache
-        .lock()
-        .map(|c| c.entries.iter().map(|(k, v)| (k.clone(), (v.width, v.height))).collect())
-        .unwrap_or_default();
+    let mut size_map: HashMap<String, (u32, u32)> = assets.surf_cache.lock()
+        .map(|c| c.entries.iter().map(|(k, v)| (k.clone(), (v.width, v.height))).collect()).unwrap_or_default();
     let ops = prepare_ops(raw_ops, &mut size_map, assets);
-    Some(PreparedSurfacePass { clear_all, smooth: assets.smooth_textures, ops })
+    Some(PreparedSurfacePass { clear_all, smooth: assets.smooth_textures, fx_time, ops })
 }
 
 /// Ejecuta los pases FBO off-screen usando el shader unificado de 4 atributos,
@@ -264,21 +234,12 @@ pub(crate) unsafe fn execute_surface_pass_gl(
 ) {
     let Ok(mut surfs) = surf_cache.lock() else { return };
     let prev_fbo_raw = gl.get_parameter_i32(glow::DRAW_FRAMEBUFFER_BINDING);
-    let prev_fbo = if prev_fbo_raw > 0 {
-        NonZeroU32::new(prev_fbo_raw as u32).map(glow::NativeFramebuffer)
-    } else {
-        None
-    };
+    let prev_fbo = if prev_fbo_raw > 0 { NonZeroU32::new(prev_fbo_raw as u32).map(glow::NativeFramebuffer) } else { None };
     let mut prev_vp = [0i32; 4];
     gl.get_parameter_i32_slice(glow::VIEWPORT, &mut prev_vp);
     let prev_scissor = gl.is_enabled(glow::SCISSOR_TEST);
-    gl.disable(glow::SCISSOR_TEST);
-    gl.disable(glow::DEPTH_TEST);
-    gl.disable(glow::CULL_FACE);
-
-    if pass.clear_all || surfs.pending_clear {
-        surfs.clear_all(gl);
-    }
+    gl.disable(glow::SCISSOR_TEST); gl.disable(glow::DEPTH_TEST); gl.disable(glow::CULL_FACE);
+    if pass.clear_all || surfs.pending_clear { surfs.clear_all(gl); }
     for op in &pass.ops {
         match op {
             PreparedOp::CreateOrResize { name, width, height } => {
@@ -319,12 +280,22 @@ pub(crate) unsafe fn execute_surface_pass_gl(
                     }
                 }
             }
-            PreparedOp::DrawAtlas { name, atlas_key, img, verts_12f, blend_mode } => {
+            PreparedOp::DrawAtlas { name, atlas_key, img, verts_12f, blend_mode, fx } => {
                 if let Some(entry) = surfs.entries.get(name) {
                     gl.bind_framebuffer(glow::FRAMEBUFFER, Some(entry.fbo)); gl.viewport(0, 0, entry.width as i32, entry.height as i32);
                     if let Ok(mut sc) = sprite_cache.lock() {
                         sc.flush_pending_clear(gl);
-                        if let Some(tex) = sc.ensure_atlas_texture(gl, atlas_key, img, pass.smooth) { sc.draw_batch_verts(gl, tex, [0.0, 0.0, entry.width as f32, entry.height as f32], verts_12f, *blend_mode); }
+                        if let Some(tex) = sc.ensure_atlas_texture(gl, atlas_key, img, pass.smooth) {
+                            let cb = [0.0, 0.0, entry.width as f32, entry.height as f32];
+                            let vc = (verts_12f.len() / BATCH_VERTEX_FLOATS) as i32;
+                            if let Some(draw) = fx.as_deref() {
+                                if sc.prepare_batch_draw(gl, cb, verts_12f) {
+                                    let ok = sc.fx_gl.draw_fx_range(gl, tex, cb, 0, vc, draw, *blend_mode, pass.fx_time, [img.width as f32, img.height as f32]);
+                                    if !ok { sc.rebind_batch_program(gl, *blend_mode); gl.bind_texture(glow::TEXTURE_2D, Some(tex)); gl.draw_arrays(glow::TRIANGLES, 0, vc); }
+                                    sc.finish_batch_draw(gl);
+                                }
+                            } else { sc.draw_batch_verts(gl, tex, cb, verts_12f, *blend_mode); }
+                        }
                     }
                 }
             }

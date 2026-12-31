@@ -42,6 +42,7 @@ impl Default for SpriteFxState {
 pub struct SpriteFxDraw {
     pub mode_id: i32,
     pub frame_bounds: [f32; 4],
+    pub rotated: bool,
     pub p0: [f32; 4],
     pub p1: [f32; 4],
     pub color: [f32; 3],
@@ -75,6 +76,10 @@ pub fn parse_mask_mode(raw: &str) -> i32 {
 }
 
 pub fn pack_sprite_fx_draw(fx: &SpriteFxState, frame_bounds: [f32; 4]) -> SpriteFxDraw {
+    pack_sprite_fx_draw_ex(fx, frame_bounds, false)
+}
+
+pub fn pack_sprite_fx_draw_ex(fx: &SpriteFxState, frame_bounds: [f32; 4], rotated: bool) -> SpriteFxDraw {
     let fb = [
         fin(frame_bounds[0], 0.0).clamp(0.0, 1.0),
         fin(frame_bounds[1], 0.0).clamp(0.0, 1.0),
@@ -82,50 +87,50 @@ pub fn pack_sprite_fx_draw(fx: &SpriteFxState, frame_bounds: [f32; 4]) -> Sprite
         fin(frame_bounds[3], 1.0).clamp(0.0, 1.0),
     ];
     match &fx.mode {
-        SpriteFxMode::None => SpriteFxDraw { mode_id: 0, frame_bounds: fb, p0: [0.0; 4], p1: [0.0; 4], color: [1.0; 3], custom_key: None, custom_frag: None },
+        SpriteFxMode::None => SpriteFxDraw { mode_id: 0, frame_bounds: fb, rotated, p0: [0.0; 4], p1: [0.0; 4], color: [1.0; 3], custom_key: None, custom_frag: None },
         SpriteFxMode::AdjustColor { brightness, hue, contrast, saturation } => SpriteFxDraw {
-            mode_id: 1, frame_bounds: fb,
+            mode_id: 1, frame_bounds: fb, rotated,
             p0: [*brightness, *hue, *contrast, *saturation], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::RimLight { color, angle_deg, distance, strength, threshold, brightness, hue, contrast, saturation } => SpriteFxDraw {
-            mode_id: 2, frame_bounds: fb,
+            mode_id: 2, frame_bounds: fb, rotated,
             p0: [*angle_deg, *distance, *strength, *threshold],
             p1: [*brightness, *hue, *contrast, *saturation],
             color: *color, custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Outline { color, size_px } => SpriteFxDraw {
-            mode_id: 3, frame_bounds: fb,
+            mode_id: 3, frame_bounds: fb, rotated,
             p0: [*size_px, 0.0, 0.0, 0.0], p1: [0.0; 4], color: *color,
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Hsv { hue, saturation, value } => SpriteFxDraw {
-            mode_id: 4, frame_bounds: fb,
+            mode_id: 4, frame_bounds: fb, rotated,
             p0: [*hue, *saturation, *value, 0.0], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Grayscale { amount } => SpriteFxDraw {
-            mode_id: 5, frame_bounds: fb,
+            mode_id: 5, frame_bounds: fb, rotated,
             p0: [*amount, 0.0, 0.0, 0.0], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Mosaic { block_size } => SpriteFxDraw {
-            mode_id: 6, frame_bounds: fb,
+            mode_id: 6, frame_bounds: fb, rotated,
             p0: [*block_size, 0.0, 0.0, 0.0], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Wiggle { mode, speed, freq, amplitude } => SpriteFxDraw {
-            mode_id: 7, frame_bounds: fb,
+            mode_id: 7, frame_bounds: fb, rotated,
             p0: [*mode as f32, *speed, *freq, *amplitude], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Mask { mode, amount } => SpriteFxDraw {
-            mode_id: 8, frame_bounds: fb,
+            mode_id: 8, frame_bounds: fb, rotated,
             p0: [*mode as f32, *amount, 0.0, 0.0], p1: [0.0; 4], color: [1.0; 3],
             custom_key: None, custom_frag: None,
         },
         SpriteFxMode::Custom { key, frag_src } => SpriteFxDraw {
-            mode_id: 9, frame_bounds: fb,
+            mode_id: 9, frame_bounds: fb, rotated,
             p0: fx.params, p1: [0.0; 4], color: fx.color,
             custom_key: Some(key.clone()), custom_frag: Some(frag_src.clone()),
         },

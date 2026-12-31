@@ -24,6 +24,7 @@ struct FxProgramEntry {
     u_blend_kind: Option<glow::UniformLocation>,
     u_tex_size: Option<glow::UniformLocation>,
     u_frame_bounds: Option<glow::UniformLocation>,
+    u_rotated: Option<glow::UniformLocation>,
     u_p0: Option<glow::UniformLocation>,
     u_p1: Option<glow::UniformLocation>,
     u_color: Option<glow::UniformLocation>,
@@ -40,6 +41,7 @@ impl FxProgramEntry {
             u_blend_kind: gl.get_uniform_location(prog, "u_blend_kind"),
             u_tex_size: gl.get_uniform_location(prog, "u_tex_size"),
             u_frame_bounds: gl.get_uniform_location(prog, "u_frame_bounds"),
+            u_rotated: gl.get_uniform_location(prog, "u_rotated"),
             u_p0: gl.get_uniform_location(prog, "u_p0"),
             u_p1: gl.get_uniform_location(prog, "u_p1"),
             u_color: gl.get_uniform_location(prog, "u_color"),
@@ -142,6 +144,7 @@ impl SpriteFxGlCache {
         gl.uniform_1_i32(entry.u_blend_kind.as_ref(), blend_kind_id(blend_mode));
         gl.uniform_2_f32(entry.u_tex_size.as_ref(), tex_size[0].max(1.0), tex_size[1].max(1.0));
         gl.uniform_4_f32(entry.u_frame_bounds.as_ref(), draw.frame_bounds[0], draw.frame_bounds[1], draw.frame_bounds[2], draw.frame_bounds[3]);
+        gl.uniform_1_i32(entry.u_rotated.as_ref(), if draw.rotated { 1 } else { 0 });
         gl.uniform_4_f32(entry.u_p0.as_ref(), draw.p0[0], draw.p0[1], draw.p0[2], draw.p0[3]);
         gl.uniform_4_f32(entry.u_p1.as_ref(), draw.p1[0], draw.p1[1], draw.p1[2], draw.p1[3]);
         gl.uniform_3_f32(entry.u_color.as_ref(), draw.color[0], draw.color[1], draw.color[2]);

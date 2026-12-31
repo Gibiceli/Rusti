@@ -61,7 +61,7 @@ pub fn render_room_scene_batched_scaled(
     bg_cache: &Arc<Mutex<RoomBgGlCache>>,
     scale_opt: Option<(&Arc<Mutex<crate::renderer_scale_gl::StageScaleGlCache>>, f32, f32)>,
 ) -> BatchFrameStats {
-    let surf_pass = prepare_surface_pass(surfaces, assets);
+    let surf_pass = prepare_surface_pass(surfaces, assets, scratch.fx_time);
     let bg_sizes = bg_cache.lock().ok().map(|mut c| c.sync_for_room_with_tilemaps(&assets.project.root_path, room, tilemaps));
     let batch_arc = Arc::clone(&scratch.batch_list);
     let rv = RoomView {

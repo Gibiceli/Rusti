@@ -214,7 +214,7 @@ pub fn render_scene_batched_scaled(
     assets: &SceneRenderAssets<'_>,
     scale_opt: Option<(&std::sync::Arc<std::sync::Mutex<crate::renderer_scale_gl::StageScaleGlCache>>, f32, f32)>,
 ) -> BatchFrameStats {
-    let surf_pass = prepare_surface_pass(surfaces, assets);
+    let surf_pass = prepare_surface_pass(surfaces, assets, scratch.fx_time);
 
     let batch_arc = Arc::clone(&scratch.batch_list);
     let mut all_same_depth = world_cmds.is_empty();
