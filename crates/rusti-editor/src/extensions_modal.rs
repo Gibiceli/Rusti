@@ -73,7 +73,7 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
     ExtensionCatalogItem {
         id: "sprite_fx",
         name: "Shaders de Sprite (FX)",
-        description: "Efectos GLSL por sprite estilo FNF: AdjustColor (HSBC), RimLight/DropShadow (con soporte de atlas), Outline, HSV, Grayscale, Mosaic, Wiggle, Mask y shader GLSL custom.",
+        description: "Efectos GLSL por sprite: AdjustColor (HSBC), RimLight/DropShadow (con soporte de atlas), Outline, HSV, Grayscale, Mosaic, Wiggle, Mask y shader GLSL custom.",
         blocks_count: 12,
         platforms: "Win · Linux · macOS · Android",
         accent: Color32::from_rgb(147, 51, 234),
@@ -82,7 +82,7 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
     ExtensionCatalogItem {
         id: "screen_fx",
         name: "Efectos de Pantalla (Post-FX)",
-        description: "Shader OpenGL opcional de cámara en FBO (HSBC, grayscale, blur, viñeta, mosaic, aberración cromática, tint, lluvia refractiva FNF con máscara uMask, pantalla mojada/humedad reactiva a luz y wipe). 0 coste en reposo.",
+        description: "Shader OpenGL opcional de cámara en FBO (HSBC, grayscale, blur, viñeta, mosaic, aberración cromática, tint, lluvia refractiva con máscara uMask, pantalla mojada/humedad reactiva a luz y wipe). 0 coste en reposo.",
         blocks_count: 15,
         platforms: "Win · Linux · macOS · Android",
         accent: Color32::from_rgb(107, 70, 193),

@@ -1,4 +1,4 @@
-//! Per-sprite GPU shader state (`sprite_fx` extension), modeled after FNF's shader suite:
+//! Per-sprite GPU shader state (`sprite_fx` extension), 2D sprite shader suite:
 //! `AdjustColor`, `RimLight`/`DropShadow` (with `u_frame_bounds` atlas support), `Outline`/`Stroke`,
 //! `HSV`, `Grayscale`, `Mosaic`, `Wiggle`, `Mask` (`left`/`right`/`top`/`bottom`/`angle`), and `Custom` GLSL.
 

@@ -118,7 +118,7 @@ impl ScreenFxGlCache {
         }
     }
 
-    /// Uploads `PostFxSnapshot` uniforms (including FNF rain, wet lens, and optional `uMask`) and composites `tex`.
+    /// Uploads `PostFxSnapshot` uniforms (including refractive rain, wet lens, and optional `uMask`) and composites `tex`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) unsafe fn composite_fx(
         &mut self,

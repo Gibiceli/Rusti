@@ -162,7 +162,7 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
   - 4 bloques núcleo de audio master (`sound_set_master_volume`, `sound_get_master_volume`, `sound_set_muted`, `sound_is_muted`) + teclas `equal`/`plus`/`minus` en `Sensores`.
   - Modos de mezcla `Multiply` y `Screen` exactos con alfa no premultiplicada en `renderer_shaders.rs` / `renderer_primitives.rs`.
   - **`sprite_fx` (`#9333EA`, 12 bloques):** `AdjustColor`, `RimLight`/`DropShadow` (con `u_frame_bounds` para atlas `.rml`/XML y preservación de `AdjustColor`), `Outline`, `HSV`, `Grayscale`, `Mosaic`, `Wiggle`, `Mask` y shader GLSL custom cacheado en GPU.
-  - **`screen_fx` (`#6B46C1`, 15 bloques):** Post-FX de cámara sobre el FBO de `StageScaleGlCache` (0 coste si está inactivo): HSBC, `grayscale`, `blur`, `vignette`, `mosaic`, `chromatic`, `tint`, lluvia refractiva FNF de 3 capas (`screenfx_set_rain_ex` con velocidad, inclinación y refracción), máscara `uMask` por `Surface` (`screenfx_set_rain_mask`), pantalla mojada/humedad (`screenfx_set_wet_lens`: gotas + escurrimiento + vaho + luz) y `wipe`.
+  - **`screen_fx` (`#6B46C1`, 15 bloques):** Post-FX de cámara sobre el FBO de `StageScaleGlCache` (0 coste si está inactivo): HSBC, `grayscale`, `blur`, `vignette`, `mosaic`, `chromatic`, `tint`, lluvia refractiva de 3 capas (`screenfx_set_rain_ex` con velocidad, inclinación y refracción), máscara `uMask` por `Surface` (`screenfx_set_rain_mask`), pantalla mojada/humedad (`screenfx_set_wet_lens`: gotas + escurrimiento + vaho + luz) y `wipe`.
   - **`lighting_2d` (`#F59E0B`, 7 bloques):** luz ambiental + hasta 64 luces puntuales/conos (16 activas en GPU) en un solo pase `Multiply` ejecutado antes de `Draw GUI`.
 - **Próxima fase:**
   - Extensión `tween` (`jgTween`).

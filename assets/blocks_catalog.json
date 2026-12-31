@@ -6295,7 +6295,7 @@
       "category": "screen_fx",
       "extension": "screen_fx",
       "shape": "stack",
-      "label": "lluvia FNF int: [INTENSITY] color: [COLOR] esc: [SCALE] vel: [SPEED] incl: [SLANT] refr: [REFRACT]",
+      "label": "lluvia avanzada int: [INTENSITY] color: [COLOR] esc: [SCALE] vel: [SPEED] incl: [SLANT] refr: [REFRACT]",
       "inputs": [
         { "name": "INTENSITY", "kind": "number", "default": "0.8" },
         { "name": "COLOR", "kind": "color", "default": "#7394E0" },

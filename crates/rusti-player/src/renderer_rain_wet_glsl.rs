@@ -1,4 +1,4 @@
-//! GLSL snippet helpers for FNF-style cylindrical refractive rain (with `uMask`)
+//! GLSL snippet helpers for cylindrical refractive rain (with `uMask`)
 //! and realistic wet camera/glass droplets with condensation trails & light response.
 
 pub(crate) const RAIN_WET_GLSL_140: &str = r#"
@@ -52,8 +52,8 @@ vec3 rain_layer(vec2 uv, float t, float cols, float rows, float slant, float den
     return vec3(nx, alpha, fresnel);
 }
 
-// Evaluates 3 FNF-style parallax cylindrical rain layers -> (refract_dx, refract_dy, alpha, sheen).
-vec4 eval_fnf_rain(vec2 uv, float t, float intensity, float scale, float speed, float slant, float aspect) {
+// Evaluates 3 parallax cylindrical rain layers -> (refract_dx, refract_dy, alpha, sheen).
+vec4 eval_refractive_rain(vec2 uv, float t, float intensity, float scale, float speed, float slant, float aspect) {
     float sc = max(scale, 0.2);
     float sp = max(speed, 0.1);
     float dens = clamp(intensity * 0.72, 0.0, 0.85);

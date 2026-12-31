@@ -33,7 +33,7 @@ pub fn beat_from_pos_ms(pos_ms: f64, bpm: f64, offset_ms: f64) -> f64 {
     ((pos_ms - off) / 60_000.0) * bpm
 }
 
-/// Calcula el step continuo actual (4 steps por beat = semicorcheas, estándar FNF).
+/// Calcula el step continuo actual (4 steps por beat = semicorcheas, estándar en juegos de ritmo).
 pub fn step_from_pos_ms(pos_ms: f64, bpm: f64, offset_ms: f64) -> f64 {
     beat_from_pos_ms(pos_ms, bpm, offset_ms) * 4.0
 }

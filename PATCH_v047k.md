@@ -25,7 +25,7 @@ Fecha: 2026-12-28
   - `probe_wav_duration_secs` reescrito en modo solo-cabecera (`File` + `Read` + `Seek`), manejando chunks impares RIFF/WAVE sin leer el archivo entero.
   - `fade_in_tween(None)`, `Duration::ZERO` en cambios instantáneos de volumen/pitch/paneo/pausa/reanudar/stop y arranque exacto en `0.0` (o `pending_seek`) respetando fades pendientes (elimina el salto de volumen al 100%).
   - **Voces SFX solapadas (`sfx_voices`, tope 32):** los efectos estáticos cortos ya no se cortan entre sí en ráfagas rápidas (ej. hit-sounds de juegos de ritmo).
-  - **Sincronización exacta por reloj de audio (`kira::clock::ClockHandle`):** `play_synced` espera a que todas las pistas del grupo estén listas (ej. `Inst.ogg` + `Voices.ogg` de FNF) y las programa con el mismo `StartTime::ClockTime`.
+  - **Sincronización exacta por reloj de audio (`kira::clock::ClockHandle`):** `play_synced` espera a que todas las pistas del grupo estén listas (ej. `Inst.ogg` + `Voices.ogg`) y las programa con el mismo `StartTime::ClockTime`.
   - `warm_device_only()` para abrir el dispositivo sin decodificar archivos, `prewarm()` limitado solo a SFX estáticos, `set_project_root()` que preserva el dispositivo si la ruta no cambió e `invalidate_file()`.
   - `audio_clock.rs` con utilidades puras de ritmo (`beat_from_pos_ms`, `step_from_pos_ms`, `clamp_bpm`, `clamp_offset_ms`).
   - Todos los archivos divididos limpiamente bajo el tope de `350` líneas.

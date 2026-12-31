@@ -155,7 +155,7 @@ impl AudioEngine {
     pub fn play_loop(&mut self, name: &str) -> Result<(), String> { self.play_internal(name, true, None, None, false) }
     pub fn play_music(&mut self, name: &str) -> Result<(), String> { self.play_internal(name, false, Some(true), None, false) }
 
-    /// Inicia varias pistas (ej. `Inst` + `Voices` en FNF) sincronizadas sobre el mismo reloj de audio.
+    /// Inicia varias pistas (ej. música instrumental y voces) sincronizadas sobre el mismo reloj de audio.
     pub fn play_synced(&mut self, names: &[&str], start_pos: f64) -> Result<(), String> {
         let valid: Vec<String> = names.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
         if valid.is_empty() { return Err("Lista de pistas vacía".to_string()); }

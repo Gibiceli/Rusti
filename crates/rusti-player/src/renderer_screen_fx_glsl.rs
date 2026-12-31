@@ -1,4 +1,4 @@
-//! GLSL sources for `screen_fx` (Post-FX + FNF refractive rain + `uMask` + wet lens + AA) and `lighting_2d`.
+//! GLSL sources for `screen_fx` (Post-FX + refractive rain + `uMask` + wet lens + AA) and `lighting_2d`.
 
 use crate::renderer_rain_wet_glsl::RAIN_WET_GLSL_140;
 
@@ -75,7 +75,7 @@ void main() {
         uv = clamp((floor(uv / bs) + 0.5) * bs, vec2(0.0), vec2(1.0));
     }
 
-    // Evaluate FNF-style cylindrical rain + optional uMask (`white = rain`, `black/transparent = sheltered`).
+    // Evaluate cylindrical rain + optional uMask (`white = rain`, `black/transparent = sheltered`).
     float rain_mask = 1.0;
     if (u_has_mask == 1) {
         vec4 mtex = texture(u_mask, v_uv);
@@ -83,7 +83,7 @@ void main() {
     }
     vec4 rain_res = vec4(0.0);
     if (u_vignette.w > 0.001 && rain_mask > 0.002) {
-        rain_res = eval_fnf_rain(uv, u_time, u_vignette.w, u_rain_cfg.x, u_rain_cfg.y, u_rain_cfg.z, asp);
+        rain_res = eval_refractive_rain(uv, u_time, u_vignette.w, u_rain_cfg.x, u_rain_cfg.y, u_rain_cfg.z, asp);
         rain_res.z *= rain_mask;
         rain_res.w *= rain_mask;
         vec2 r_off = vec2(rain_res.x * 0.0075, -rain_res.y * 0.004) * u_rain_cfg.w * rain_mask;
