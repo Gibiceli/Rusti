@@ -35,17 +35,16 @@ void main() {
 "#;
 
 const FRAG_140: &str = r#"#version 140
-in vec2 v_uv;
-in vec4 v_tint_alpha;
-in vec4 v_flash;
-uniform sampler2D u_tex;
+in vec2 v_uv; in vec4 v_tint_alpha; in vec4 v_flash;
+uniform sampler2D u_tex; uniform int u_blend_kind;
 out vec4 frag_color;
 void main() {
     vec4 tex = texture(u_tex, v_uv);
-    vec3 tinted = tex.rgb * v_tint_alpha.rgb;
-    vec3 final_rgb = mix(tinted, v_flash.rgb, v_flash.a);
+    vec3 final_rgb = mix(tex.rgb * v_tint_alpha.rgb, v_flash.rgb, v_flash.a);
     float final_a = tex.a * v_tint_alpha.a;
-    frag_color = vec4(final_rgb, final_a);
+    if (u_blend_kind == 1) frag_color = vec4(mix(vec3(1.0), final_rgb, final_a), final_a);
+    else if (u_blend_kind == 2) frag_color = vec4(final_rgb * final_a, final_a);
+    else frag_color = vec4(final_rgb, final_a);
 }
 "#;
 
@@ -71,16 +70,15 @@ void main() {
 "#;
 
 const FRAG_120: &str = r#"#version 120
-varying vec2 v_uv;
-varying vec4 v_tint_alpha;
-varying vec4 v_flash;
-uniform sampler2D u_tex;
+varying vec2 v_uv; varying vec4 v_tint_alpha; varying vec4 v_flash;
+uniform sampler2D u_tex; uniform int u_blend_kind;
 void main() {
     vec4 tex = texture2D(u_tex, v_uv);
-    vec3 tinted = tex.rgb * v_tint_alpha.rgb;
-    vec3 final_rgb = mix(tinted, v_flash.rgb, v_flash.a);
+    vec3 final_rgb = mix(tex.rgb * v_tint_alpha.rgb, v_flash.rgb, v_flash.a);
     float final_a = tex.a * v_tint_alpha.a;
-    gl_FragColor = vec4(final_rgb, final_a);
+    if (u_blend_kind == 1) gl_FragColor = vec4(mix(vec3(1.0), final_rgb, final_a), final_a);
+    else if (u_blend_kind == 2) gl_FragColor = vec4(final_rgb * final_a, final_a);
+    else gl_FragColor = vec4(final_rgb, final_a);
 }
 "#;
 
@@ -108,9 +106,9 @@ pub struct SpriteGlCache {
     program: Option<glow::Program>,
     vao: Option<glow::VertexArray>,
     vbo: Option<glow::Buffer>,
-    u_cb_rect: Option<glow::UniformLocation>,
-    u_tex: Option<glow::UniformLocation>,
+    u_cb_rect: Option<glow::UniformLocation>, u_tex: Option<glow::UniformLocation>, u_blend_kind: Option<glow::UniformLocation>,
     white_tex: Option<glow::Texture>,
+    pub(crate) fx_gl: crate::renderer_sprite_fx::SpriteFxGlCache,
     textures: HashMap<(usize, usize), glow::Texture>,
     tex_smooth: HashMap<(usize, usize), bool>,
     atlas_textures: HashMap<String, (u64, glow::Texture, bool)>,
@@ -164,6 +162,7 @@ impl SpriteGlCache {
         if self.pending_clear {
             for (_, tex) in self.textures.drain() { gl.delete_texture(tex); }
             for (_, (_, tex, _)) in self.atlas_textures.drain() { gl.delete_texture(tex); }
+            self.fx_gl.clear(gl);
             self.tex_smooth.clear(); self.pending_delete.clear(); self.pending_delete_objects.clear(); self.pending_delete_atlas.clear();
             self.pending_clear = false;
             return;
@@ -212,6 +211,7 @@ impl SpriteGlCache {
         gl.bind_vertex_array(None); gl.bind_buffer(glow::ARRAY_BUFFER, None);
         self.u_cb_rect = gl.get_uniform_location(prog, "u_cb_rect");
         self.u_tex = gl.get_uniform_location(prog, "u_tex");
+        self.u_blend_kind = gl.get_uniform_location(prog, "u_blend_kind");
         self.program = Some(prog); self.vao = Some(vao); self.vbo = Some(vbo); true
     }
 
@@ -271,6 +271,7 @@ impl SpriteGlCache {
         gl.uniform_4_f32(self.u_cb_rect.as_ref(), cb_rect[0], cb_rect[1], cb_rect[2].max(1.0), cb_rect[3].max(1.0));
         gl.active_texture(glow::TEXTURE0);
         gl.uniform_1_i32(self.u_tex.as_ref(), 0);
+        gl.uniform_1_i32(self.u_blend_kind.as_ref(), 0);
         gl.bind_vertex_array(Some(vao));
         gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
         let bytes = std::slice::from_raw_parts(
@@ -291,6 +292,20 @@ impl SpriteGlCache {
         restore_blend_state(gl);
     }
 
+    #[inline]
+    pub(crate) unsafe fn set_blend_state(&self, gl: &glow::Context, blend_mode: BlendMode) {
+        apply_blend_mode(gl, blend_mode);
+        gl.uniform_1_i32(self.u_blend_kind.as_ref(), crate::renderer_primitives::blend_kind_id(blend_mode));
+    }
+
+    #[inline]
+    pub(crate) unsafe fn rebind_batch_program(&self, gl: &glow::Context, blend_mode: BlendMode) {
+        if let Some(prog) = self.program {
+            gl.use_program(Some(prog));
+            self.set_blend_state(gl, blend_mode);
+        }
+    }
+
     /// Dibuja vértices ya empaquetados en 12 floats por vértice (usado por pases internos FBO).
     pub(crate) unsafe fn draw_batch_verts(
         &mut self,
@@ -304,7 +319,7 @@ impl SpriteGlCache {
         if vert_count < 3 || !self.prepare_batch_draw(gl, cb_rect, vertices_12f) {
             return;
         }
-        apply_blend_mode(gl, blend_mode);
+        self.set_blend_state(gl, blend_mode);
         gl.bind_texture(glow::TEXTURE_2D, Some(tex));
         gl.draw_arrays(glow::TRIANGLES, 0, vert_count);
         self.finish_batch_draw(gl);

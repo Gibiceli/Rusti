@@ -71,6 +71,15 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
         available: true,
     },
     ExtensionCatalogItem {
+        id: "sprite_fx",
+        name: "Shaders de Sprite (FX)",
+        description: "Efectos GLSL por sprite estilo FNF: AdjustColor (HSBC), RimLight/DropShadow (con soporte de atlas), Outline, HSV, Grayscale, Mosaic, Wiggle, Mask y shader GLSL custom.",
+        blocks_count: 12,
+        platforms: "Win · Linux · macOS · Android",
+        accent: Color32::from_rgb(147, 51, 234),
+        available: true,
+    },
+    ExtensionCatalogItem {
         id: "screen_fx",
         name: "Efectos de Pantalla (Post-FX)",
         description: "Shader OpenGL opcional (blur, brillo, contraste, viñeta, pixelado, aberración cromática). Inspirada en theshovelcanvaseffects.",

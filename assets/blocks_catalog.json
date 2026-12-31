@@ -164,6 +164,13 @@
       "color": "#0EA5E9",
       "colorSecondary": "#0284C7",
       "extension": "atlas_xml"
+    },
+    {
+      "id": "sprite_fx",
+      "name": "Shaders de Sprite",
+      "color": "#9333EA",
+      "colorSecondary": "#7E22CE",
+      "extension": "sprite_fx"
     }
   ],
   "blocks": [
@@ -6057,6 +6064,138 @@
           "default": "bf"
         }
       ]
+    },
+    {
+      "opcode": "fx_set_adjust_color",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar ajuste de color brillo: [BRIGHTNESS] matiz: [HUE] contraste: [CONTRAST] saturación: [SATURATION]",
+      "inputs": [
+        { "name": "BRIGHTNESS", "kind": "number", "default": "0" },
+        { "name": "HUE", "kind": "number", "default": "0" },
+        { "name": "CONTRAST", "kind": "number", "default": "0" },
+        { "name": "SATURATION", "kind": "number", "default": "0" }
+      ]
+    },
+    {
+      "opcode": "fx_set_rim_light",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar rim light color: [COLOR] ángulo: [ANGLE] dist: [DISTANCE] fuerza: [STRENGTH] umbral: [THRESHOLD]",
+      "inputs": [
+        { "name": "COLOR", "kind": "color", "default": "#FFE082" },
+        { "name": "ANGLE", "kind": "number", "default": "90" },
+        { "name": "DISTANCE", "kind": "number", "default": "12" },
+        { "name": "STRENGTH", "kind": "number", "default": "1" },
+        { "name": "THRESHOLD", "kind": "number", "default": "0.1" }
+      ]
+    },
+    {
+      "opcode": "fx_set_outline",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar contorno (outline) color: [COLOR] grosor: [SIZE] px",
+      "inputs": [
+        { "name": "COLOR", "kind": "color", "default": "#FFFFFF" },
+        { "name": "SIZE", "kind": "number", "default": "2" }
+      ]
+    },
+    {
+      "opcode": "fx_set_hsv",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar HSV matiz: [HUE] sat: [SATURATION] valor: [VALUE]",
+      "inputs": [
+        { "name": "HUE", "kind": "number", "default": "0" },
+        { "name": "SATURATION", "kind": "number", "default": "1" },
+        { "name": "VALUE", "kind": "number", "default": "1" }
+      ]
+    },
+    {
+      "opcode": "fx_set_grayscale",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar escala de grises [AMOUNT]",
+      "inputs": [
+        { "name": "AMOUNT", "kind": "number", "default": "1" }
+      ]
+    },
+    {
+      "opcode": "fx_set_mosaic",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar pixelado (mosaic) bloque: [BLOCK_SIZE] px",
+      "inputs": [
+        { "name": "BLOCK_SIZE", "kind": "number", "default": "4" }
+      ]
+    },
+    {
+      "opcode": "fx_set_wiggle",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar onda [MODE] vel: [SPEED] freq: [FREQ] amp: [AMP]",
+      "inputs": [
+        { "name": "MODE", "kind": "menu", "default": "dreamy" },
+        { "name": "SPEED", "kind": "number", "default": "3" },
+        { "name": "FREQ", "kind": "number", "default": "12" },
+        { "name": "AMP", "kind": "number", "default": "0.02" }
+      ]
+    },
+    {
+      "opcode": "fx_set_mask",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar recorte (mask) [MODE] cantidad: [AMOUNT]",
+      "inputs": [
+        { "name": "MODE", "kind": "menu", "default": "left" },
+        { "name": "AMOUNT", "kind": "number", "default": "0.5" }
+      ]
+    },
+    {
+      "opcode": "fx_set_custom_shader",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar shader GLSL [KEY] código: [FRAG]",
+      "inputs": [
+        { "name": "KEY", "kind": "string", "default": "mi_shader" },
+        { "name": "FRAG", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "fx_set_shader_param",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "fijar parámetro shader índice: [INDEX] valor: [VALUE]",
+      "inputs": [
+        { "name": "INDEX", "kind": "number", "default": "0" },
+        { "name": "VALUE", "kind": "number", "default": "0" }
+      ]
+    },
+    {
+      "opcode": "fx_clear",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "stack",
+      "label": "quitar shader del sprite",
+      "inputs": []
+    },
+    {
+      "opcode": "fx_has_effect",
+      "category": "sprite_fx",
+      "extension": "sprite_fx",
+      "shape": "boolean",
+      "label": "¿sprite tiene shader activo?",
+      "inputs": []
     }
   ]
 }

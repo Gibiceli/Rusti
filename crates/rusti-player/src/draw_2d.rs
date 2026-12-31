@@ -16,20 +16,24 @@ pub enum BlendMode {
     Normal,
     Add,
     Subtract,
+    Multiply,
+    Screen,
 }
 
 impl BlendMode {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "normal" => Some(Self::Normal),
-            "add" | "additive" => Some(Self::Add),
-            "subtract" | "sub" => Some(Self::Subtract),
+            "add" | "additive" | "sumar" => Some(Self::Add),
+            "subtract" | "sub" | "restar" => Some(Self::Subtract),
+            "multiply" | "multiplicar" => Some(Self::Multiply),
+            "screen" | "trama" => Some(Self::Screen),
             _ => None,
         }
     }
     pub fn from_str_lossy(raw: &str) -> Self { Self::parse(raw).unwrap_or(Self::Normal) }
     pub fn as_str(self) -> &'static str {
-        match self { Self::Normal => "normal", Self::Add => "add", Self::Subtract => "subtract" }
+        match self { Self::Normal => "normal", Self::Add => "add", Self::Subtract => "subtract", Self::Multiply => "multiply", Self::Screen => "screen" }
     }
 }
 
@@ -90,22 +94,17 @@ pub struct DrawQueue {
 impl DrawQueue {
     pub fn new() -> Self { Self::default() }
     pub fn clear(&mut self) { self.commands.clear(); self.next_seq = 0; }
-
     pub fn push(&mut self, depth: i32, blend_mode: BlendMode, color: [f32; 3], alpha: f32, kind: DrawKind) {
         let a = if alpha.is_finite() { alpha.clamp(0.0, 1.0) } else { 0.0 };
-        if a <= 0.001 {
-            return;
-        }
+        if a <= 0.001 { return; }
         let col = [
             if color[0].is_finite() { color[0].clamp(0.0, 1.0) } else { 1.0 },
             if color[1].is_finite() { color[1].clamp(0.0, 1.0) } else { 1.0 },
             if color[2].is_finite() { color[2].clamp(0.0, 1.0) } else { 1.0 },
         ];
-        let seq = self.next_seq;
-        self.next_seq += 1;
+        let seq = self.next_seq; self.next_seq += 1;
         self.commands.push(DrawCommand { seq, depth, blend_mode, color: col, alpha: a, kind });
     }
-
     pub fn commands(&self) -> &[DrawCommand] { &self.commands }
     pub fn len(&self) -> usize { self.commands.len() }
     pub fn is_empty(&self) -> bool { self.commands.is_empty() }

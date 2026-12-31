@@ -20,17 +20,15 @@ pub enum BatchTextureKey {
 /// Rango contiguo de vértices en `BatchList::vertices` que comparte textura y `BlendMode`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderBatch {
-    pub key: BatchTextureKey,
-    pub blend_mode: BlendMode,
-    pub vert_start: usize,
-    pub vert_count: usize,
+    pub key: BatchTextureKey, pub blend_mode: BlendMode,
+    pub vert_start: usize, pub vert_count: usize, pub fx_idx: Option<usize>,
 }
 
 /// Buffer unificado headless de vértices y lotes GPU respetando el orden exacto de `depth`.
 #[derive(Debug, Clone, Default)]
 pub struct BatchList {
-    pub vertices: Vec<f32>,
-    pub batches: Vec<RenderBatch>,
+    pub vertices: Vec<f32>, pub batches: Vec<RenderBatch>,
+    pub fx_items: Vec<crate::sprite_fx::SpriteFxDraw>, pub fx_time: f32,
 }
 
 #[inline]
@@ -39,42 +37,27 @@ fn clamp_unit(v: f32, fallback: f32) -> f32 {
 }
 
 impl BatchList {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn clear(&mut self) {
-        self.vertices.clear();
-        self.batches.clear();
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.batches.is_empty() || self.vertices.len() < BATCH_VERTEX_FLOATS * 3
-    }
-
-    pub fn vertex_count(&self) -> usize {
-        self.vertices.len() / BATCH_VERTEX_FLOATS
-    }
-
-    pub fn triangle_count(&self) -> usize {
-        self.vertex_count() / 3
-    }
-
-    pub fn draw_calls(&self) -> usize {
-        self.batches.len()
-    }
+    pub fn new() -> Self { Self::default() }
+    pub fn clear(&mut self) { self.vertices.clear(); self.batches.clear(); self.fx_items.clear(); }
+    pub fn is_empty(&self) -> bool { self.batches.is_empty() || self.vertices.len() < BATCH_VERTEX_FLOATS * 3 }
+    pub fn vertex_count(&self) -> usize { self.vertices.len() / BATCH_VERTEX_FLOATS }
+    pub fn triangle_count(&self) -> usize { self.vertex_count() / 3 }
+    pub fn draw_calls(&self) -> usize { self.batches.len() }
 
     fn record_batch(&mut self, key: BatchTextureKey, blend_mode: BlendMode, vert_start: usize, vert_count: usize) {
-        if vert_count < 3 {
-            return;
-        }
-        if let Some(last) = self.batches.last_mut() {
-            if last.key == key && last.blend_mode == blend_mode && last.vert_start + last.vert_count == vert_start {
-                last.vert_count += vert_count;
-                return;
+        self.record_batch_fx(key, blend_mode, vert_start, vert_count, None);
+    }
+
+    fn record_batch_fx(&mut self, key: BatchTextureKey, blend_mode: BlendMode, vert_start: usize, vert_count: usize, fx_idx: Option<usize>) {
+        if vert_count < 3 { return; }
+        if fx_idx.is_none() {
+            if let Some(last) = self.batches.last_mut() {
+                if last.fx_idx.is_none() && last.key == key && last.blend_mode == blend_mode && last.vert_start + last.vert_count == vert_start {
+                    last.vert_count += vert_count; return;
+                }
             }
         }
-        self.batches.push(RenderBatch { key, blend_mode, vert_start, vert_count });
+        self.batches.push(RenderBatch { key, blend_mode, vert_start, vert_count, fx_idx });
     }
 
     #[inline]
@@ -185,10 +168,24 @@ impl BatchList {
                 screen_x, screen_y, angle_rad, cam_scale, base_scale,
             )
         };
-        self.push_quad(
-            BatchTextureKey::Sprite(inst.template_idx, inst.current_costume), inst.blend_mode, quad,
-            inst.tint, inst.alpha, inst.flash_color, inst.flash_amount,
-        );
+        let fx_draw = inst.fx.as_deref()
+            .filter(|f| !matches!(f.mode, crate::sprite_fx::SpriteFxMode::None))
+            .map(|f| crate::sprite_fx::pack_sprite_fx_draw(f, crate::sprite_fx::quad_uv_bounds(&quad)));
+        if let Some(draw) = fx_draw {
+            let a = clamp_unit(inst.alpha, 0.0);
+            if a <= 0.001 || !quad.iter().all(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite() && p.3.is_finite()) { return false; }
+            let ta = [clamp_unit(inst.tint[0], 1.0), clamp_unit(inst.tint[1], 1.0), clamp_unit(inst.tint[2], 1.0), a];
+            let fl = [clamp_unit(inst.flash_color[0], 0.0), clamp_unit(inst.flash_color[1], 0.0), clamp_unit(inst.flash_color[2], 0.0), clamp_unit(inst.flash_amount, 0.0)];
+            let (vs, [p0, p1, p2, p3]) = (self.vertex_count(), quad);
+            for p in [p0, p1, p2, p0, p2, p3] { self.push_vertex_raw(p.0, p.1, p.2, p.3, ta, fl); }
+            let idx = self.fx_items.len(); self.fx_items.push(draw);
+            self.record_batch_fx(BatchTextureKey::Sprite(inst.template_idx, inst.current_costume), inst.blend_mode, vs, 6, Some(idx));
+        } else {
+            self.push_quad(
+                BatchTextureKey::Sprite(inst.template_idx, inst.current_costume), inst.blend_mode, quad,
+                inst.tint, inst.alpha, inst.flash_color, inst.flash_amount,
+            );
+        }
         true
     }
 
@@ -306,6 +303,7 @@ pub struct SceneBatchScratch {
     pub draw_keys: Vec<(i32, u8, u64, DrawItem)>,
     pub draw_items: Vec<DrawItem>,
     pub font_keys: HashMap<String, Arc<crate::bitmap_font_data::BitmapFont>>,
+    pub fx_time: f32,
 }
 
 impl SceneBatchScratch {

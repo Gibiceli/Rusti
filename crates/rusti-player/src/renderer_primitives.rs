@@ -49,6 +49,12 @@ impl StageCameraView {
     }
 }
 
+/// Devuelve el identificador de modo de empaquetado alfa para el shader (`0`=normal/add/sub, `1`=multiply, `2`=screen).
+#[inline]
+pub fn blend_kind_id(mode: BlendMode) -> i32 {
+    match mode { BlendMode::Multiply => 1, BlendMode::Screen => 2, _ => 0 }
+}
+
 /// Aplica el modo de mezcla solicitado en OpenGL `glow`.
 ///
 /// # Safety
@@ -58,12 +64,7 @@ pub unsafe fn apply_blend_mode(gl: &glow::Context, mode: BlendMode) {
     match mode {
         BlendMode::Normal => {
             gl.blend_equation(glow::FUNC_ADD);
-            gl.blend_func_separate(
-                glow::SRC_ALPHA,
-                glow::ONE_MINUS_SRC_ALPHA,
-                glow::ONE,
-                glow::ONE_MINUS_SRC_ALPHA,
-            );
+            gl.blend_func_separate(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA, glow::ONE, glow::ONE_MINUS_SRC_ALPHA);
         }
         BlendMode::Add => {
             gl.blend_equation(glow::FUNC_ADD);
@@ -72,6 +73,14 @@ pub unsafe fn apply_blend_mode(gl: &glow::Context, mode: BlendMode) {
         BlendMode::Subtract => {
             gl.blend_equation(glow::FUNC_REVERSE_SUBTRACT);
             gl.blend_func_separate(glow::SRC_ALPHA, glow::ONE, glow::ONE, glow::ONE);
+        }
+        BlendMode::Multiply => {
+            gl.blend_equation(glow::FUNC_ADD);
+            gl.blend_func_separate(glow::DST_COLOR, glow::ZERO, glow::ZERO, glow::ONE);
+        }
+        BlendMode::Screen => {
+            gl.blend_equation(glow::FUNC_ADD);
+            gl.blend_func_separate(glow::ONE, glow::ONE_MINUS_SRC_COLOR, glow::ONE, glow::ONE_MINUS_SRC_ALPHA);
         }
     }
 }
