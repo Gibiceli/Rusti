@@ -22,6 +22,16 @@ pub struct ScreenFxState {
     pub rain_intensity: f32,
     pub rain_color: [f32; 3],
     pub rain_scale: f32,
+    pub rain_speed: f32,
+    pub rain_slant: f32,
+    pub rain_refract: f32,
+    pub rain_mask_surface: Option<String>,
+    pub wet_amount: f32,
+    pub wet_scale: f32,
+    pub wet_speed: f32,
+    pub wet_distort: f32,
+    pub wet_fog: f32,
+    pub wet_light_react: f32,
     pub wipe_mode: i32,
     pub wipe_progress: f32,
     pub wipe_color: [f32; 3],
@@ -35,7 +45,10 @@ impl Default for ScreenFxState {
             vignette_strength: 0.0, vignette_radius: 0.75,
             mosaic: 1.0, chromatic: 0.0,
             tint_color: [1.0, 1.0, 1.0], tint_amount: 0.0,
-            rain_intensity: 0.0, rain_color: [0.4, 0.5, 0.8], rain_scale: 1.0,
+            rain_intensity: 0.0, rain_color: [0.45, 0.58, 0.88], rain_scale: 1.0,
+            rain_speed: 1.0, rain_slant: 0.16, rain_refract: 1.0, rain_mask_surface: None,
+            wet_amount: 0.0, wet_scale: 1.0, wet_speed: 1.0,
+            wet_distort: 1.0, wet_fog: 0.45, wet_light_react: 1.0,
             wipe_mode: 0, wipe_progress: 0.0, wipe_color: [0.0, 0.0, 0.0],
         }
     }
@@ -59,6 +72,7 @@ impl ScreenFxState {
             || self.chromatic > 0.01
             || self.tint_amount > 0.001
             || self.rain_intensity > 0.001
+            || self.wet_amount > 0.001
             || self.wipe_progress > 0.001
     }
 }
@@ -135,6 +149,26 @@ impl RustiEngine {
                 self.screen_fx.rain_intensity = fin(self.eval_num_input(inst_id, inputs, "INTENSITY", 0.0), 0.0).clamp(0.0, 1.0);
                 self.screen_fx.rain_color = parse_color_rgb_unit(&self.eval_value_input(inst_id, inputs, "COLOR"));
                 self.screen_fx.rain_scale = fin(self.eval_num_input(inst_id, inputs, "SCALE", 1.0), 1.0).clamp(0.2, 8.0);
+            }
+            "screenfx_set_rain_ex" => {
+                self.screen_fx.rain_intensity = fin(self.eval_num_input(inst_id, inputs, "INTENSITY", 0.0), 0.0).clamp(0.0, 1.0);
+                self.screen_fx.rain_color = parse_color_rgb_unit(&self.eval_value_input(inst_id, inputs, "COLOR"));
+                self.screen_fx.rain_scale = fin(self.eval_num_input(inst_id, inputs, "SCALE", 1.0), 1.0).clamp(0.2, 8.0);
+                self.screen_fx.rain_speed = fin(self.eval_num_input(inst_id, inputs, "SPEED", 1.0), 1.0).clamp(0.1, 5.0);
+                self.screen_fx.rain_slant = fin(self.eval_num_input(inst_id, inputs, "SLANT", 0.16), 0.16).clamp(-1.0, 1.0);
+                self.screen_fx.rain_refract = fin(self.eval_num_input(inst_id, inputs, "REFRACT", 1.0), 1.0).clamp(0.0, 3.0);
+            }
+            "screenfx_set_rain_mask" => {
+                let name = self.eval_str_input(inst_id, inputs, "SURFACE").trim().to_string();
+                self.screen_fx.rain_mask_surface = if name.is_empty() { None } else { Some(name) };
+            }
+            "screenfx_set_wet_lens" => {
+                self.screen_fx.wet_amount = fin(self.eval_num_input(inst_id, inputs, "AMOUNT", 0.0), 0.0).clamp(0.0, 1.0);
+                self.screen_fx.wet_scale = fin(self.eval_num_input(inst_id, inputs, "SCALE", 1.0), 1.0).clamp(0.25, 4.0);
+                self.screen_fx.wet_speed = fin(self.eval_num_input(inst_id, inputs, "SPEED", 1.0), 1.0).clamp(0.0, 3.0);
+                self.screen_fx.wet_distort = fin(self.eval_num_input(inst_id, inputs, "DISTORT", 1.0), 1.0).clamp(0.0, 3.0);
+                self.screen_fx.wet_fog = fin(self.eval_num_input(inst_id, inputs, "FOG", 0.45), 0.45).clamp(0.0, 1.0);
+                self.screen_fx.wet_light_react = fin(self.eval_num_input(inst_id, inputs, "LIGHT_REACT", 1.0), 1.0).clamp(0.0, 2.0);
             }
             "screenfx_set_wipe" => {
                 self.screen_fx.wipe_mode = parse_wipe_mode(&self.eval_str_input(inst_id, inputs, "MODE"));

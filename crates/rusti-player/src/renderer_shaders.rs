@@ -284,12 +284,9 @@ impl SpriteGlCache {
 
     /// Restaura siempre el estado OpenGL al terminar un pase para no corromper `egui`.
     pub(crate) unsafe fn finish_batch_draw(&self, gl: &glow::Context) {
-        gl.bind_vertex_array(None);
-        gl.bind_buffer(glow::ARRAY_BUFFER, None);
-        gl.active_texture(glow::TEXTURE0);
-        gl.bind_texture(glow::TEXTURE_2D, None);
-        gl.use_program(None);
-        restore_blend_state(gl);
+        gl.bind_vertex_array(None); gl.bind_buffer(glow::ARRAY_BUFFER, None);
+        gl.active_texture(glow::TEXTURE0); gl.bind_texture(glow::TEXTURE_2D, None);
+        gl.use_program(None); restore_blend_state(gl);
     }
 
     #[inline]
@@ -302,6 +299,10 @@ impl SpriteGlCache {
     pub(crate) unsafe fn rebind_batch_program(&self, gl: &glow::Context, blend_mode: BlendMode) {
         if let Some(prog) = self.program {
             gl.use_program(Some(prog));
+            gl.active_texture(glow::TEXTURE0);
+            gl.uniform_1_i32(self.u_tex.as_ref(), 0);
+            if let Some(vao) = self.vao { gl.bind_vertex_array(Some(vao)); }
+            if let Some(vbo) = self.vbo { gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo)); }
             self.set_blend_state(gl, blend_mode);
         }
     }

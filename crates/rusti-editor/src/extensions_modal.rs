@@ -82,8 +82,8 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
     ExtensionCatalogItem {
         id: "screen_fx",
         name: "Efectos de Pantalla (Post-FX)",
-        description: "Shader OpenGL opcional de cámara en FBO (brillo/contraste/hue/saturación, grayscale, blur, viñeta, mosaic, aberración cromática, tint, lluvia con luces y wipe). 0 coste si está en reposo.",
-        blocks_count: 12,
+        description: "Shader OpenGL opcional de cámara en FBO (HSBC, grayscale, blur, viñeta, mosaic, aberración cromática, tint, lluvia refractiva FNF con máscara uMask, pantalla mojada/humedad reactiva a luz y wipe). 0 coste en reposo.",
+        blocks_count: 15,
         platforms: "Win · Linux · macOS · Android",
         accent: Color32::from_rgb(107, 70, 193),
         available: true,

@@ -158,10 +158,11 @@ pub fn render_room_scene_batched_scaled(
             if let Some((ref sc_cache, rs, _)) = scale_cb {
                 if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin_fx(gl, &info, rs, force_fbo); }
             }
+            let mask_tex = post_fx.as_ref().and_then(|p| p.screen.rain_mask_surface.as_deref()).and_then(|n| surfs.ensure_filter_and_get_tex(gl, n, true));
             if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {
                 if scaled_active {
                     if let Some((ref sc_cache, _, aa)) = scale_cb {
-                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); }
+                        if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), mask_tex, cb_rect, world_view); }
                     }
                 }
                 return;
@@ -212,7 +213,7 @@ pub fn render_room_scene_batched_scaled(
             sc.finish_batch_draw(gl);
             if scaled_active {
                 if let Some((ref sc_cache, _, aa)) = scale_cb {
-                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); }
+                    if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), mask_tex, cb_rect, world_view); }
                 }
             }
         }

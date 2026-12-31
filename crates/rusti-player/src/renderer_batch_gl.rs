@@ -98,10 +98,10 @@ pub(crate) fn push_draw_command_to_batch(
                 *tint, cmd.alpha, *flash_color, *flash_amount,
             );
         }
-        DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount } => {
+        DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount, fx } => {
             if !assets.external_atlases.contains_key(tex_key) { return; }
             let sq = quad.map(|(wx, wy, u, v)| { let p = view.world_to_screen(wx, wy); (p.x, p.y, u, v) });
-            batch.push_quad(BatchTextureKey::ExternalAtlas(tex_key.clone()), cmd.blend_mode, sq, *tint, cmd.alpha, *flash_color, *flash_amount);
+            batch.push_quad_fx(BatchTextureKey::ExternalAtlas(tex_key.clone()), cmd.blend_mode, sq, *tint, cmd.alpha, *flash_color, *flash_amount, fx.as_deref().cloned());
         }
         DrawKind::Text(td) => {
             if td.text.is_empty() { return; }
@@ -288,8 +288,9 @@ pub fn render_scene_batched_scaled(
             let cb_rect = [vp.min.x, vp.min.y, vp.width().max(1.0), vp.height().max(1.0)];
             let mut scaled_active = false;
             if let Some((ref sc_cache, rs, _)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scaled_active = scl.begin_fx(gl, &info, rs, force_fbo); } }
+            let mask_tex = post_fx.as_ref().and_then(|p| p.screen.rain_mask_surface.as_deref()).and_then(|n| surfs.ensure_filter_and_get_tex(gl, n, true));
             if !sc.prepare_batch_draw(gl, cb_rect, &batch_list.vertices) {
-                if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); } } }
+                if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), mask_tex, cb_rect, world_view); } } }
                 return;
             }
             let (mut cur_key, mut cur_blend, mut cur_tex, mut cur_ts, mut light_done) = (None::<&BatchTextureKey>, None::<BlendMode>, None::<glow::Texture>, [1.0_f32, 1.0_f32], false);
@@ -333,7 +334,7 @@ pub fn render_scene_batched_scaled(
                 }
             }
             sc.finish_batch_draw(gl);
-            if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), cb_rect, world_view); } } }
+            if scaled_active { if let Some((ref sc_cache, _, aa)) = scale_cb { if let Ok(mut scl) = sc_cache.lock() { scl.end_and_composite_fx(gl, aa, post_fx.as_ref(), mask_tex, cb_rect, world_view); } } }
         }
     });
     painter.add(PaintCallback { rect: stage_rect, callback: Arc::new(cb) });

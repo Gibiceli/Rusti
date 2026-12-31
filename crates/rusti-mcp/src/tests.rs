@@ -350,12 +350,13 @@ fn mcp_validates_v0410_debug_engine_gui_zoom_and_debug_mode() {
         "fx_clear", "fx_has_effect",
         "screenfx_set_color", "screenfx_set_grayscale", "screenfx_set_blur", "screenfx_set_vignette",
         "screenfx_set_mosaic", "screenfx_set_chromatic", "screenfx_set_tint", "screenfx_set_rain",
+        "screenfx_set_rain_ex", "screenfx_set_rain_mask", "screenfx_set_wet_lens",
         "screenfx_set_wipe", "screenfx_clear", "screenfx_is_active", "screenfx_get_blur",
         "light_set_ambient", "light_set_point", "light_set_cone", "light_remove", "light_clear",
         "light_count", "light_is_active",
     ] { assert!(cat.get(op).is_some(), "falta opcode {}", op); }
     assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "sprite_fx" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 12);
-    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "screen_fx" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 12);
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "screen_fx" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 15);
     assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "lighting_2d" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 7);
     let _ = fs::remove_dir_all(&tmp);
 }

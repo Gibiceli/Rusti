@@ -305,9 +305,13 @@ impl RustiEngine {
     }
 
     fn push_external_atlas_quad(&mut self, inst_id: u64, tex_key: String, quad: [(f32, f32, f32, f32); 4], alpha: f32) {
-        let Some((depth, blend, tint, flash_c, flash_a)) = self.pool.items.get(&inst_id)
-            .map(|sp| (sp.depth, sp.blend_mode, sp.tint, sp.flash_color, sp.flash_amount)) else { return };
-        let kind = DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color: flash_c, flash_amount: flash_a };
+        let Some((depth, blend, tint, flash_c, flash_a, fx)) = self.pool.items.get(&inst_id).map(|sp| {
+            let fx = sp.fx.as_deref()
+                .filter(|f| !matches!(f.mode, crate::sprite_fx::SpriteFxMode::None))
+                .map(|f| Box::new(crate::sprite_fx::pack_sprite_fx_draw(f, crate::sprite_fx::quad_uv_bounds(&quad))));
+            (sp.depth, sp.blend_mode, sp.tint, sp.flash_color, sp.flash_amount, fx)
+        }) else { return };
+        let kind = DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color: flash_c, flash_amount: flash_a, fx };
         if self.surfaces.has_active_target() { self.surfaces.push_draw(depth, blend, tint, alpha, kind); }
         else if self.in_draw_gui { self.gui_draw_queue.push(depth, blend, tint, alpha, kind); }
         else { self.draw_queue.push(depth, blend, tint, alpha, kind); }

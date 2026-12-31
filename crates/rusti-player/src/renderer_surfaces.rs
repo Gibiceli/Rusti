@@ -209,7 +209,7 @@ fn prepare_ops(
                             out.push(PreparedOp::DrawText { name, font, verts_12f, blend_mode: cmd.blend_mode });
                         }
                     }
-                    DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount } => {
+                    DrawKind::ExternalAtlasQuad { tex_key, quad, tint, flash_color, flash_amount, .. } => {
                         let Some(img) = assets.external_atlases.get(&tex_key) else { continue };
                         let q = quad.map(|(wx, wy, u, v)| { let p = view.world_to_screen(wx, wy); (p.x, p.y, u, v) });
                         let verts = [q[0].0, q[0].1, q[0].2, q[0].3, q[1].0, q[1].1, q[1].2, q[1].3, q[2].0, q[2].1, q[2].2, q[2].3, q[0].0, q[0].1, q[0].2, q[0].3, q[2].0, q[2].1, q[2].2, q[2].3, q[3].0, q[3].1, q[3].2, q[3].3];

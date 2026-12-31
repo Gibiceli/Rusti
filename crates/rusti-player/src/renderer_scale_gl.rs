@@ -226,13 +226,13 @@ impl StageScaleGlCache {
     /// # Safety
     /// Requires an active OpenGL context and a prior `begin()` returning `true`.
     pub unsafe fn end_and_composite(&mut self, gl: &glow::Context, aa_strength: f32) {
-        self.end_and_composite_fx(gl, aa_strength, None, [0.0, 0.0, 1.0, 1.0], crate::renderer_primitives::StageCameraView::neutral_gui(0.0, 0.0, 1.0));
+        self.end_and_composite_fx(gl, aa_strength, None, None, [0.0, 0.0, 1.0, 1.0], crate::renderer_primitives::StageCameraView::neutral_gui(0.0, 0.0, 1.0));
     }
 
     /// Restores the main framebuffer and composites with optional `screen_fx` post-processing.
     /// # Safety
     /// Requires an active OpenGL context and a prior `begin_fx()` returning `true`.
-    pub unsafe fn end_and_composite_fx(&mut self, gl: &glow::Context, aa_strength: f32, fx_opt: Option<&crate::screen_fx::PostFxSnapshot>, vp_rect: [f32; 4], view: crate::renderer_primitives::StageCameraView) {
+    pub unsafe fn end_and_composite_fx(&mut self, gl: &glow::Context, aa_strength: f32, fx_opt: Option<&crate::screen_fx::PostFxSnapshot>, mask_tex: Option<glow::Texture>, vp_rect: [f32; 4], view: crate::renderer_primitives::StageCameraView) {
         if !self.active { return; }
         self.active = false;
         let restore_fbo = std::num::NonZeroU32::new(self.saved_fbo as u32).map(glow::NativeFramebuffer);
@@ -246,7 +246,7 @@ impl StageScaleGlCache {
         }
         let (Some(prog), Some(vbo), Some(tex)) = (self.prog, self.vbo, self.tex) else { return };
         if let Some(fx) = fx_opt.filter(|f| f.screen.is_active()) {
-            if self.screen_fx_gl.composite_fx(gl, tex, [self.width as f32, self.height as f32], self.vao, vbo, aa_strength, fx, vp_rect, view) {
+            if self.screen_fx_gl.composite_fx(gl, tex, mask_tex, [self.width as f32, self.height as f32], self.vao, vbo, aa_strength, fx, vp_rect, view) {
                 return;
             }
         }

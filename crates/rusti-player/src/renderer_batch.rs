@@ -109,30 +109,26 @@ impl BatchList {
     /// Añade un quad `(a, b, c, d)` en orden horario/antihorario convirtiéndolo en 2 triángulos sin array intermedio.
     #[allow(clippy::too_many_arguments)]
     pub fn push_quad(
-        &mut self,
-        key: BatchTextureKey,
-        blend_mode: BlendMode,
-        quad: [(f32, f32, f32, f32); 4],
-        tint: [f32; 3],
-        alpha: f32,
-        flash_color: [f32; 3],
-        flash_amount: f32,
+        &mut self, key: BatchTextureKey, blend_mode: BlendMode, quad: [(f32, f32, f32, f32); 4],
+        tint: [f32; 3], alpha: f32, flash_color: [f32; 3], flash_amount: f32,
+    ) {
+        self.push_quad_fx(key, blend_mode, quad, tint, alpha, flash_color, flash_amount, None);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_quad_fx(
+        &mut self, key: BatchTextureKey, blend_mode: BlendMode, quad: [(f32, f32, f32, f32); 4],
+        tint: [f32; 3], alpha: f32, flash_color: [f32; 3], flash_amount: f32,
+        fx_draw: Option<crate::sprite_fx::SpriteFxDraw>,
     ) {
         let a = clamp_unit(alpha, 0.0);
-        if a <= 0.001 || !quad.iter().all(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite() && p.3.is_finite()) {
-            return;
-        }
-        let tint_alpha = [clamp_unit(tint[0], 1.0), clamp_unit(tint[1], 1.0), clamp_unit(tint[2], 1.0), a];
-        let flash = [clamp_unit(flash_color[0], 0.0), clamp_unit(flash_color[1], 0.0), clamp_unit(flash_color[2], 0.0), clamp_unit(flash_amount, 0.0)];
-        let vert_start = self.vertex_count();
-        let [p0, p1, p2, p3] = quad;
-        self.push_vertex_raw(p0.0, p0.1, p0.2, p0.3, tint_alpha, flash);
-        self.push_vertex_raw(p1.0, p1.1, p1.2, p1.3, tint_alpha, flash);
-        self.push_vertex_raw(p2.0, p2.1, p2.2, p2.3, tint_alpha, flash);
-        self.push_vertex_raw(p0.0, p0.1, p0.2, p0.3, tint_alpha, flash);
-        self.push_vertex_raw(p2.0, p2.1, p2.2, p2.3, tint_alpha, flash);
-        self.push_vertex_raw(p3.0, p3.1, p3.2, p3.3, tint_alpha, flash);
-        self.record_batch(key, blend_mode, vert_start, 6);
+        if a <= 0.001 || !quad.iter().all(|p| p.0.is_finite() && p.1.is_finite() && p.2.is_finite() && p.3.is_finite()) { return; }
+        let ta = [clamp_unit(tint[0], 1.0), clamp_unit(tint[1], 1.0), clamp_unit(tint[2], 1.0), a];
+        let fl = [clamp_unit(flash_color[0], 0.0), clamp_unit(flash_color[1], 0.0), clamp_unit(flash_color[2], 0.0), clamp_unit(flash_amount, 0.0)];
+        let (vs, [p0, p1, p2, p3]) = (self.vertex_count(), quad);
+        for p in [p0, p1, p2, p0, p2, p3] { self.push_vertex_raw(p.0, p.1, p.2, p.3, ta, fl); }
+        let fx_idx = fx_draw.map(|d| { let i = self.fx_items.len(); self.fx_items.push(d); i });
+        self.record_batch_fx(key, blend_mode, vs, 6, fx_idx);
     }
 
     /// Emite un quad de sprite usando métricas cacheadas `CostumeMetrics` y UVs opcionales de atlas/strip (100% headless).

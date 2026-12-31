@@ -6291,6 +6291,46 @@
       ]
     },
     {
+      "opcode": "screenfx_set_rain_ex",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "lluvia FNF int: [INTENSITY] color: [COLOR] esc: [SCALE] vel: [SPEED] incl: [SLANT] refr: [REFRACT]",
+      "inputs": [
+        { "name": "INTENSITY", "kind": "number", "default": "0.8" },
+        { "name": "COLOR", "kind": "color", "default": "#7394E0" },
+        { "name": "SCALE", "kind": "number", "default": "1.0" },
+        { "name": "SPEED", "kind": "number", "default": "1.0" },
+        { "name": "SLANT", "kind": "number", "default": "0.16" },
+        { "name": "REFRACT", "kind": "number", "default": "1.0" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_rain_mask",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "fijar máscara de lluvia (uMask) surface: [SURFACE]",
+      "inputs": [
+        { "name": "SURFACE", "kind": "string", "default": "" }
+      ]
+    },
+    {
+      "opcode": "screenfx_set_wet_lens",
+      "category": "screen_fx",
+      "extension": "screen_fx",
+      "shape": "stack",
+      "label": "pantalla mojada cant: [AMOUNT] esc: [SCALE] vel: [SPEED] dist: [DISTORT] vaho: [FOG] luz: [LIGHT_REACT]",
+      "inputs": [
+        { "name": "AMOUNT", "kind": "number", "default": "0.7" },
+        { "name": "SCALE", "kind": "number", "default": "1.0" },
+        { "name": "SPEED", "kind": "number", "default": "1.0" },
+        { "name": "DISTORT", "kind": "number", "default": "1.0" },
+        { "name": "FOG", "kind": "number", "default": "0.45" },
+        { "name": "LIGHT_REACT", "kind": "number", "default": "1.0" }
+      ]
+    },
+    {
       "opcode": "screenfx_set_wipe",
       "category": "screen_fx",
       "extension": "screen_fx",

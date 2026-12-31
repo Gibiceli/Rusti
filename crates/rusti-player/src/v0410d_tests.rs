@@ -41,9 +41,26 @@ fn screen_fx_defaults_inactive_clamps_and_resets() {
     assert!(eng.try_exec_extension_command(id, "screenfx_set_rain", &HashMap::from([("INTENSITY".into(), json!([1, [4, "0.8"]])), ("COLOR".into(), json!([1, [9, "#6680cc"]])), ("SCALE".into(), json!([1, [4, "1.5"]]))])));
     assert!(eng.post_fx_snapshot().is_some());
 
+    assert!(eng.try_exec_extension_command(id, "screenfx_set_rain_ex", &HashMap::from([("INTENSITY".into(), json!([1, [4, "0.9"]])), ("COLOR".into(), json!([1, [9, "#7394e0"]])), ("SCALE".into(), json!([1, [4, "1.0"]])), ("SPEED".into(), json!([1, [4, "9.0"]])), ("SLANT".into(), json!([1, [4, "-2.0"]])), ("REFRACT".into(), json!([1, [4, "5.0"]]))])));
+    assert!((eng.screen_fx.rain_speed - 5.0).abs() < 1e-4);
+    assert!((eng.screen_fx.rain_slant + 1.0).abs() < 1e-4);
+    assert!((eng.screen_fx.rain_refract - 3.0).abs() < 1e-4);
+
+    assert!(eng.try_exec_extension_command(id, "screenfx_set_rain_mask", &HashMap::from([("SURFACE".into(), json!([1, [10, "rain_mask"]]))])));
+    assert_eq!(eng.screen_fx.rain_mask_surface.as_deref(), Some("rain_mask"));
+    assert!(eng.try_exec_extension_command(id, "screenfx_set_rain_mask", &HashMap::from([("SURFACE".into(), json!([1, [10, ""]]))])));
+    assert_eq!(eng.screen_fx.rain_mask_surface, None);
+
     assert!(eng.try_exec_extension_command(id, "screenfx_clear", &HashMap::new()));
     assert!(!eng.screen_fx.is_active());
     assert!(eng.post_fx_snapshot().is_none());
+
+    assert!(eng.try_exec_extension_command(id, "screenfx_set_wet_lens", &HashMap::from([("AMOUNT".into(), json!([1, [4, "0.7"]])), ("SCALE".into(), json!([1, [4, "1.2"]])), ("SPEED".into(), json!([1, [4, "1.0"]])), ("DISTORT".into(), json!([1, [4, "1.5"]])), ("FOG".into(), json!([1, [4, "0.6"]])), ("LIGHT_REACT".into(), json!([1, [4, "1.4"]]))])));
+    assert!(eng.screen_fx.is_active());
+    assert!((eng.screen_fx.wet_amount - 0.7).abs() < 1e-4 && (eng.screen_fx.wet_fog - 0.6).abs() < 1e-4);
+    eng.reset();
+    assert!(!eng.screen_fx.is_active());
+    assert_eq!(eng.screen_fx.rain_mask_surface, None);
 }
 
 #[test]

@@ -70,6 +70,7 @@ pub enum DrawKind {
     ExternalAtlasQuad {
         tex_key: String, quad: [(f32, f32, f32, f32); 4],
         tint: [f32; 3], flash_color: [f32; 3], flash_amount: f32,
+        fx: Option<Box<crate::sprite_fx::SpriteFxDraw>>,
     },
     Text(crate::bitmap_text::TextDraw),
     Vector(Vec<[f32; 2]>),

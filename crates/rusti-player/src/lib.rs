@@ -21,6 +21,7 @@ mod vm_rooms; mod vm_sound; mod vm_sync; mod vm_text; pub mod vm_visuals; mod vm
 #[cfg(feature = "gui")] pub mod room_bg_gl;
 #[cfg(feature = "gui")] pub mod renderer_primitives;
 #[cfg(feature = "gui")] pub mod renderer_scale_gl;
+#[cfg(feature = "gui")] mod renderer_rain_wet_glsl;
 #[cfg(feature = "gui")] pub mod renderer_screen_fx;
 #[cfg(feature = "gui")] mod renderer_screen_fx_glsl;
 #[cfg(feature = "gui")] pub mod renderer_shaders;
