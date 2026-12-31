@@ -4,6 +4,11 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 impl RustiEngine {
+    /// Fija el zoom de la capa GUI con clamping seguro `[0.1, 8.0]`.
+    pub fn set_gui_zoom(&mut self, z: f32) {
+        self.gui_zoom = if z.is_finite() { z.clamp(0.1, 8.0) } else { 1.0 };
+    }
+
     pub(crate) fn exec_world_command(
         &mut self,
         inst_id: u64,
@@ -69,6 +74,10 @@ impl RustiEngine {
                 }
             }
             "pmCamera_resetCamera" => self.camera = CameraState::default(),
+            "camera_set_gui_zoom" => {
+                let z = self.eval_num_input(inst_id, inputs, "ZOOM", 1.0);
+                self.set_gui_zoom(z);
+            }
 
             // === Tilemap (rustiTilemap) ===
             "rustiTilemap_setTile" => {

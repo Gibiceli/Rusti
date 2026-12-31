@@ -1,4 +1,4 @@
-# Controles y Guía de Uso de Rusti Native (`v0.4.9e`)
+# Controles y Guía de Uso de Rusti Native (`v0.4.10`)
 
 Guía actualizada del editor visual nativo (`rusti-editor`), el motor en tiempo de ejecución (`rusti-player`) y el exportador standalone para **Windows** y **Linux**.
 
@@ -16,8 +16,11 @@ Guía actualizada del editor visual nativo (`rusti-editor`), el motor en tiempo 
 | **`Ctrl+K`** | Enfocar el buscador superior de objetos, carpetas y nodos/scripts (`Enter` abre, `Esc` limpia). |
 | **`F5`** | Lanzar **`Play Externo`** en `Rusti Player` (usa el binario hermano `rusti-player` / `rusti-player.exe` al instante y lo compila en segundo plano si falta). |
 | **`Tab`** / **`Ctrl+Espacio`** | En un `Script` (sin foco en texto): abrir **Quick Add** con vistas previas reales de bloques (`↑`/`↓`, `Enter`, `Esc`). |
-| **`F3`** (en Player) | Mostrar u ocultar el overlay de perfilado y FPS. |
-| **`H`** (en Player) | Activar/desactivar el overlay de hitboxes y zonas sensor 1:1. |
+| **`F11`** (en Player) | Alternar pantalla completa (`Fullscreen`) sin bloquear la lectura de `f11` en bloques. |
+| **`F3`** (en Player) | Mostrar u ocultar el panel flotante minimalista (solo activo si `debugMode == true` o `engine_set_debug_keys(true)`). |
+| **`H`** (en Player) | Activar/desactivar el overlay de hitboxes 1:1 (solo activo si `debugMode == true` o `engine_set_debug_keys(true)`). |
+| **`R`** / **`1`–`4`** (en Player) | Reiniciar o cambiar FPS `30/60/120/Libre` (solo activos cuando `debugMode == true` en `project.rusti.json`). |
+| **Cerrar Player** | Botón `X` del sistema o `Alt+F4` (`Esc` ya **no** cierra el juego; queda libre para menús de pausa). |
 | **`Panel izq.`** | Mostrar u ocultar el panel lateral izquierdo (`Objetos` / `Escenas` + `Sonidos` / `Fuentes`). |
 | **`Vista previa`** / **`Escena`** | Mostrar u ocultar el panel derecho global (`StageViewport` + Inspector), **oculto por defecto** para maximizar el área de trabajo. |
 
@@ -105,7 +108,8 @@ Abre la pestaña **`Escenas`** del panel izquierdo para editar `rooms/*.room.jso
 
 - **Sonidos** (panel inferior izq. → pestaña **`Sonidos`**): importa `.wav`, `.ogg` o `.mp3` (conversión `.mp3 → .wav` en Rust puro y opción `ffmpeg → .ogg`), vista previa asíncrona con forma de onda y controles de volumen/pitch/loop.
 - **Fuentes (`.ttf`/`.otf`)** (pestaña **`Fuentes`**): importador modal con horneado proporcional (ASCII + español), tamaño, suavizado y vista previa en vivo, disponible automáticamente en `looks_set_font`.
-- **Modal `Proyecto`:** edita resolución lógica (`stageWidth × stageHeight`, presets Horizontal/Vertical/Cuadrado/Personalizada), **FPS objetivo** (`0` = ilimitado o `10..=240`), **VSync**, **`renderScale`** (`25%`–`100%`), modo **`Pixel Perfect (Nítido)` vs `Suavizado / Antialiasing`** (+ fuerza de AA), arranque en **pantalla completa** y estado de extensiones.
+- **Modal `Proyecto`:** edita resolución lógica (`stageWidth × stageHeight`, presets Horizontal `1280×720 (HD 16:9)`, `1920×1080 (Full HD)`, `1366×768`, `960×540`, `640×360`, `640×480` / Vertical / Cuadrado / Personalizada), **FPS objetivo** (`0` = ilimitado o `10..=240`), **VSync**, **`renderScale`** (`25%`–`100%`), modo **`Pixel Perfect (Nítido)` vs `Suavizado / Antialiasing`** (+ fuerza de AA), arranque en **pantalla completa**, **`Modo Debug en Player`** (`debugMode`, panel flotante `F3` + controles compactos `H`/`R`/`FPS`/`VSync`) y estado de extensiones.
+- **Player 100% pantalla de juego (`v0.4.10`):** sin barra superior ni inferior ni márgenes internos (`Frame::none()`), ventana inicial ajustada al aspecto de la escena y zoom de capa GUI con `camera_set_gui_zoom` / `camera_get_gui_zoom`.
 
 ---
 

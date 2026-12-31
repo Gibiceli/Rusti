@@ -204,7 +204,7 @@ impl StageViewport {
             cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
             center_x: center.x, center_y: center.y, base_scale,
         };
-        let gui_view = StageCameraView::neutral_gui(center.x, center.y, base_scale);
+        let gui_view = StageCameraView::neutral_gui_zoomed(center.x, center.y, base_scale, self.engine.gui_zoom);
         SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
         let assets = SceneRenderAssets {
             project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
@@ -239,6 +239,7 @@ impl StageViewport {
         painter.rect_stroke(stage_rect, 4.0, Stroke::new(1.5_f32, Color32::from_rgb(56, 74, 65)));
         let render_ms = if self.playing { render_t0.elapsed().as_secs_f32() * 1000.0 } else { 0.0 };
         self.perf.set_frame(raw_dt, vm_ms, render_ms, self.engine.pool.items.len(), batch_stats.draw_calls, batch_stats.triangles);
+        self.engine.perf_snapshot = self.perf.snapshot(raw_dt);
 
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{} · {:.0}×{:.0} · {} · Cam ({:.0}, {:.0})", if self.playing { "En vivo" } else { "Vista previa" }, self.engine.stage_w, self.engine.stage_h, self.perf.format_viewport_summary(self.playing), self.engine.camera.x, self.engine.camera.y)).monospace().small().weak());
@@ -253,10 +254,11 @@ impl StageViewport {
             if let Some(pos) = i.pointer.hover_pos() {
                 let c = stage_rect.center();
                 let (dx, dy) = (pos.x - c.x, -(pos.y - c.y));
-                let inv_gui = 1.0 / base_scale.max(0.0001);
+                let inv_base = 1.0 / base_scale.max(0.0001);
+                let inv_gui = inv_base / self.engine.gui_zoom.clamp(0.1, 8.0);
                 self.engine.input.gui_mouse_x = dx * inv_gui;
                 self.engine.input.gui_mouse_y = dy * inv_gui;
-                let inv = inv_gui / self.engine.camera.scale.max(0.0001);
+                let inv = inv_base / self.engine.camera.scale.max(0.0001);
                 let rad = self.engine.camera.dir.to_radians();
                 let (rx, ry) = (dx * inv, dy * inv);
                 self.engine.input.mouse_x = rx * rad.cos() - ry * rad.sin() + self.engine.camera.x;

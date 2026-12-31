@@ -313,16 +313,24 @@ fn player_hitbox_toggle_renders_all_active_hitboxes() {
     let out_off = ctx.run(egui::RawInput::default(), |ctx| app.render_frame(ctx));
     assert!(!app.show_all_hitboxes);
 
-    let mut input_h = egui::RawInput::default();
-    input_h.events.push(egui::Event::Key {
-        key: egui::Key::H,
-        physical_key: Some(egui::Key::H),
-        pressed: true,
-        repeat: false,
-        modifiers: egui::Modifiers::NONE,
-    });
-    let out_on = ctx.run(input_h, |ctx| app.render_frame(ctx));
-    assert!(app.show_all_hitboxes, "Key H must toggle show_all_hitboxes ON");
+    let key_h = || {
+        let mut inp = egui::RawInput::default();
+        inp.events.push(egui::Event::Key {
+            key: egui::Key::H,
+            physical_key: Some(egui::Key::H),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        inp
+    };
+    // v0.4.10: with debugMode == false, H must not hijack gameplay.
+    let _ = ctx.run(key_h(), |ctx| app.render_frame(ctx));
+    assert!(!app.show_all_hitboxes, "Key H must stay inactive when debugMode == false");
+
+    app.engine.debug_keys_enabled = true;
+    let out_on = ctx.run(key_h(), |ctx| app.render_frame(ctx));
+    assert!(app.show_all_hitboxes, "Key H must toggle show_all_hitboxes ON when debug keys enabled");
     assert!(
         out_on.shapes.len() >= out_off.shapes.len() + 9,
         "Hitboxes ON must emit mesh + halo + stroke + center dot for Player, Meta and Trampa ({} vs {})",

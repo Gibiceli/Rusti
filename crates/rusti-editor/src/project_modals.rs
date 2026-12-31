@@ -9,7 +9,7 @@ fn show_resolution_picker(ui: &mut Ui, width: &mut u32, height: &mut u32) {
     ui.label(RichText::new("Resolución lógica del escenario:").strong());
     ui.add_space(2.0);
     for group in ["Horizontal", "Vertical", "Cuadrado"] {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(format!("{}:", group)).small().weak());
             for preset in RESOLUTION_PRESETS.iter().filter(|p| p.group == group) {
                 let selected = *width == preset.width && *height == preset.height;
@@ -56,6 +56,7 @@ pub struct NewProjectModal {
     pub width: u32,
     pub height: u32,
     pub smooth_textures: bool,
+    pub debug_mode: bool,
     pub create_initial_object: bool,
     pub error: Option<String>,
 }
@@ -68,6 +69,7 @@ impl Default for NewProjectModal {
             width: 1280,
             height: 720,
             smooth_textures: false,
+            debug_mode: false,
             create_initial_object: true,
             error: None,
         }
@@ -114,6 +116,7 @@ impl NewProjectModal {
                 show_smooth_filter_picker(ui, &mut self.smooth_textures);
                 ui.add_space(6.0);
                 ui.checkbox(&mut self.create_initial_object, "Crear objeto inicial (Jugador)");
+                ui.checkbox(&mut self.debug_mode, "Modo Debug en Player (panel minimalista F3, hitboxes H, controles FPS)");
                 if let Some(err) = &self.error {
                     ui.add_space(4.0);
                     ui.colored_label(Color32::from_rgb(235, 110, 110), err);
@@ -139,6 +142,7 @@ impl NewProjectModal {
                 name, width: w, height: h,
                 smooth_textures: self.smooth_textures,
                 create_initial_object: self.create_initial_object,
+                debug_mode: self.debug_mode,
             });
             close_now = true;
         }
@@ -162,6 +166,7 @@ pub struct ProjectSettingsModal {
     pub render_scale: f32,
     pub antialiasing_strength: f32,
     pub fullscreen: bool,
+    pub debug_mode: bool,
     pub error: Option<String>,
 }
 
@@ -177,6 +182,7 @@ impl ProjectSettingsModal {
         self.render_scale = if settings.render_scale.is_finite() { settings.render_scale.clamp(0.25, 1.0) } else { 1.0 };
         self.antialiasing_strength = if settings.antialiasing_strength.is_finite() { settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
         self.fullscreen = settings.fullscreen;
+        self.debug_mode = settings.debug_mode;
         self.error = None;
         self.open = true;
     }
@@ -232,6 +238,7 @@ impl ProjectSettingsModal {
                     ui.checkbox(&mut self.vsync, "VSync (sincronía vertical)");
                     ui.checkbox(&mut self.fullscreen, "Iniciar en pantalla completa");
                 });
+                ui.checkbox(&mut self.debug_mode, "Modo Debug en Player (panel minimalista F3, hitboxes H, controles FPS)");
                 ui.add_space(6.0);
                 ui.separator();
                 ui.add_space(4.0);
@@ -295,6 +302,7 @@ impl ProjectSettingsModal {
                 render_scale: self.render_scale.clamp(0.25, 1.0),
                 antialiasing_strength: self.antialiasing_strength.clamp(0.0, 1.0),
                 fullscreen: self.fullscreen,
+                debug_mode: self.debug_mode,
             });
             close_now = true;
         }

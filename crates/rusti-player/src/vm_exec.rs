@@ -166,6 +166,7 @@ impl RustiEngine {
                 if let Some(sp) = self.pool.items.get_mut(&inst_id) { sp.direction = wrap_dir(dir); }
             }
             "motion_ifonedgebounce" => {
+                if !self.collisions_enabled { return; }
                 let res = self.pool.items.get(&inst_id).and_then(|sp| {
                     let hb = physics::effective_hitbox_for_instance(sp);
                     physics::bounce_off_edge(sp.x, sp.y, sp.direction, sp.size_pct, &hb, self.stage_w, self.stage_h)
@@ -179,6 +180,12 @@ impl RustiEngine {
             "motion_move_and_collide" => {
                 let dx = self.eval_num_input(inst_id, inputs, "DX", 0.0);
                 let dy = self.eval_num_input(inst_id, inputs, "DY", 0.0);
+                if !self.collisions_enabled {
+                    if let Some(sp) = self.pool.items.get_mut(&inst_id) {
+                        sp.x += dx; sp.y += dy; sp.last_move_collided = false;
+                    }
+                    return;
+                }
                 let target = self.eval_str_input(inst_id, inputs, "TARGET");
                 let map = self.active_primary_tilemap_index().and_then(|i| self.tilemaps.get(i));
                 let res = crate::physics_ext::move_and_collide(inst_id, dx, dy, &target, &self.pool.items, map);

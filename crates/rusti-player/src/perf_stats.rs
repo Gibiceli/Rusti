@@ -1,7 +1,19 @@
+/// Instantánea segura de telemetría expuesta a los bloques `engine_*` en tiempo real.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PerfSnapshot {
+    pub fps: f32,
+    pub frame_ms: f32,
+    pub vm_ms: f32,
+    pub render_ms: f32,
+    pub draw_calls: usize,
+    pub instances: usize,
+}
+
 /// Métricas de rendimiento en vivo (100% headless; overlay `egui` bajo `feature = "gui"`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PerfStats {
     pub fps: f32,
+    pub dt_ms: f32,
     pub vm_ms: f32,
     pub render_ms: f32,
     pub instances: usize,
@@ -53,11 +65,25 @@ impl PerfStats {
         triangles: usize,
     ) {
         self.update_fps(raw_dt);
+        self.dt_ms = sanitize_ms(raw_dt * 1000.0);
         self.vm_ms = sanitize_ms(vm_ms);
         self.render_ms = sanitize_ms(render_ms);
         self.instances = instances;
         self.draw_calls = draw_calls;
         self.triangles = triangles;
+    }
+
+    /// Devuelve una copia saneada (siempre finita y >= 0) lista para `engine.perf_snapshot`.
+    pub fn snapshot(&self, raw_dt: f32) -> PerfSnapshot {
+        let fps = if self.fps.is_finite() && self.fps >= 0.0 { self.fps } else { 0.0 };
+        PerfSnapshot {
+            fps,
+            frame_ms: sanitize_ms(raw_dt * 1000.0),
+            vm_ms: sanitize_ms(self.vm_ms),
+            render_ms: sanitize_ms(self.render_ms),
+            draw_calls: self.draw_calls,
+            instances: self.instances,
+        }
     }
 
     /// Resumen compacto para la barra inferior del viewport de `rusti-editor`.

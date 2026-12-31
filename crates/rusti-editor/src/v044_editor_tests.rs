@@ -320,12 +320,12 @@ fn project_settings_full_and_extensions_persist_round_trip() {
     let proj_dir = create_new_project_with_settings(&parent, "FullSettings", 640, 480, false, true).unwrap();
     let next = ProjectSettings {
         fps_mode: "fixed".into(), target_fps: 144, stage_width: 1280, stage_height: 720,
-        smooth_textures: true, vsync: true, render_scale: 0.65, antialiasing_strength: 0.4, fullscreen: true,
+        smooth_textures: true, vsync: true, render_scale: 0.65, antialiasing_strength: 0.4, fullscreen: true, debug_mode: true,
     };
     update_project_settings_full(&proj_dir, &next).unwrap();
     update_project_extensions(&proj_dir, &["sys_files".into(), "debug_engine".into()]).unwrap();
     let reloaded = RustiProject::load_from_folder(&proj_dir).unwrap();
-    assert_eq!((reloaded.settings.fps_mode.as_str(), reloaded.settings.target_fps, reloaded.settings.vsync, reloaded.settings.fullscreen), ("fixed", 144, true, true));
+    assert_eq!((reloaded.settings.fps_mode.as_str(), reloaded.settings.target_fps, reloaded.settings.vsync, reloaded.settings.fullscreen, reloaded.settings.debug_mode), ("fixed", 144, true, true, true));
     assert!((reloaded.settings.render_scale - 0.65).abs() < 1e-4 && (reloaded.settings.antialiasing_strength - 0.4).abs() < 1e-4);
     assert_eq!(reloaded.extensions, vec!["sys_files", "debug_engine"]);
     let _ = fs::remove_dir_all(&parent);

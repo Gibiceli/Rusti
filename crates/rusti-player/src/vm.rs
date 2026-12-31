@@ -81,14 +81,10 @@ pub struct RustiEngine {
     pub(crate) rng_state: u64,
     pub sys_dialog: crate::sys_dialog::SysDialogState,
     pub loading_screen: crate::loading_screen::LoadingScreenState,
-    pub render_scale: f32,
-    pub antialiasing_strength: f32,
-    pub fullscreen_runtime: bool,
-    pub time_scale: f32,
-    pub pending_fps_cap: Option<u32>,
-    pub pending_fullscreen: Option<bool>,
-    pub pending_vsync: Option<bool>,
-    pub pending_perf_hud: Option<bool>,
+    pub render_scale: f32, pub antialiasing_strength: f32, pub fullscreen_runtime: bool, pub time_scale: f32, pub gui_zoom: f32,
+    pub debug_mode: bool, pub debug_keys_enabled: bool, pub vsync_enabled: bool, pub perf_hud_visible: bool, pub show_hitboxes_runtime: bool, pub collisions_enabled: bool,
+    pub perf_snapshot: crate::perf_stats::PerfSnapshot,
+    pub pending_fps_cap: Option<u32>, pub pending_fullscreen: Option<bool>, pub pending_vsync: Option<bool>, pub pending_perf_hud: Option<bool>, pub pending_show_hitboxes: Option<bool>,
 }
 
 impl RustiEngine {
@@ -109,6 +105,7 @@ impl RustiEngine {
         let antialiasing_strength = if project.settings.antialiasing_strength.is_finite() { project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
         let smooth_runtime = smooth_textures && antialiasing_strength > 0.01;
         let fullscreen_runtime = project.settings.fullscreen;
+        let (debug_mode, vsync_enabled) = (project.settings.debug_mode, project.settings.vsync);
         let root_path = project.root_path.clone();
         let mut audio = AudioEngine::new(root_path);
         audio.set_registry(&project.sounds);
@@ -132,8 +129,10 @@ impl RustiEngine {
             procedures: Vec::new(), event_depth: 0, rng_state: 0x9E37_79B9_7F4A_7C15,
             sys_dialog: crate::sys_dialog::SysDialogState::default(),
             loading_screen: crate::loading_screen::LoadingScreenState::default(),
-            render_scale, antialiasing_strength, fullscreen_runtime, time_scale: 1.0,
-            pending_fps_cap: None, pending_fullscreen: None, pending_vsync: None, pending_perf_hud: None,
+            render_scale, antialiasing_strength, fullscreen_runtime, time_scale: 1.0, gui_zoom: 1.0,
+            debug_mode, debug_keys_enabled: debug_mode, vsync_enabled, perf_hud_visible: false, show_hitboxes_runtime: false, collisions_enabled: true,
+            perf_snapshot: crate::perf_stats::PerfSnapshot::default(),
+            pending_fps_cap: None, pending_fullscreen: None, pending_vsync: None, pending_perf_hud: None, pending_show_hitboxes: None,
         };
         engine.rebuild_costume_metrics();
         engine.rebuild_proc_registry();
@@ -209,8 +208,11 @@ impl RustiEngine {
         self.target_fps = if self.project.settings.target_fps == 0 { 0 } else { self.project.settings.target_fps.clamp(10, 240) };
         self.render_scale = if self.project.settings.render_scale.is_finite() { self.project.settings.render_scale.clamp(0.25, 1.0) } else { 1.0 };
         self.antialiasing_strength = if self.project.settings.antialiasing_strength.is_finite() { self.project.settings.antialiasing_strength.clamp(0.0, 1.0) } else { 1.0 };
-        self.time_scale = 1.0;
-        self.pending_fps_cap = None; self.pending_fullscreen = None; self.pending_vsync = None; self.pending_perf_hud = None;
+        self.time_scale = 1.0; self.gui_zoom = 1.0;
+        self.debug_mode = self.project.settings.debug_mode; self.debug_keys_enabled = self.debug_mode;
+        self.vsync_enabled = self.project.settings.vsync; self.perf_hud_visible = false; self.show_hitboxes_runtime = false; self.collisions_enabled = true;
+        self.perf_snapshot = crate::perf_stats::PerfSnapshot::default();
+        self.pending_fps_cap = None; self.pending_fullscreen = None; self.pending_vsync = None; self.pending_perf_hud = None; self.pending_show_hitboxes = None;
         self.stage_w = self.project.settings.stage_width.clamp(160, 4096) as f32;
         self.stage_h = self.project.settings.stage_height.clamp(160, 4096) as f32;
         self.rebuild_costume_metrics(); self.rebuild_proc_registry();

@@ -247,6 +247,8 @@ impl RustiEngine {
     }
 
     pub(crate) fn is_hitbox_touching_object(&self, inst_id: u64, hb_name: &str, target: &str) -> bool {
+        let is_mouse = matches!(target.trim().to_ascii_lowercase().as_str(), "_mouse_" | "mouse" | "puntero del ratón");
+        if !self.collisions_enabled && !is_mouse { return false; }
         let Some(sp) = self.pool.items.get(&inst_id) else { return false };
         let Some(hb_a) = crate::physics_scale::instance_named_hitbox_world(sp, hb_name) else {
             return false;
@@ -260,6 +262,8 @@ impl RustiEngine {
     }
 
     pub(crate) fn is_touching_object_multi(&self, inst_id: u64, target: &str) -> bool {
+        let is_mouse = matches!(target.trim().to_ascii_lowercase().as_str(), "_mouse_" | "mouse" | "puntero del ratón");
+        if !self.collisions_enabled && !is_mouse { return false; }
         let Some(sp) = self.pool.items.get(&inst_id) else { return false };
         let mine = crate::physics_scale::instance_active_hitboxes_world(sp);
         if mine.is_empty() { return false; }

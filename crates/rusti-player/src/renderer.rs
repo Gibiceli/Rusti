@@ -1,7 +1,7 @@
 use crate::draw_gui::gl_draw::SceneRenderAssets;
 use crate::svg_dynamic::{gui_sync::{sync_costumes_with_dynamic_svg, tick_dynamic_svgs}, DynamicSvgCache};
 use crate::perf_stats::{pace_frame_deadline, PerfStats};
-use crate::player_hud::{show_bottom_hud, show_top_hud, sync_keyboard_and_mouse, HudAction};
+use crate::player_hud::{show_debug_hud, sync_keyboard_and_mouse, HudAction};
 use crate::renderer_batch::SceneBatchScratch;
 use crate::renderer_batch_gl::render_scene_batched_scaled;
 use crate::renderer_overlays::draw_loading_screen_overlay;
@@ -35,8 +35,8 @@ pub struct RustiPlayerApp {
     batch_scratch: SceneBatchScratch,
     textures_loaded: bool,
     pub show_all_hitboxes: bool,
-    pub show_hud: bool,
     pub show_perf: bool,
+    pub debug_controls_open: bool,
     pub perf: PerfStats,
     pub maximize_on_start: bool,
     pub vsync: bool,
@@ -55,13 +55,17 @@ impl RustiPlayerApp {
             None => FpsCap::Fixed(engine.target_fps.clamp(10, 240)),
         };
         let vsync = engine.project.settings.vsync;
+        engine.vsync_enabled = vsync;
+        engine.show_hitboxes_runtime = show_all_hitboxes;
         engine.start_green_flag();
+        let show_perf = engine.perf_hud_visible;
+        let show_all_hitboxes = engine.show_hitboxes_runtime;
         let now = Instant::now();
         let next_deadline = match fps_cap {
             FpsCap::Fixed(f) => now + Duration::from_secs_f64(1.0 / (f as f64)),
             FpsCap::Unlimited => now,
         };
-        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), room_bg_cache: crate::room_bg_gl::RoomBgGlCache::new_shared(), scale_cache: StageScaleGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_hud: true, show_perf: false, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
+        Self { engine, textures: HashMap::new(), raw_images: HashMap::new(), gl_cache: SpriteGlCache::new_shared(), surf_cache: SurfaceGlCache::new_shared(), text_cache: TextGlCache::new_shared(), room_bg_cache: crate::room_bg_gl::RoomBgGlCache::new_shared(), scale_cache: StageScaleGlCache::new_shared(), svg_cache: DynamicSvgCache::new(), batch_scratch: SceneBatchScratch::new(), textures_loaded: false, show_all_hitboxes, show_perf, debug_controls_open: true, perf: PerfStats::new(), maximize_on_start: false, vsync, startup_frames: 0, fps_cap, last_frame: now, next_deadline }
     }
 
     fn ensure_textures(&mut self, ctx: &egui::Context) {
@@ -71,7 +75,8 @@ impl RustiPlayerApp {
     fn sync_input(&mut self, ctx: &egui::Context, stage_rect: Rect, base_scale: f32) {
         let hover = ctx.input(|i| i.pointer.hover_pos());
         let c = stage_rect.center();
-        let inv_gui = 1.0 / base_scale.max(0.0001);
+        let z = self.engine.gui_zoom.clamp(0.1, 8.0);
+        let inv_gui = 1.0 / (base_scale * z).max(0.0001);
         let mw = hover.map(|p| self.screen_to_world(p, c, base_scale));
         let mg = hover.map(|p| ((p.x - c.x) * inv_gui, -(p.y - c.y) * inv_gui));
         sync_keyboard_and_mouse(ctx, &mut self.engine, mw, mg);
@@ -115,14 +120,35 @@ impl RustiPlayerApp {
 
     fn apply_hud_action(&mut self, action: HudAction) {
         match action {
-            HudAction::ToggleHitboxes => self.show_all_hitboxes = !self.show_all_hitboxes,
-            HudAction::Restart => { crate::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache); self.engine.reset(); self.engine.start_green_flag(); }
+            HudAction::ToggleHitboxes => {
+                self.show_all_hitboxes = !self.show_all_hitboxes;
+                self.engine.show_hitboxes_runtime = self.show_all_hitboxes;
+            }
+            HudAction::Restart => {
+                crate::room_bg_gl::RoomBgGlCache::request_clear(&self.room_bg_cache);
+                let (keep_perf, keep_hb, keep_vs) = (self.show_perf, self.show_all_hitboxes, self.vsync);
+                self.engine.reset();
+                self.engine.perf_hud_visible = keep_perf;
+                self.engine.show_hitboxes_runtime = keep_hb;
+                self.engine.vsync_enabled = keep_vs;
+                self.engine.start_green_flag();
+                self.show_perf = self.engine.perf_hud_visible;
+                self.show_all_hitboxes = self.engine.show_hitboxes_runtime;
+            }
             HudAction::SetFps(cap) => {
                 self.fps_cap = cap;
-                if let FpsCap::Fixed(f) = cap {
-                    self.engine.target_fps = f;
-                    self.next_deadline = Instant::now() + Duration::from_secs_f64(1.0 / (f as f64));
+                match cap {
+                    FpsCap::Fixed(f) => {
+                        self.engine.target_fps = f;
+                        self.next_deadline = Instant::now() + Duration::from_secs_f64(1.0 / (f as f64));
+                    }
+                    FpsCap::Unlimited => self.engine.target_fps = 0,
                 }
+            }
+            HudAction::ToggleVsync => {
+                self.vsync = !self.vsync;
+                self.engine.vsync_enabled = self.vsync;
+                self.next_deadline = Instant::now();
             }
         }
     }
@@ -150,9 +176,16 @@ impl RustiPlayerApp {
         }
         if let Some(v) = self.engine.pending_vsync.take() {
             self.vsync = v;
+            self.engine.vsync_enabled = v;
+            self.next_deadline = Instant::now();
         }
         if let Some(p) = self.engine.pending_perf_hud.take() {
             self.show_perf = p;
+            self.engine.perf_hud_visible = p;
+        }
+        if let Some(h) = self.engine.pending_show_hitboxes.take() {
+            self.show_all_hitboxes = h;
+            self.engine.show_hitboxes_runtime = h;
         }
         self.ensure_textures(ctx);
         // Upload at most 1 pre-decoded costume image per frame (avoids frame hitches on big rooms).
@@ -170,22 +203,25 @@ impl RustiPlayerApp {
 
         let (mut pending, mut toggle_perf, mut toggle_fs) = (None, false, false);
         let (typing, block_keys) = (self.engine.input.text_input_active, self.engine.input.text_input_block_game_keys);
+        let (debug_keys, debug_mode) = (self.engine.debug_keys_enabled, self.engine.debug_mode);
         ctx.input(|i| {
-            if !typing && i.key_pressed(Key::Escape) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
             if !i.modifiers.ctrl && !i.modifiers.command {
-                if i.key_pressed(Key::F3) { toggle_perf = true; }
-                else if i.key_pressed(Key::F11) { toggle_fs = true; }
+                if i.key_pressed(Key::F11) { toggle_fs = true; }
+                else if debug_keys && i.key_pressed(Key::F3) { toggle_perf = true; }
                 else if !(typing && block_keys) {
-                    if i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
-                    else if i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
-                    else if i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
-                    else if i.key_pressed(Key::Num2) { pending = Some(HudAction::SetFps(FpsCap::Fixed(60))); }
-                    else if i.key_pressed(Key::Num3) { pending = Some(HudAction::SetFps(FpsCap::Fixed(120))); }
-                    else if i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
+                    if debug_keys && i.key_pressed(Key::H) { pending = Some(HudAction::ToggleHitboxes); }
+                    else if debug_mode && i.key_pressed(Key::R) { pending = Some(HudAction::Restart); }
+                    else if debug_mode && i.key_pressed(Key::Num1) { pending = Some(HudAction::SetFps(FpsCap::Fixed(30))); }
+                    else if debug_mode && i.key_pressed(Key::Num2) { pending = Some(HudAction::SetFps(FpsCap::Fixed(60))); }
+                    else if debug_mode && i.key_pressed(Key::Num3) { pending = Some(HudAction::SetFps(FpsCap::Fixed(120))); }
+                    else if debug_mode && i.key_pressed(Key::Num4) { pending = Some(HudAction::SetFps(FpsCap::Unlimited)); }
                 }
             }
         });
-        if toggle_perf { self.show_perf = !self.show_perf; }
+        if toggle_perf {
+            self.show_perf = !self.show_perf;
+            self.engine.perf_hud_visible = self.show_perf;
+        }
         if toggle_fs {
             self.engine.fullscreen_runtime = !self.engine.fullscreen_runtime;
             ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.engine.fullscreen_runtime));
@@ -194,18 +230,13 @@ impl RustiPlayerApp {
         let now = Instant::now();
         let raw_dt = now.duration_since(self.last_frame).as_secs_f32();
         self.last_frame = now;
-        if self.show_hud {
-            if let Some(act) = show_top_hud(ctx, &self.engine, self.show_all_hitboxes, self.fps_cap) { self.apply_hud_action(act); }
-            show_bottom_hud(ctx, &self.engine);
-        }
 
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(Color32::BLACK))
             .show(ctx, |ui| {
                 let avail = ui.available_size();
                 let aspect = self.engine.stage_w / self.engine.stage_h.max(1.0);
-                let margin = if self.show_hud { 12.0 } else { 0.0 };
-                let (aw, ah) = ((avail.x - margin).max(160.0), (avail.y - margin).max(120.0));
+                let (aw, ah) = (avail.x.max(1.0), avail.y.max(1.0));
                 let (view_w, view_h) = if aw / ah > aspect { (ah * aspect, ah) } else { (aw, aw / aspect) };
                 let base_scale = view_w / self.engine.stage_w.max(1.0);
                 let stage_rect = Rect::from_center_size(ui.max_rect().center(), Vec2::new(view_w, view_h));
@@ -220,8 +251,7 @@ impl RustiPlayerApp {
 
                 let render_t0 = Instant::now();
                 let painter = ui.painter_at(stage_rect);
-                let rounding = if self.show_hud { 6.0 } else { 0.0 };
-                painter.rect_filled(stage_rect, rounding, Color32::from_rgb(31, 41, 37));
+                painter.rect_filled(stage_rect, 0.0, Color32::from_rgb(31, 41, 37));
 
                 let (rw, rh) = if self.engine.active_room().is_some() { (self.engine.room_width(), self.engine.room_height()) } else { (self.engine.stage_w, self.engine.stage_h) };
                 let (hw, hh) = (rw * 0.5, rh * 0.5);
@@ -230,7 +260,7 @@ impl RustiPlayerApp {
                 let room_bg = self.engine.active_room().and_then(|r| r.background_color)
                     .map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a))
                     .unwrap_or(Color32::from_rgb(38, 50, 45));
-                if self.engine.active_room().is_some() { painter.rect_filled(stage_rect, rounding, room_bg); }
+                if self.engine.active_room().is_some() { painter.rect_filled(stage_rect, 0.0, room_bg); }
                 self.draw_rotated_quad(
                     &painter,
                     Pos2::new((tl.x + br.x) * 0.5, (tl.y + br.y) * 0.5),
@@ -248,7 +278,7 @@ impl RustiPlayerApp {
                     cam_x: cam.x, cam_y: cam.y, cam_dir_deg: cam.dir, cam_scale: cam.scale,
                     center_x: stage_center.x, center_y: stage_center.y, base_scale,
                 };
-                let gui_view = StageCameraView::neutral_gui(stage_center.x, stage_center.y, base_scale);
+                let gui_view = StageCameraView::neutral_gui_zoomed(stage_center.x, stage_center.y, base_scale, self.engine.gui_zoom);
                 SpriteGlCache::request_delete_atlas(&self.gl_cache, self.engine.atlases.take_pending_gl_free());
                 let assets = SceneRenderAssets {
                     project: &self.engine.project, costume_metrics: &self.engine.costume_metrics,
@@ -283,13 +313,15 @@ impl RustiPlayerApp {
                 if self.engine.loading_screen.overlay_active {
                     draw_loading_screen_overlay(&painter, stage_rect, &self.engine.loading_screen);
                 }
-                if self.show_hud {
-                    painter.rect_stroke(stage_rect, rounding, Stroke::new(2.0_f32, Color32::from_rgb(56, 74, 65)));
-                }
                 let render_ms = render_t0.elapsed().as_secs_f32() * 1000.0;
                 self.perf.set_frame(raw_dt, vm_ms, render_ms, self.engine.pool.items.len(), batch_stats.draw_calls, batch_stats.triangles);
+                self.engine.perf_snapshot = self.perf.snapshot(raw_dt);
             });
-        if self.show_perf { self.perf.show_overlay(ctx); }
+        if self.show_perf {
+            if let Some(act) = show_debug_hud(ctx, &self.perf, &self.engine, self.show_all_hitboxes, self.fps_cap, self.vsync, &mut self.debug_controls_open) {
+                self.apply_hud_action(act);
+            }
+        }
 
         if let FpsCap::Fixed(fps) = self.fps_cap {
             if !self.vsync || fps < 60 {

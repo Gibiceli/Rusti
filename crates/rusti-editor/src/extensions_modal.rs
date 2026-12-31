@@ -37,8 +37,8 @@ pub const EXTENSION_CATALOG: &[ExtensionCatalogItem] = &[
     ExtensionCatalogItem {
         id: "debug_engine",
         name: "Debug / Motor",
-        description: "Ajusta en vivo FPS fijos/ilimitados, pantalla completa, resolución interna (estilo GTA 4), pixel perfect, fuerza de antialiasing, VSync, velocidad del tiempo y perfilador F3.",
-        blocks_count: 13,
+        description: "Controla en vivo FPS, pantalla completa, resolución interna, antialiasing, VSync, tiempo, atajos debug (F3/H), panel F3, hitboxes, colisiones y telemetría (FPS/ms/DC/instancias).",
+        blocks_count: 28,
         platforms: "Win · Linux · macOS · Android",
         accent: Color32::from_rgb(184, 50, 128),
         available: true,

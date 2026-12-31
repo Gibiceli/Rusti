@@ -1,5 +1,5 @@
 use crate::object_io::{read_manifest, write_manifest};
-use crate::project_create::create_new_project_with_settings;
+use crate::project_create::create_new_project_full;
 use crate::unsaved_session::write_untitled_project_in_dir;
 use serde_json::json;
 use std::collections::HashSet;
@@ -18,6 +18,7 @@ pub struct NewProjectSpec {
     pub height: u32,
     pub smooth_textures: bool,
     pub create_initial_object: bool,
+    pub debug_mode: bool,
 }
 
 /// Isolated temporary working folder (`work_dir`) decoupled from the user's real `saved_path`.
@@ -105,13 +106,14 @@ impl WorkSession {
         let work_dir = allocate_work_dir();
         let stage_parent = allocate_work_dir();
         let res: Result<(), String> = (|| {
-            let created = create_new_project_with_settings(
+            let created = create_new_project_full(
                 &stage_parent,
                 &spec.name,
                 spec.width,
                 spec.height,
                 spec.create_initial_object,
                 spec.smooth_textures,
+                spec.debug_mode,
             )?;
             sync_dir_exact(&created, &work_dir)?;
             Ok(())

@@ -26,6 +26,20 @@ impl StageCameraView {
         }
     }
 
+    /// Proyección fija de capa GUI con zoom centrado en `(0, 0)` (sin coste extra de draw calls).
+    pub fn neutral_gui_zoomed(center_x: f32, center_y: f32, base_scale: f32, gui_zoom: f32) -> Self {
+        let z = if gui_zoom.is_finite() { gui_zoom.clamp(0.1, 8.0) } else { 1.0 };
+        Self {
+            cam_x: 0.0,
+            cam_y: 0.0,
+            cam_dir_deg: 0.0,
+            cam_scale: z,
+            center_x,
+            center_y,
+            base_scale,
+        }
+    }
+
     pub fn world_to_screen(&self, wx: f32, wy: f32) -> Pos2 {
         let (dx, dy) = (wx - self.cam_x, wy - self.cam_y);
         let rad = (-self.cam_dir_deg).to_radians();

@@ -2056,14 +2056,46 @@
       "shape": "stack",
       "label": "dibujar rectángulo redondeado en ([X], [Y]) tamaño [W] x [H] radio [RADIUS] grosor [THICKNESS] color [COLOR] relleno [FILLED]",
       "inputs": [
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "W", "kind": "number", "default": "120" },
-        { "name": "H", "kind": "number", "default": "48" },
-        { "name": "RADIUS", "kind": "number", "default": "10" },
-        { "name": "THICKNESS", "kind": "number", "default": "2" },
-        { "name": "COLOR", "kind": "color", "default": "#FFFFFF" },
-        { "name": "FILLED", "kind": "menu", "default": "sí" }
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "120"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "48"
+        },
+        {
+          "name": "RADIUS",
+          "kind": "number",
+          "default": "10"
+        },
+        {
+          "name": "THICKNESS",
+          "kind": "number",
+          "default": "2"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#FFFFFF"
+        },
+        {
+          "name": "FILLED",
+          "kind": "menu",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -2072,7 +2104,11 @@
       "shape": "stack",
       "label": "fijar alineación vertical de texto a [VALIGN]",
       "inputs": [
-        { "name": "VALIGN", "kind": "menu", "default": "arriba" }
+        {
+          "name": "VALIGN",
+          "kind": "menu",
+          "default": "arriba"
+        }
       ]
     },
     {
@@ -2081,10 +2117,26 @@
       "shape": "stack",
       "label": "fijar sombra de texto dx [DX] dy [DY] color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "DX", "kind": "number", "default": "2" },
-        { "name": "DY", "kind": "number", "default": "-2" },
-        { "name": "COLOR", "kind": "color", "default": "#000000" },
-        { "name": "ALPHA", "kind": "number", "default": "60" }
+        {
+          "name": "DX",
+          "kind": "number",
+          "default": "2"
+        },
+        {
+          "name": "DY",
+          "kind": "number",
+          "default": "-2"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#000000"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "60"
+        }
       ]
     },
     {
@@ -2093,9 +2145,21 @@
       "shape": "reporter",
       "label": "alto de texto [TEXT] con ancho máx [MAX_WIDTH] tamaño [SIZE]",
       "inputs": [
-        { "name": "TEXT", "kind": "string", "default": "Hola mundo" },
-        { "name": "MAX_WIDTH", "kind": "number", "default": "120" },
-        { "name": "SIZE", "kind": "number", "default": "16" }
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "Hola mundo"
+        },
+        {
+          "name": "MAX_WIDTH",
+          "kind": "number",
+          "default": "120"
+        },
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "16"
+        }
       ]
     },
     {
@@ -2697,12 +2761,36 @@
       "shape": "boolean",
       "label": "¿punto ([PX], [PY]) dentro de rectángulo ([X], [Y]) tamaño [W] x [H]?",
       "inputs": [
-        { "name": "PX", "kind": "number", "default": "0" },
-        { "name": "PY", "kind": "number", "default": "0" },
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "W", "kind": "number", "default": "120" },
-        { "name": "H", "kind": "number", "default": "48" }
+        {
+          "name": "PX",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "PY",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "120"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "48"
+        }
       ]
     },
     {
@@ -2711,7 +2799,11 @@
       "shape": "stack",
       "label": "activar escritura de teclado texto inicial [TEXT]",
       "inputs": [
-        { "name": "TEXT", "kind": "string", "default": "" }
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -2727,7 +2819,11 @@
       "shape": "stack",
       "label": "fijar texto de escritura a [TEXT]",
       "inputs": [
-        { "name": "TEXT", "kind": "string", "default": "" }
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -2736,7 +2832,11 @@
       "shape": "stack",
       "label": "bloquear teclas de juego al escribir [MODE]",
       "inputs": [
-        { "name": "MODE", "kind": "menu", "default": "sí" }
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -3420,8 +3520,16 @@
       "shape": "reporter",
       "label": "curva ease [CURVE] progreso [T]",
       "inputs": [
-        { "name": "CURVE", "kind": "menu", "default": "quadOut" },
-        { "name": "T", "kind": "number", "default": "0.5" }
+        {
+          "name": "CURVE",
+          "kind": "menu",
+          "default": "quadOut"
+        },
+        {
+          "name": "T",
+          "kind": "number",
+          "default": "0.5"
+        }
       ]
     },
     {
@@ -3430,10 +3538,26 @@
       "shape": "reporter",
       "label": "suavizar de [A] hacia [B] velocidad [SPEED] dt [DT]",
       "inputs": [
-        { "name": "A", "kind": "number", "default": "0" },
-        { "name": "B", "kind": "number", "default": "100" },
-        { "name": "SPEED", "kind": "number", "default": "8" },
-        { "name": "DT", "kind": "number", "default": "0.016" }
+        {
+          "name": "A",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "B",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "SPEED",
+          "kind": "number",
+          "default": "8"
+        },
+        {
+          "name": "DT",
+          "kind": "number",
+          "default": "0.016"
+        }
       ]
     },
     {
@@ -3442,11 +3566,31 @@
       "shape": "reporter",
       "label": "remapear [VAL] de [IN_MIN]..[IN_MAX] a [OUT_MIN]..[OUT_MAX]",
       "inputs": [
-        { "name": "VAL", "kind": "number", "default": "0.5" },
-        { "name": "IN_MIN", "kind": "number", "default": "0" },
-        { "name": "IN_MAX", "kind": "number", "default": "1" },
-        { "name": "OUT_MIN", "kind": "number", "default": "0" },
-        { "name": "OUT_MAX", "kind": "number", "default": "100" }
+        {
+          "name": "VAL",
+          "kind": "number",
+          "default": "0.5"
+        },
+        {
+          "name": "IN_MIN",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "IN_MAX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "OUT_MIN",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "OUT_MAX",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -3455,9 +3599,21 @@
       "shape": "reporter",
       "label": "envolver [VAL] entre [MIN] y [MAX]",
       "inputs": [
-        { "name": "VAL", "kind": "number", "default": "370" },
-        { "name": "MIN", "kind": "number", "default": "0" },
-        { "name": "MAX", "kind": "number", "default": "360" }
+        {
+          "name": "VAL",
+          "kind": "number",
+          "default": "370"
+        },
+        {
+          "name": "MIN",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "MAX",
+          "kind": "number",
+          "default": "360"
+        }
       ]
     },
     {
@@ -4116,6 +4272,26 @@
       "inputs": []
     },
     {
+      "opcode": "camera_set_gui_zoom",
+      "category": "camera",
+      "shape": "stack",
+      "label": "fijar zoom de capa GUI a [ZOOM]",
+      "inputs": [
+        {
+          "name": "ZOOM",
+          "kind": "number",
+          "default": "1"
+        }
+      ]
+    },
+    {
+      "opcode": "camera_get_gui_zoom",
+      "category": "camera",
+      "shape": "reporter",
+      "label": "zoom de capa GUI",
+      "inputs": []
+    },
+    {
       "opcode": "rustiTilemap_setTile",
       "category": "tilemap",
       "shape": "stack",
@@ -4368,9 +4544,21 @@
       "shape": "stack",
       "label": "abrir explorador título [TITLE] tipos [EXTENSIONS] varios [MULTIPLE]",
       "inputs": [
-        { "name": "TITLE", "kind": "string", "default": "Elegir archivo" },
-        { "name": "EXTENSIONS", "kind": "string", "default": "json,txt" },
-        { "name": "MULTIPLE", "kind": "string", "default": "no" }
+        {
+          "name": "TITLE",
+          "kind": "string",
+          "default": "Elegir archivo"
+        },
+        {
+          "name": "EXTENSIONS",
+          "kind": "string",
+          "default": "json,txt"
+        },
+        {
+          "name": "MULTIPLE",
+          "kind": "string",
+          "default": "no"
+        }
       ]
     },
     {
@@ -4380,7 +4568,11 @@
       "shape": "stack",
       "label": "abrir selector de carpeta título [TITLE]",
       "inputs": [
-        { "name": "TITLE", "kind": "string", "default": "Elegir carpeta" }
+        {
+          "name": "TITLE",
+          "kind": "string",
+          "default": "Elegir carpeta"
+        }
       ]
     },
     {
@@ -4390,9 +4582,21 @@
       "shape": "stack",
       "label": "guardar como título [TITLE] nombre [DEFAULT_NAME] tipos [EXTENSIONS]",
       "inputs": [
-        { "name": "TITLE", "kind": "string", "default": "Guardar archivo" },
-        { "name": "DEFAULT_NAME", "kind": "string", "default": "datos.json" },
-        { "name": "EXTENSIONS", "kind": "string", "default": "json,txt" }
+        {
+          "name": "TITLE",
+          "kind": "string",
+          "default": "Guardar archivo"
+        },
+        {
+          "name": "DEFAULT_NAME",
+          "kind": "string",
+          "default": "datos.json"
+        },
+        {
+          "name": "EXTENSIONS",
+          "kind": "string",
+          "default": "json,txt"
+        }
       ]
     },
     {
@@ -4418,7 +4622,11 @@
       "shape": "reporter",
       "label": "ruta elegida nº [INDEX]",
       "inputs": [
-        { "name": "INDEX", "kind": "number", "default": "1" }
+        {
+          "name": "INDEX",
+          "kind": "number",
+          "default": "1"
+        }
       ]
     },
     {
@@ -4428,7 +4636,11 @@
       "shape": "reporter",
       "label": "leer texto de archivo [PATH]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -4438,8 +4650,16 @@
       "shape": "stack",
       "label": "guardar en archivo [PATH] texto [CONTENT]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" },
-        { "name": "CONTENT", "kind": "string", "default": "{}" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "CONTENT",
+          "kind": "string",
+          "default": "{}"
+        }
       ]
     },
     {
@@ -4449,7 +4669,11 @@
       "shape": "boolean",
       "label": "¿existe archivo [PATH]?",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -4459,9 +4683,21 @@
       "shape": "stack",
       "label": "cargar audio externo [KEY] ruta [PATH] modo [MODE]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "mod_inst" },
-        { "name": "PATH", "kind": "string", "default": "mods/song/Inst.ogg" },
-        { "name": "MODE", "kind": "menu", "default": "stream" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "mod_inst"
+        },
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": "mods/song/Inst.ogg"
+        },
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "stream"
+        }
       ]
     },
     {
@@ -4471,7 +4707,11 @@
       "shape": "stack",
       "label": "descargar audio externo [KEY]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "mod_inst" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "mod_inst"
+        }
       ]
     },
     {
@@ -4481,7 +4721,11 @@
       "shape": "stack",
       "label": "fijar FPS límite a [FPS]",
       "inputs": [
-        { "name": "FPS", "kind": "number", "default": "60" }
+        {
+          "name": "FPS",
+          "kind": "number",
+          "default": "60"
+        }
       ]
     },
     {
@@ -4499,7 +4743,11 @@
       "shape": "stack",
       "label": "pantalla completa [ENABLED]",
       "inputs": [
-        { "name": "ENABLED", "kind": "string", "default": "sí" }
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -4517,7 +4765,11 @@
       "shape": "stack",
       "label": "fijar resolución interna [SCALE]",
       "inputs": [
-        { "name": "SCALE", "kind": "number", "default": "0.75" }
+        {
+          "name": "SCALE",
+          "kind": "number",
+          "default": "0.75"
+        }
       ]
     },
     {
@@ -4535,7 +4787,11 @@
       "shape": "stack",
       "label": "fuerza de antialiasing [STRENGTH] %",
       "inputs": [
-        { "name": "STRENGTH", "kind": "number", "default": "100" }
+        {
+          "name": "STRENGTH",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4545,7 +4801,11 @@
       "shape": "stack",
       "label": "pixel perfect [ENABLED]",
       "inputs": [
-        { "name": "ENABLED", "kind": "string", "default": "sí" }
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -4563,7 +4823,11 @@
       "shape": "stack",
       "label": "fijar VSync [ENABLED]",
       "inputs": [
-        { "name": "ENABLED", "kind": "string", "default": "sí" }
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -4573,7 +4837,11 @@
       "shape": "stack",
       "label": "velocidad del tiempo [SCALE]",
       "inputs": [
-        { "name": "SCALE", "kind": "number", "default": "1" }
+        {
+          "name": "SCALE",
+          "kind": "number",
+          "default": "1"
+        }
       ]
     },
     {
@@ -4583,7 +4851,11 @@
       "shape": "stack",
       "label": "mostrar perfilador F3 [ENABLED]",
       "inputs": [
-        { "name": "ENABLED", "kind": "string", "default": "sí" }
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
       ]
     },
     {
@@ -4592,6 +4864,150 @@
       "extension": "debug_engine",
       "shape": "reporter",
       "label": "sistema operativo actual",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_is_vsync",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿VSync activado?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_is_debug_mode",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿modo debug del proyecto activo?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_debug_keys",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "permitir atajos debug (F3/H) [ENABLED]",
+      "inputs": [
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "engine_set_perf_hud",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "mostrar panel debug (F3) [ENABLED]",
+      "inputs": [
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "engine_is_perf_hud",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿panel debug (F3) visible?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_show_hitboxes",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "mostrar hitboxes de colisión [ENABLED]",
+      "inputs": [
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "engine_is_show_hitboxes",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿hitboxes visibles?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_set_collisions_enabled",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "stack",
+      "label": "activar colisiones del motor [ENABLED]",
+      "inputs": [
+        {
+          "name": "ENABLED",
+          "kind": "string",
+          "default": "sí"
+        }
+      ]
+    },
+    {
+      "opcode": "engine_is_collisions_enabled",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "boolean",
+      "label": "¿colisiones del motor activas?",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_real_fps",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "FPS reales actuales",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_frame_ms",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "tiempo de frame (ms)",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_vm_ms",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "tiempo de VM (ms)",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_render_ms",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "tiempo de render GPU (ms)",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_draw_calls",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "draw calls GPU",
+      "inputs": []
+    },
+    {
+      "opcode": "engine_instance_count",
+      "category": "debug_engine",
+      "extension": "debug_engine",
+      "shape": "reporter",
+      "label": "total de instancias activas",
       "inputs": []
     },
     {
@@ -4609,7 +5025,11 @@
       "shape": "stack",
       "label": "añadir recursos de escena [ROOM] a la carga",
       "inputs": [
-        { "name": "ROOM", "kind": "menu", "default": "" }
+        {
+          "name": "ROOM",
+          "kind": "menu",
+          "default": ""
+        }
       ]
     },
     {
@@ -4619,7 +5039,11 @@
       "shape": "stack",
       "label": "añadir archivo [PATH] a la carga",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -4629,7 +5053,11 @@
       "shape": "stack",
       "label": "añadir paso personalizado [LABEL] a la carga",
       "inputs": [
-        { "name": "LABEL", "kind": "string", "default": "generar_mapa" }
+        {
+          "name": "LABEL",
+          "kind": "string",
+          "default": "generar_mapa"
+        }
       ]
     },
     {
@@ -4639,7 +5067,11 @@
       "shape": "stack",
       "label": "completar paso de carga [LABEL]",
       "inputs": [
-        { "name": "LABEL", "kind": "string", "default": "generar_mapa" }
+        {
+          "name": "LABEL",
+          "kind": "string",
+          "default": "generar_mapa"
+        }
       ]
     },
     {
@@ -4697,7 +5129,11 @@
       "shape": "reporter",
       "label": "carga: texto de archivo [PATH]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -4707,8 +5143,16 @@
       "shape": "stack",
       "label": "mostrar pantalla de carga título [TITLE] subtítulo [SUBTITLE]",
       "inputs": [
-        { "name": "TITLE", "kind": "string", "default": "Cargando..." },
-        { "name": "SUBTITLE", "kind": "string", "default": "" }
+        {
+          "name": "TITLE",
+          "kind": "string",
+          "default": "Cargando..."
+        },
+        {
+          "name": "SUBTITLE",
+          "kind": "string",
+          "default": ""
+        }
       ]
     },
     {
@@ -4718,8 +5162,16 @@
       "shape": "stack",
       "label": "progreso de carga [PERCENT] % texto [LABEL]",
       "inputs": [
-        { "name": "PERCENT", "kind": "number", "default": "50" },
-        { "name": "LABEL", "kind": "string", "default": "Cargando recursos..." }
+        {
+          "name": "PERCENT",
+          "kind": "number",
+          "default": "50"
+        },
+        {
+          "name": "LABEL",
+          "kind": "string",
+          "default": "Cargando recursos..."
+        }
       ]
     },
     {
@@ -4729,8 +5181,16 @@
       "shape": "stack",
       "label": "estilo carga fondo [BG_COLOR] barra [BAR_COLOR]",
       "inputs": [
-        { "name": "BG_COLOR", "kind": "color", "default": "#101418" },
-        { "name": "BAR_COLOR", "kind": "color", "default": "#4C97FF" }
+        {
+          "name": "BG_COLOR",
+          "kind": "color",
+          "default": "#101418"
+        },
+        {
+          "name": "BAR_COLOR",
+          "kind": "color",
+          "default": "#4C97FF"
+        }
       ]
     },
     {
@@ -4748,7 +5208,11 @@
       "shape": "stack",
       "label": "precargar e ir a escena [ROOM]",
       "inputs": [
-        { "name": "ROOM", "kind": "menu", "default": "" }
+        {
+          "name": "ROOM",
+          "kind": "menu",
+          "default": ""
+        }
       ]
     },
     {
@@ -4766,13 +5230,41 @@
       "shape": "stack",
       "label": "dibujar línea vectorial de ([X1], [Y1]) a ([X2], [Y2]) grosor [THICKNESS] color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "X1", "kind": "number", "default": "-50" },
-        { "name": "Y1", "kind": "number", "default": "0" },
-        { "name": "X2", "kind": "number", "default": "50" },
-        { "name": "Y2", "kind": "number", "default": "0" },
-        { "name": "THICKNESS", "kind": "number", "default": "4" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "-50"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "50"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "THICKNESS",
+          "kind": "number",
+          "default": "4"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4782,14 +5274,46 @@
       "shape": "stack",
       "label": "dibujar triángulo ([X1], [Y1]) ([X2], [Y2]) ([X3], [Y3]) color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "X1", "kind": "number", "default": "0" },
-        { "name": "Y1", "kind": "number", "default": "40" },
-        { "name": "X2", "kind": "number", "default": "-40" },
-        { "name": "Y2", "kind": "number", "default": "-25" },
-        { "name": "X3", "kind": "number", "default": "40" },
-        { "name": "Y3", "kind": "number", "default": "-25" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "-40"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "-25"
+        },
+        {
+          "name": "X3",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "Y3",
+          "kind": "number",
+          "default": "-25"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4799,16 +5323,56 @@
       "shape": "stack",
       "label": "dibujar cuadrilátero ([X1], [Y1]) ([X2], [Y2]) ([X3], [Y3]) ([X4], [Y4]) color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "X1", "kind": "number", "default": "-40" },
-        { "name": "Y1", "kind": "number", "default": "30" },
-        { "name": "X2", "kind": "number", "default": "40" },
-        { "name": "Y2", "kind": "number", "default": "20" },
-        { "name": "X3", "kind": "number", "default": "30" },
-        { "name": "Y3", "kind": "number", "default": "-30" },
-        { "name": "X4", "kind": "number", "default": "-35" },
-        { "name": "Y4", "kind": "number", "default": "-20" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "-40"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "30"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "20"
+        },
+        {
+          "name": "X3",
+          "kind": "number",
+          "default": "30"
+        },
+        {
+          "name": "Y3",
+          "kind": "number",
+          "default": "-30"
+        },
+        {
+          "name": "X4",
+          "kind": "number",
+          "default": "-35"
+        },
+        {
+          "name": "Y4",
+          "kind": "number",
+          "default": "-20"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4818,15 +5382,51 @@
       "shape": "stack",
       "label": "dibujar curva Bézier de ([X1], [Y1]) control ([CX], [CY]) a ([X2], [Y2]) grosor [THICKNESS] color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "X1", "kind": "number", "default": "-60" },
-        { "name": "Y1", "kind": "number", "default": "0" },
-        { "name": "CX", "kind": "number", "default": "0" },
-        { "name": "CY", "kind": "number", "default": "60" },
-        { "name": "X2", "kind": "number", "default": "60" },
-        { "name": "Y2", "kind": "number", "default": "0" },
-        { "name": "THICKNESS", "kind": "number", "default": "4" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "X1",
+          "kind": "number",
+          "default": "-60"
+        },
+        {
+          "name": "Y1",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "CX",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "CY",
+          "kind": "number",
+          "default": "60"
+        },
+        {
+          "name": "X2",
+          "kind": "number",
+          "default": "60"
+        },
+        {
+          "name": "Y2",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "THICKNESS",
+          "kind": "number",
+          "default": "4"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4836,14 +5436,46 @@
       "shape": "stack",
       "label": "dibujar arco/anillo en ([X], [Y]) radio [RADIUS] grosor [THICKNESS] de [START_DEG]° a [END_DEG]° color [COLOR] opacidad [ALPHA]",
       "inputs": [
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "RADIUS", "kind": "number", "default": "40" },
-        { "name": "THICKNESS", "kind": "number", "default": "6" },
-        { "name": "START_DEG", "kind": "number", "default": "0" },
-        { "name": "END_DEG", "kind": "number", "default": "270" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "RADIUS",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "THICKNESS",
+          "kind": "number",
+          "default": "6"
+        },
+        {
+          "name": "START_DEG",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "END_DEG",
+          "kind": "number",
+          "default": "270"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4853,14 +5485,46 @@
       "shape": "stack",
       "label": "dibujar polígono en ([X], [Y]) radio [RADIUS] lados [SIDES] rotación [ROT] color [COLOR] opacidad [ALPHA] relleno [MODE]",
       "inputs": [
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "RADIUS", "kind": "number", "default": "40" },
-        { "name": "SIDES", "kind": "number", "default": "6" },
-        { "name": "ROT", "kind": "number", "default": "0" },
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" },
-        { "name": "ALPHA", "kind": "number", "default": "100" },
-        { "name": "MODE", "kind": "menu", "default": "relleno" }
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "RADIUS",
+          "kind": "number",
+          "default": "40"
+        },
+        {
+          "name": "SIDES",
+          "kind": "number",
+          "default": "6"
+        },
+        {
+          "name": "ROT",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "MODE",
+          "kind": "menu",
+          "default": "relleno"
+        }
       ]
     },
     {
@@ -4894,7 +5558,11 @@
       "shape": "stack",
       "label": "fijar color de lápiz a [COLOR]",
       "inputs": [
-        { "name": "COLOR", "kind": "color", "default": "#0FBD8C" }
+        {
+          "name": "COLOR",
+          "kind": "color",
+          "default": "#0FBD8C"
+        }
       ]
     },
     {
@@ -4904,7 +5572,11 @@
       "shape": "stack",
       "label": "fijar grosor de lápiz a [SIZE]",
       "inputs": [
-        { "name": "SIZE", "kind": "number", "default": "4" }
+        {
+          "name": "SIZE",
+          "kind": "number",
+          "default": "4"
+        }
       ]
     },
     {
@@ -4914,7 +5586,11 @@
       "shape": "stack",
       "label": "fijar opacidad de lápiz a [ALPHA]",
       "inputs": [
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -4932,7 +5608,11 @@
       "shape": "stack",
       "label": "fijar profundidad (depth) de capa del lápiz a [DEPTH]",
       "inputs": [
-        { "name": "DEPTH", "kind": "number", "default": "-10" }
+        {
+          "name": "DEPTH",
+          "kind": "number",
+          "default": "-10"
+        }
       ]
     },
     {
@@ -4942,8 +5622,16 @@
       "shape": "stack",
       "label": "cargar JSON [ID] desde texto [TEXT]",
       "inputs": [
-        { "name": "ID", "kind": "string", "default": "chart" },
-        { "name": "TEXT", "kind": "string", "default": "{}" }
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        },
+        {
+          "name": "TEXT",
+          "kind": "string",
+          "default": "{}"
+        }
       ]
     },
     {
@@ -4953,7 +5641,11 @@
       "shape": "stack",
       "label": "liberar JSON [ID]",
       "inputs": [
-        { "name": "ID", "kind": "string", "default": "chart" }
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        }
       ]
     },
     {
@@ -4963,8 +5655,16 @@
       "shape": "reporter",
       "label": "obtener ruta [PATH] de JSON [ID]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "notes.normal.0.t" },
-        { "name": "ID", "kind": "string", "default": "chart" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": "notes.normal.0.t"
+        },
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        }
       ]
     },
     {
@@ -4974,8 +5674,16 @@
       "shape": "reporter",
       "label": "longitud en ruta [PATH] de JSON [ID]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" },
-        { "name": "ID", "kind": "string", "default": "chart" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        }
       ]
     },
     {
@@ -4985,8 +5693,16 @@
       "shape": "boolean",
       "label": "¿existe ruta [PATH] en JSON [ID]?",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "notes.normal" },
-        { "name": "ID", "kind": "string", "default": "chart" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": "notes.normal"
+        },
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        }
       ]
     },
     {
@@ -4996,9 +5712,21 @@
       "shape": "reporter",
       "label": "claves en ruta [PATH] de JSON [ID] separadas por [SEP]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "" },
-        { "name": "ID", "kind": "string", "default": "chart" },
-        { "name": "SEP", "kind": "string", "default": "," }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": ""
+        },
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        },
+        {
+          "name": "SEP",
+          "kind": "string",
+          "default": ","
+        }
       ]
     },
     {
@@ -5008,9 +5736,21 @@
       "shape": "stack",
       "label": "fijar ruta [PATH] en JSON [ID] a [VALUE]",
       "inputs": [
-        { "name": "PATH", "kind": "string", "default": "scrollSpeed.normal" },
-        { "name": "ID", "kind": "string", "default": "chart" },
-        { "name": "VALUE", "kind": "string", "default": "2.8" }
+        {
+          "name": "PATH",
+          "kind": "string",
+          "default": "scrollSpeed.normal"
+        },
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        },
+        {
+          "name": "VALUE",
+          "kind": "string",
+          "default": "2.8"
+        }
       ]
     },
     {
@@ -5020,7 +5760,11 @@
       "shape": "reporter",
       "label": "JSON [ID] como texto",
       "inputs": [
-        { "name": "ID", "kind": "string", "default": "chart" }
+        {
+          "name": "ID",
+          "kind": "string",
+          "default": "chart"
+        }
       ]
     },
     {
@@ -5030,9 +5774,21 @@
       "shape": "stack",
       "label": "cargar atlas XML [KEY] imagen [PNG_PATH] xml [XML_PATH]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" },
-        { "name": "PNG_PATH", "kind": "string", "default": "mods/bf.png" },
-        { "name": "XML_PATH", "kind": "string", "default": "mods/bf.xml" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        },
+        {
+          "name": "PNG_PATH",
+          "kind": "string",
+          "default": "mods/bf.png"
+        },
+        {
+          "name": "XML_PATH",
+          "kind": "string",
+          "default": "mods/bf.xml"
+        }
       ]
     },
     {
@@ -5042,8 +5798,16 @@
       "shape": "stack",
       "label": "cargar sprite RML externo [KEY] ruta [RML_PATH]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "mod_char" },
-        { "name": "RML_PATH", "kind": "string", "default": "mods/char/sprite.rml" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "mod_char"
+        },
+        {
+          "name": "RML_PATH",
+          "kind": "string",
+          "default": "mods/char/sprite.rml"
+        }
       ]
     },
     {
@@ -5053,8 +5817,16 @@
       "shape": "stack",
       "label": "cargar imagen externa [KEY] ruta [PNG_PATH]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bg" },
-        { "name": "PNG_PATH", "kind": "string", "default": "mods/bg.png" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bg"
+        },
+        {
+          "name": "PNG_PATH",
+          "kind": "string",
+          "default": "mods/bg.png"
+        }
       ]
     },
     {
@@ -5064,17 +5836,61 @@
       "shape": "stack",
       "label": "dibujar atlas [KEY] anim [PREFIX] frame [FRAME] en ([X], [Y]) escala ([SX], [SY]) rot [ROT] pivote ([PX], [PY]) opacidad [ALPHA]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" },
-        { "name": "PREFIX", "kind": "string", "default": "idle" },
-        { "name": "FRAME", "kind": "number", "default": "0" },
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "SX", "kind": "number", "default": "1" },
-        { "name": "SY", "kind": "number", "default": "1" },
-        { "name": "ROT", "kind": "number", "default": "0" },
-        { "name": "PX", "kind": "number", "default": "0.5" },
-        { "name": "PY", "kind": "number", "default": "0.5" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        },
+        {
+          "name": "PREFIX",
+          "kind": "string",
+          "default": "idle"
+        },
+        {
+          "name": "FRAME",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "SX",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "SY",
+          "kind": "number",
+          "default": "1"
+        },
+        {
+          "name": "ROT",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "PX",
+          "kind": "number",
+          "default": "0.5"
+        },
+        {
+          "name": "PY",
+          "kind": "number",
+          "default": "0.5"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -5084,16 +5900,56 @@
       "shape": "stack",
       "label": "dibujar parte de atlas [KEY] anim [PREFIX] frame [FRAME] en ([X], [Y]) tamaño [W] x [H] recorte Y [TOP_PCT] a [BOT_PCT] opacidad [ALPHA]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" },
-        { "name": "PREFIX", "kind": "string", "default": "idle" },
-        { "name": "FRAME", "kind": "number", "default": "0" },
-        { "name": "X", "kind": "number", "default": "0" },
-        { "name": "Y", "kind": "number", "default": "0" },
-        { "name": "W", "kind": "number", "default": "64" },
-        { "name": "H", "kind": "number", "default": "64" },
-        { "name": "TOP_PCT", "kind": "number", "default": "0" },
-        { "name": "BOT_PCT", "kind": "number", "default": "100" },
-        { "name": "ALPHA", "kind": "number", "default": "100" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        },
+        {
+          "name": "PREFIX",
+          "kind": "string",
+          "default": "idle"
+        },
+        {
+          "name": "FRAME",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "X",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "Y",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "W",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "H",
+          "kind": "number",
+          "default": "64"
+        },
+        {
+          "name": "TOP_PCT",
+          "kind": "number",
+          "default": "0"
+        },
+        {
+          "name": "BOT_PCT",
+          "kind": "number",
+          "default": "100"
+        },
+        {
+          "name": "ALPHA",
+          "kind": "number",
+          "default": "100"
+        }
       ]
     },
     {
@@ -5103,8 +5959,16 @@
       "shape": "reporter",
       "label": "frames de atlas [KEY] anim [PREFIX]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" },
-        { "name": "PREFIX", "kind": "string", "default": "idle" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        },
+        {
+          "name": "PREFIX",
+          "kind": "string",
+          "default": "idle"
+        }
       ]
     },
     {
@@ -5114,8 +5978,16 @@
       "shape": "reporter",
       "label": "animaciones de atlas [KEY] separadas por [SEP]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" },
-        { "name": "SEP", "kind": "string", "default": "," }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        },
+        {
+          "name": "SEP",
+          "kind": "string",
+          "default": ","
+        }
       ]
     },
     {
@@ -5125,7 +5997,11 @@
       "shape": "boolean",
       "label": "¿atlas externo [KEY] cargado?",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        }
       ]
     },
     {
@@ -5135,7 +6011,11 @@
       "shape": "stack",
       "label": "descargar atlas externo [KEY]",
       "inputs": [
-        { "name": "KEY", "kind": "string", "default": "bf" }
+        {
+          "name": "KEY",
+          "kind": "string",
+          "default": "bf"
+        }
       ]
     }
   ]

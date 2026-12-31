@@ -122,17 +122,19 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
 - `antialiasingStrength`: `0.0..=1.0` (default `1.0`) — controla la **fuerza de suavizado/antialiasing** al escalar (mezcla interpolada / umbral de suavizado en el blit final de `renderScale` y en texturas).
 - `fullscreen`: `bool` (default `false`)
 
-### Bloques sencillos de `debug_engine` (11 bloques)
-- `engine_set_fps(FPS)` — Cambia los FPS fijos en vivo (`0` = ilimitado).
-- `engine_get_fps()` *(reportero)* — FPS reales medidos.
-- `engine_set_fullscreen(ENABLED)` — Activa o desactiva pantalla completa.
-- `engine_is_fullscreen()` *(booleano)* — Consulta estado de pantalla completa.
-- `engine_set_render_scale(SCALE)` — Ajusta resolución interna (`0.25` a `1.0`, estilo GTA 4).
-- `engine_get_render_scale()` *(reportero)* — Escala interna actual.
-- `engine_set_aa_strength(STRENGTH)` — Ajusta fuerza de antialiasing/suavizado (`0`–`100%`).
-- `engine_set_vsync(ENABLED)` — Activa/desactiva VSync en vivo.
-- `engine_set_time_scale(SCALE)` — Velocidad global del juego (`0` = pausa, `0.5` = cámara lenta, `1` = normal, `2` = doble).
-- `engine_toggle_perf_hud(ENABLED)` — Muestra/oculta el perfilador `F3`.
+### Bloques sencillos de `debug_engine` (28 bloques en `v0.4.10`)
+- `engine_set_fps(FPS)` / `engine_get_fps()` — FPS límite (`0` = ilimitado) y FPS medidos.
+- `engine_set_fullscreen(ENABLED)` / `engine_is_fullscreen()` — Pantalla completa.
+- `engine_set_render_scale(SCALE)` / `engine_get_render_scale()` — Resolución interna (`0.25`–`1.0`, estilo GTA 4).
+- `engine_set_aa_strength(STRENGTH)` / `engine_set_pixel_perfect(ENABLED)` / `engine_is_pixel_perfect()` — Antialiasing y Pixel Perfect.
+- `engine_set_vsync(ENABLED)` / `engine_is_vsync()` — VSync y estado real (`settings.vsync` aplicado en `NativeOptions` al arrancar).
+- `engine_set_time_scale(SCALE)` — Velocidad global (`0` = pausa, `0.5` = lenta, `1` = normal).
+- `engine_is_debug_mode()` *(booleano)* — Consulta `settings.debugMode` del proyecto.
+- `engine_set_debug_keys(ENABLED)` — Permite a un juego exportado habilitar o deshabilitar `F3`/`H`.
+- `engine_set_perf_hud(ENABLED)` / `engine_toggle_perf_hud(ENABLED)` / `engine_is_perf_hud()` — Visibilidad del panel flotante minimalista `F3`.
+- `engine_set_show_hitboxes(ENABLED)` / `engine_is_show_hitboxes()` — Overlay de hitboxes de colisión.
+- `engine_set_collisions_enabled(ENABLED)` / `engine_is_collisions_enabled()` — Activa/desactiva colisiones físicas/sólidos (modo noclip/debug).
+- `engine_real_fps()`, `engine_frame_ms()`, `engine_vm_ms()`, `engine_render_ms()`, `engine_draw_calls()`, `engine_instance_count()` — Telemetría real en vivo desde `PerfStats`.
 - `engine_os_name()` *(reportero)* — `"windows"`, `"linux"`, `"macos"`, `"android"` o `"other"`.
 
 ---
@@ -155,6 +157,7 @@ Inspirada en las opciones gráficas de juegos PC (ej. **bajar la resolución int
   - **`sys_files` ampliada a 11 bloques:** añade `sound_load_external` (`stream`/`sfx`, rutas relativas o absolutas para `mods/`) y `sound_unload_external`, 100% compatibles con los bloques de ritmo `v0.4.7k` y limpiados en `reset()`.
   - **`json_data` (`JSON / Datos`, `#D97706` / `#B45309`, 8 bloques activables desde `+`):** `json_parse`, `json_free`, `json_get`, `json_len`, `json_has`, `json_keys`, `json_set`, `json_stringify`. Almacena `serde_json::Value` en memoria (`json_docs`, limpiado en `reset()`) para evitar re-parsear por frame.
   - **`atlas_xml` (`Atlas XML / Sprites`, `#0EA5E9` / `#0284C7`, 9 bloques activables desde `+`):** `atlas_load`, `atlas_load_rml`, `atlas_load_image`, `atlas_draw`, `atlas_draw_part`, `atlas_frame_count`, `atlas_anim_names`, `atlas_is_loaded`, `atlas_unload`. Usa `BatchTextureKey::ExternalAtlas(String)` (1 textura GPU = 1 Draw Call), soporte `rotated`/`frameX`/`frameY`/`frameWidth`/`frameHeight`, intercalado por `depth` en Mundo/Rooms/Draw GUI/Surfaces y liberación VRAM en `atlas_unload`/`reset()`.
+- **Extensión `debug_engine` ampliada (`v0.4.10` — 28 bloques):** añade `engine_is_vsync`, `engine_is_debug_mode`, `engine_set_debug_keys`, `engine_set_perf_hud`, `engine_is_perf_hud`, `engine_set_show_hitboxes`, `engine_is_show_hitboxes`, `engine_set_collisions_enabled`, `engine_is_collisions_enabled` y 6 reporteros de telemetría (`engine_real_fps`, `engine_frame_ms`, `engine_vm_ms`, `engine_render_ms`, `engine_draw_calls`, `engine_instance_count`).
 - **Fase 2 (próxima):**
   - Extensión `screen_fx` (`theshovelcanvaseffects` en shader post-FX OpenGL `glow`).
   - Extensión `tween` (`jgTween`).

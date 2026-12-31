@@ -129,6 +129,9 @@ impl RustiEditorApp {
         self.viewport.engine.render_scale = settings.render_scale;
         self.viewport.engine.antialiasing_strength = settings.antialiasing_strength;
         self.viewport.engine.fullscreen_runtime = settings.fullscreen;
+        self.viewport.engine.vsync_enabled = settings.vsync;
+        self.viewport.engine.debug_mode = settings.debug_mode;
+        self.viewport.engine.debug_keys_enabled = settings.debug_mode;
         self.viewport.set_smooth_textures(ctx, smooth);
         self.tree_thumbs.clear();
         self.sprite_studio.tex_cache.clear();

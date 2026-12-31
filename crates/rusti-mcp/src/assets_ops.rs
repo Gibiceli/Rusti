@@ -32,7 +32,7 @@ pub fn update_project_settings(root: &Path, args: &Value) -> Result<Value, Strin
                     let n = v.as_u64().ok_or("targetFps debe ser entero")?.clamp(1, 300);
                     tm.insert(k.clone(), json!(n));
                 }
-                "smoothTextures" | "vsync" => {
+                "smoothTextures" | "vsync" | "fullscreen" | "debugMode" => {
                     let b = v.as_bool().ok_or_else(|| format!("{} debe ser booleano", k))?;
                     tm.insert(k.clone(), json!(b));
                 }

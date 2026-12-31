@@ -28,6 +28,8 @@ pub struct ProjectSettings {
     pub antialiasing_strength: f32,
     #[serde(default)]
     pub fullscreen: bool,
+    #[serde(rename = "debugMode", default)]
+    pub debug_mode: bool,
 }
 
 fn default_one_f32() -> f32 {
@@ -69,6 +71,7 @@ impl Default for ProjectSettings {
             render_scale: 1.0,
             antialiasing_strength: 1.0,
             fullscreen: false,
+            debug_mode: false,
         }
     }
 }

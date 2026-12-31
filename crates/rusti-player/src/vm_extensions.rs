@@ -92,16 +92,32 @@ impl RustiEngine {
             "engine_set_vsync" => {
                 let raw = self.eval_value_input(inst_id, inputs, "ENABLED");
                 let on = crate::vm_visuals::parse_antialiasing_flag(&raw, false);
+                self.vsync_enabled = on;
                 self.pending_vsync = Some(on);
             }
             "engine_set_time_scale" => {
                 let sc = self.eval_num_input(inst_id, inputs, "SCALE", 1.0);
                 self.time_scale = if sc.is_finite() { sc.clamp(0.0, 8.0) } else { 1.0 };
             }
-            "engine_toggle_perf_hud" => {
+            "engine_toggle_perf_hud" | "engine_set_perf_hud" => {
                 let raw = self.eval_value_input(inst_id, inputs, "ENABLED");
                 let on = crate::vm_visuals::parse_antialiasing_flag(&raw, true);
+                self.perf_hud_visible = on;
                 self.pending_perf_hud = Some(on);
+            }
+            "engine_set_debug_keys" => {
+                let raw = self.eval_value_input(inst_id, inputs, "ENABLED");
+                self.debug_keys_enabled = crate::vm_visuals::parse_antialiasing_flag(&raw, false);
+            }
+            "engine_set_show_hitboxes" => {
+                let raw = self.eval_value_input(inst_id, inputs, "ENABLED");
+                let on = crate::vm_visuals::parse_antialiasing_flag(&raw, true);
+                self.show_hitboxes_runtime = on;
+                self.pending_show_hitboxes = Some(on);
+            }
+            "engine_set_collisions_enabled" => {
+                let raw = self.eval_value_input(inst_id, inputs, "ENABLED");
+                self.collisions_enabled = crate::vm_visuals::parse_antialiasing_flag(&raw, true);
             }
 
             // === loading_screen ===
@@ -191,6 +207,17 @@ impl RustiEngine {
             "engine_is_fullscreen" => Some(json!(self.fullscreen_runtime)),
             "engine_get_render_scale" => Some(json!(self.render_scale)),
             "engine_is_pixel_perfect" => Some(json!(!self.smooth_textures_runtime)),
+            "engine_is_vsync" => Some(json!(self.vsync_enabled)),
+            "engine_is_debug_mode" => Some(json!(self.debug_mode)),
+            "engine_is_perf_hud" => Some(json!(self.perf_hud_visible)),
+            "engine_is_show_hitboxes" => Some(json!(self.show_hitboxes_runtime)),
+            "engine_is_collisions_enabled" => Some(json!(self.collisions_enabled)),
+            "engine_real_fps" => Some(json!(if self.perf_snapshot.fps.is_finite() && self.perf_snapshot.fps >= 0.0 { self.perf_snapshot.fps } else { 0.0 })),
+            "engine_frame_ms" => Some(json!(if self.perf_snapshot.frame_ms.is_finite() && self.perf_snapshot.frame_ms >= 0.0 { self.perf_snapshot.frame_ms } else { 0.0 })),
+            "engine_vm_ms" => Some(json!(if self.perf_snapshot.vm_ms.is_finite() && self.perf_snapshot.vm_ms >= 0.0 { self.perf_snapshot.vm_ms } else { 0.0 })),
+            "engine_render_ms" => Some(json!(if self.perf_snapshot.render_ms.is_finite() && self.perf_snapshot.render_ms >= 0.0 { self.perf_snapshot.render_ms } else { 0.0 })),
+            "engine_draw_calls" => Some(json!(self.perf_snapshot.draw_calls)),
+            "engine_instance_count" => Some(json!(if self.perf_snapshot.instances > 0 { self.perf_snapshot.instances } else { self.pool.items.len() })),
             "engine_os_name" => Some(json!(current_os_name())),
 
             // === loading_screen ===

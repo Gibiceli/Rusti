@@ -112,14 +112,26 @@ fn main() -> eframe::Result<()> {
             engine.project.name
         )
     };
+    let (sw, sh) = (
+        engine.project.settings.stage_width.max(1) as f32,
+        engine.project.settings.stage_height.max(1) as f32,
+    );
+    let fit_scale = if sw <= 640.0 && sh <= 480.0 {
+        (960.0 / sw).min(720.0 / sh).max(1.0)
+    } else {
+        (1280.0 / sw).min(720.0 / sh).min(1.0)
+    };
+    let init_w = (sw * fit_scale).round().max(320.0);
+    let init_h = (sh * fit_scale).round().max(240.0);
+
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         persist_window: false,
         vsync,
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(&title)
-            .with_inner_size([1024.0, 700.0])
-            .with_min_inner_size([640.0, 480.0])
+            .with_inner_size([init_w, init_h])
+            .with_min_inner_size([320.0, 240.0])
             .with_resizable(true)
             .with_maximize_button(true)
             .with_minimize_button(true)
@@ -133,9 +145,7 @@ fn main() -> eframe::Result<()> {
         Box::new(move |_cc| {
             let mut app = RustiPlayerApp::new(engine, fps, show_hitboxes);
             app.vsync = vsync;
-            if standalone {
-                app.show_hud = false;
-            }
+            app.engine.vsync_enabled = vsync;
             app.maximize_on_start = maximize;
             Ok(Box::new(app))
         }),

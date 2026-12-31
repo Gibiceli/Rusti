@@ -15,10 +15,7 @@ fn temp_dir(tag: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("rusti_mcp_{}_{}", tag, stamp))
 }
 
-fn write_test_png(path: &Path) {
-    let img = RgbaImage::from_pixel(16, 16, image::Rgba([255, 64, 180, 255]));
-    img.save_with_format(path, ImageFormat::Png).unwrap();
-}
+fn write_test_png(path: &Path) { RgbaImage::from_pixel(16, 16, image::Rgba([255, 64, 180, 255])).save_with_format(path, ImageFormat::Png).unwrap(); }
 
 fn write_test_wav(path: &Path) {
     let sr = 22_050u32;
@@ -327,6 +324,25 @@ fn mcp_validates_all_v049_opcodes_and_comments() {
     }).to_string()).unwrap();
     let val = handle_folder_tool("validate_project", &json!({}), &tmp).unwrap();
     assert_eq!(val["valid"], true, "issues: {:?}", val["issues"]);
+    let _ = fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn mcp_validates_v0410_debug_engine_gui_zoom_and_debug_mode() {
+    let tmp = temp_dir("v0410_mcp");
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(tmp.join("objects/Cam")).unwrap();
+    fs::write(tmp.join("project.rusti.json"), json!({ "format": "rusti-project", "name": "V0410Mcp", "objectsOrder": ["Cam"], "extensions": ["debug_engine"] }).to_string()).unwrap();
+    let upd = handle_folder_tool("update_project_settings", &json!({ "settings": { "stageWidth": 1280, "stageHeight": 720, "vsync": true, "debugMode": true } }), &tmp).unwrap();
+    assert_eq!(upd["manifest"]["settings"]["debugMode"], true);
+    let cat = crate::catalog_validate::CatalogIndex::global();
+    for op in [
+        "camera_set_gui_zoom", "camera_get_gui_zoom", "engine_is_vsync", "engine_is_debug_mode",
+        "engine_set_debug_keys", "engine_set_perf_hud", "engine_is_perf_hud", "engine_set_show_hitboxes",
+        "engine_is_show_hitboxes", "engine_set_collisions_enabled", "engine_is_collisions_enabled",
+        "engine_real_fps", "engine_frame_ms", "engine_vm_ms", "engine_render_ms", "engine_draw_calls", "engine_instance_count",
+    ] { assert!(cat.get(op).is_some(), "falta opcode {}", op); }
+    assert_eq!(handle_folder_tool("get_blocks_catalog", &json!({ "category": "debug_engine" }), &tmp).unwrap()["blocks"].as_array().unwrap().len(), 28);
     let _ = fs::remove_dir_all(&tmp);
 }
 
