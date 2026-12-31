@@ -74,7 +74,7 @@ pub fn write_untitled_project_in_dir(dir: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     fs::write(dir.join("objects/Stage/blocks.json"), "{}\n").map_err(|e| e.to_string())?;
     let manifest = json!({
-        "format": "rusti-project", "formatVersion": 1, "name": "Sin título",
+        "format": "rusti-project", "formatVersion": 1, "rustiVersion": rusti_player::RUSTI_VERSION, "name": "Sin título",
         "extensions": [], "foldersOrder": [], "monitors": [], "objectsOrder": ["Stage"],
         "sounds": [],
         "settings": { "fpsMode": "delta_time", "targetFps": 60, "stageWidth": w, "stageHeight": h }

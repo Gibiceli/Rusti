@@ -107,7 +107,7 @@ pub fn create_new_project_full(
         objects_order.push("Jugador".to_string());
     }
     let manifest = json!({
-        "format": "rusti-project", "formatVersion": 1, "name": display_name,
+        "format": "rusti-project", "formatVersion": 1, "rustiVersion": rusti_player::RUSTI_VERSION, "name": display_name,
         "meta": { "agent": "Rusti", "semver": "3.0.0", "vm": "0.2.0" },
         "extensions": [], "foldersOrder": [], "monitors": [], "objectsOrder": objects_order,
         "settings": {

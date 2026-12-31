@@ -1,3 +1,4 @@
+pub mod block_anim;
 pub mod bubble;
 pub mod canvas;
 pub mod canvas_drag;

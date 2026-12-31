@@ -136,6 +136,7 @@ impl WorkSession {
         self.saved_path.is_none()
     }
 
+    #[allow(dead_code)]
     pub fn reload_from_saved(&self) -> Result<(), String> {
         let Some(ref saved) = self.saved_path else { return Ok(()) };
         sync_dir_exact(saved, &self.work_dir)

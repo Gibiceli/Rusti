@@ -1,7 +1,7 @@
-mod custom_blocks_io; mod edit_menu; mod editor_icons; mod editor_sync; mod events_io; mod export_targets; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
+mod autosave; mod custom_blocks_io; mod edit_menu; mod editor_icons; mod editor_prefs; mod editor_sync; mod events_io; mod export_targets; mod export_template; mod exporter; mod exporter_fs; mod extensions_modal; mod external_player;
 mod folder_io; mod font_io; mod font_modal; mod font_panel; mod history; mod history_sync; mod hitbox_editor; mod hitbox_editor_geom; mod hitbox_presets; mod inspector; mod mcp_sync;
 mod node_views; mod nodes_io; mod object_io; mod object_modals; mod object_nodes;
-mod object_tree; mod project_create; mod project_dirty; mod project_io; mod project_modals;
+mod object_tree; mod project_compat; mod project_create; mod project_dirty; mod project_io; mod project_loader; mod project_modals; mod project_modals_extra;
 mod room_app_bridge; mod room_canvas; mod room_canvas_draw; mod room_canvas_input; mod room_editor; mod room_inspector; mod room_inspector_items; mod room_io; mod room_layers_panel; mod room_modal; mod room_panel; mod room_render_ui;
 mod tilemap_bridge; mod tilemap_canvas; mod tilemap_io; mod tilemap_modal; mod tilemap_ops; mod tilemap_palette;
 mod sound_async; mod sound_convert; mod sound_editor; mod sound_io; mod sound_panel; mod sound_tree;
@@ -9,7 +9,7 @@ mod session_actions; mod rml_atlas_tools; mod sprite_rml_io; mod sprite_studio; 
 mod img_editor; mod img_editor_io; mod img_editor_modals; mod img_editor_pixel; mod img_editor_pixel_ui; mod img_editor_svg; mod img_editor_svg_panels; mod img_editor_svg_render;
 mod theme; mod tree_dnd; mod tree_preview; mod tree_thumbs; mod unsaved_session; mod variables_io; mod viewport; mod work_session;
 #[cfg(test)] mod sound_tests;
-#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests; #[cfg(test)] mod v047_editor_tests; #[cfg(test)] mod v049d_editor_tests;
+#[cfg(test)] mod v043_editor_tests; #[cfg(test)] mod v044_editor_tests; #[cfg(test)] mod v046_editor_tests; #[cfg(test)] mod v047_editor_tests; #[cfg(test)] mod v049d_editor_tests; #[cfg(test)] mod v0410h_editor_tests;
 
 use eframe::egui;
 use history::{HistoryManager, InspectorSnapshot};
@@ -52,6 +52,11 @@ pub(crate) struct RustiEditorApp {
     pub new_project_modal: project_modals::NewProjectModal,
     pub project_modal: project_modals::ProjectSettingsModal,
     pub extensions_modal: extensions_modal::ExtensionsModalState,
+    pub prefs: editor_prefs::EditorPrefs, pub autosave: autosave::AutoSaveState,
+    pub project_loader: project_loader::ProjectLoaderState,
+    pub recent_modal: project_modals_extra::RecentProjectsModal,
+    pub old_version_modal: project_modals_extra::OldVersionModal,
+    pub autosave_modal: project_modals_extra::AutoSaveSettingsModal,
     pub tree_thumbs: tree_thumbs::TreeThumbnailCache,
     pub windowed: bool, pub startup_frames: u8, pub status: String,
 }
@@ -75,6 +80,15 @@ impl RustiEditorApp {
         sound_editor.reset_project(&project_path, &viewport.engine.project.sounds);
         let mut mcp_sync = mcp_sync::McpSyncState::default();
         mcp_sync.reset_from_saved(work_session.saved_path.as_deref());
+        let mut prefs = editor_prefs::load_prefs();
+        if let Some(ref sp) = work_session.saved_path {
+            let (nm, ver) = project_compat::read_project_manifest_info(sp);
+            prefs.record_recent(sp, &nm, ver.as_deref().unwrap_or("legacy"));
+            let _ = editor_prefs::save_prefs(&prefs);
+        }
+        let mut autosave = autosave::AutoSaveState::default();
+        let eff_as = prefs.effective_autosave_dir(work_session.saved_path.as_deref(), &viewport.engine.project.name);
+        autosave.refresh_count(&eff_as);
         let mut app = Self {
             project_path, work_session,
             dirty_state: ProjectDirtyState::default(), pending_leave: None, allow_close: false,
@@ -90,7 +104,12 @@ impl RustiEditorApp {
             scroll_to_hitbox: false, object_tree, theme, last_sig,
             last_poll: Instant::now(), mcp_sync, external_player: None, external_build_rx: None, exporter: exporter::ExportState::default(),
             new_project_modal: project_modals::NewProjectModal::default(), project_modal: project_modals::ProjectSettingsModal::default(),
-            extensions_modal: extensions_modal::ExtensionsModalState::default(), tree_thumbs: tree_thumbs::TreeThumbnailCache::default(),
+            extensions_modal: extensions_modal::ExtensionsModalState::default(),
+            prefs, autosave, project_loader: project_loader::ProjectLoaderState::default(),
+            recent_modal: project_modals_extra::RecentProjectsModal::default(),
+            old_version_modal: project_modals_extra::OldVersionModal::default(),
+            autosave_modal: project_modals_extra::AutoSaveSettingsModal::default(),
+            tree_thumbs: tree_thumbs::TreeThumbnailCache::default(),
             windowed, startup_frames: 0, status,
         };
         app.refresh_fonts_cache();
@@ -187,6 +206,7 @@ impl RustiEditorApp {
 impl Drop for RustiEditorApp {
     fn drop(&mut self) {
         self.sound_editor.stop_preview(); stop_external_player(&mut self.external_player);
+        self.mcp_sync.clear_backup();
         self.dirty_state.clear_and_cleanup(); self.work_session.cleanup();
     }
 }
@@ -201,12 +221,14 @@ impl eframe::App for RustiEditorApp {
             }
             self.startup_frames += 1;
         }
-        self.poll_mcp_live_reload(); self.poll_external_player(ctx); self.poll_global_sound_import(ctx);
+        self.poll_mcp_live_reload(ctx); self.poll_autosave(); self.poll_loader(ctx);
+        self.poll_external_player(ctx); self.poll_global_sound_import(ctx);
         self.sync_window_title_if_changed(ctx);
         if let Some(msg) = self.exporter.poll(ctx) { self.status = msg; }
         self.intercept_close_request(ctx);
         let leave_open = self.pending_leave.is_some();
-        if !leave_open {
+        if !leave_open && !self.project_loader.active {
+            self.poll_extra_modals(ctx);
             self.exporter.show_modal(ctx, &self.project_path);
             if let Some(spec) = self.new_project_modal.show(ctx) { self.request_leave_action(ctx, unsaved_session::PendingLeaveAction::NewProject(spec)); }
             if let Some(settings) = self.project_modal.show(ctx, &self.project_path) {
@@ -219,7 +241,7 @@ impl eframe::App for RustiEditorApp {
             if ctx.input(|i| i.key_pressed(egui::Key::F5)) { self.flush_active_draw_and_reload(Some(ctx)); self.launch_external(false); }
             if !self.handle_draw_shortcuts_if_active(ctx) { self.poll_edit_shortcuts(ctx); }
         }
-        ctx.request_repaint_after(Duration::from_millis(600));
+        ctx.request_repaint_after(Duration::from_millis(250));
 
         self.show_top_bar(ctx);
         self.show_mcp_conflict_banner(ctx);
@@ -273,13 +295,24 @@ impl eframe::App for RustiEditorApp {
         self.show_tilemap_modals_if_pending(ctx);
         self.show_font_import_modal_if_open(ctx);
         self.show_unsaved_leave_modal_if_pending(ctx);
+        self.project_loader.show_overlay(ctx);
     }
 }
 
 fn main() -> eframe::Result<()> {
     let (cli_path, windowed) = parse_args();
+    let mut deferred_old: Option<project_modals_extra::PendingOldVersion> = None;
     let ws = match cli_path {
-        Some(p) => work_session::WorkSession::open_saved(&p).expect("abrir proyecto en sesión temporal"),
+        Some(ref p) => {
+            let check = project_compat::inspect_project_version(p, RUSTI_EDITOR_VERSION);
+            if !matches!(check, project_compat::VersionCheck::Current) {
+                let (name, _) = project_compat::read_project_manifest_info(p);
+                deferred_old = Some(project_modals_extra::PendingOldVersion { path: p.clone(), name, check });
+                work_session::WorkSession::new_untitled().expect("sesión temporal")
+            } else {
+                work_session::WorkSession::open_saved(p).expect("abrir proyecto en sesión temporal")
+            }
+        }
         None => work_session::WorkSession::new_untitled().expect("sesión temporal"),
     };
     let init_title = if ws.is_unsaved_location() { format!("Rusti — Sin título {} (OpenGL Glow)", RUSTI_EDITOR_VERSION) } else { format!("Rusti — Editor Nativo {} (OpenGL Glow)", RUSTI_EDITOR_VERSION) };
@@ -295,5 +328,9 @@ fn main() -> eframe::Result<()> {
             .with_active(true),
         ..Default::default()
     };
-    eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| Ok(Box::new(RustiEditorApp::new(cc, ws, windowed)))))
+    eframe::run_native("Rusti Native Editor", options, Box::new(move |cc| {
+        let mut app = RustiEditorApp::new(cc, ws, windowed);
+        if let Some(old) = deferred_old { app.old_version_modal.pending = Some(old); }
+        Ok(Box::new(app))
+    }))
 }

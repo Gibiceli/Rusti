@@ -67,6 +67,7 @@ pub struct BlocksCanvas {
     pub comment_ui: crate::comments::CommentUiState,
     pub is_panning: bool,
     pub last_canvas_rect: Rect,
+    pub live_anim: crate::block_anim::BlockAnimState,
 }
 
 impl Default for BlocksCanvas {
@@ -86,7 +87,7 @@ impl Default for BlocksCanvas {
             is_stage_context: false, variables_ui: VariablesUiState::default(), events_ui: EventsUiState::default(),
             custom_blocks_ui: CustomBlocksUiState::default(), dragging_var_name: None,
             layout_cache: LayoutCache::default(), collapse_hits: Vec::new(),
-            quick_add: QuickAddState::default(), comments: HashMap::new(), comment_ui: crate::comments::CommentUiState::default(), is_panning: false, last_canvas_rect: Rect::NOTHING,
+            quick_add: QuickAddState::default(), comments: HashMap::new(), comment_ui: crate::comments::CommentUiState::default(), is_panning: false, last_canvas_rect: Rect::NOTHING, live_anim: crate::block_anim::BlockAnimState::default(),
         }
     }
 }
@@ -289,12 +290,23 @@ impl BlocksCanvas {
                 painter.text(rect.center(), Align2::CENTER_CENTER, "Arrastra un bloque o pulsa Tab / Ctrl+Espacio (Quick Add)", FontId::proportional(13.0), ui.visuals().weak_text_color());
                 self.layout_cache.last_culled_stacks = 0;
             } else {
+                let anim_now = ui.ctx().input(|i| i.time);
+                self.live_anim.prune(anim_now);
+                let anim_active = self.live_anim.is_active(anim_now);
+                if anim_active { ui.ctx().request_repaint(); }
+                self.live_anim.record_world_positions(&layouts_by_stack, offset, self.zoom);
                 let drag_id = self.active_drag.as_ref().map(|d| d.root_id.clone());
                 let mut culled = 0usize;
                 for (idx, (id, layouts)) in layouts_by_stack.iter().enumerate() {
                     if drag_id.as_deref() == Some(id.as_str()) { continue; }
                     if !layout_cache::is_stack_visible(stack_bounds[idx], rect) { culled += 1; continue; }
-                    canvas_paint::paint_layouts(&painter, rect, catalog, blocks, layouts, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, &mut self.collapse_hits);
+                    if anim_active {
+                        let moved = crate::block_anim::offset_layouts(layouts, &self.live_anim, anim_now, self.zoom);
+                        canvas_paint::paint_layouts(&painter, rect, catalog, blocks, &moved, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, &mut self.collapse_hits);
+                        crate::block_anim::paint_active_glows(&painter, &moved, &self.live_anim, anim_now, self.zoom);
+                    } else {
+                        canvas_paint::paint_layouts(&painter, rect, catalog, blocks, layouts, self.zoom, &mut self.inline_inputs.hits, &mut self.exprs, &mut self.collapse_hits);
+                    }
                 }
                 self.layout_cache.last_culled_stacks = culled;
 

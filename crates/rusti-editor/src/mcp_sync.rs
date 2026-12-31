@@ -1,18 +1,13 @@
-//! Per-file MCP live-sync engine that updates open projects safely even with unsaved edits.
-//!
-//! - When no files are dirty, reloads the whole project immediately.
-//! - When other files are dirty, auto-syncs non-conflicting MCP files straight into `work_dir`
-//!   and refreshes memory WITHOUT touching the user's unsaved changes.
-//! - When the exact same file has both unsaved local edits and external MCP changes, shows a
-//!   non-blocking top banner with `[Aplicar versión MCP]` and `[Mantener míos]`.
+//! Live project folder watcher that hot-reloads external edits (e.g. MCP/AI) with animated blocks
+//! and displays a top banner with `[Guardar cambios]` / `[Descartar cambios]` + rollback backup.
 
 use crate::project_dirty::ProjectDirtyState;
-use crate::project_io::compute_folder_signature;
+use crate::work_session::{allocate_work_dir, sync_dir_exact};
 use crate::RustiEditorApp;
-use eframe::egui::{self, Color32, RichText, Rounding, Stroke};
+use eframe::egui::{self, Color32, RichText, Rounding, Stroke, Vec2};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 pub type FileSnapshot = HashMap<String, (u64, u128)>;
@@ -20,16 +15,30 @@ pub type FileSnapshot = HashMap<String, (u64, u128)>;
 #[derive(Default)]
 pub struct McpSyncState {
     pub saved_snapshot: FileSnapshot,
+    pub external_changed_files: Vec<String>,
     pub pending_conflicts: Vec<String>,
+    pub pre_external_backup: Option<PathBuf>,
     pub last_reported_title: String,
     pub initialized: bool,
 }
 
 impl McpSyncState {
     pub fn reset_from_saved(&mut self, saved_dir: Option<&Path>) {
+        self.clear_backup();
         self.saved_snapshot = saved_dir.map(snapshot_folder_files).unwrap_or_default();
+        self.external_changed_files.clear();
         self.pending_conflicts.clear();
         self.initialized = true;
+    }
+
+    pub fn clear_backup(&mut self) {
+        if let Some(dir) = self.pre_external_backup.take() {
+            let _ = fs::remove_dir_all(dir);
+        }
+    }
+
+    pub fn has_external_banner(&self) -> bool {
+        !self.external_changed_files.is_empty() || !self.pending_conflicts.is_empty()
     }
 }
 
@@ -45,93 +54,64 @@ fn collect_dir_files(base: &Path, dir: &Path, out: &mut FileSnapshot) {
         let p = entry.path();
         if p.is_dir() {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if !name.starts_with('.') {
-                collect_dir_files(base, &p, out);
-            }
+            if !name.starts_with('.') { collect_dir_files(base, &p, out); }
         } else if p.is_file() {
             if let Ok(rel) = p.strip_prefix(base) {
-                let key = rel.to_string_lossy().replace('\\', "/");
-                if let Some(sig) = file_sig(&p) {
-                    out.insert(key, sig);
-                }
+                if let Some(sig) = file_sig(&p) { out.insert(rel.to_string_lossy().replace('\\', "/"), sig); }
             }
         }
     }
 }
 
-/// Snapshots all project-relevant files inside `folder` keyed by normalized relative path.
 pub fn snapshot_folder_files(folder: &Path) -> FileSnapshot {
     let mut out = FileSnapshot::new();
     let manifest = folder.join("project.rusti.json");
-    if let Some(sig) = file_sig(&manifest) {
-        out.insert("project.rusti.json".to_string(), sig);
-    }
+    if let Some(sig) = file_sig(&manifest) { out.insert("project.rusti.json".to_string(), sig); }
     for sub in ["rooms", "tilemaps", "fonts", "sounds", "backgrounds", "objects"] {
         let d = folder.join(sub);
-        if d.is_dir() {
-            collect_dir_files(folder, &d, &mut out);
-        }
+        if d.is_dir() { collect_dir_files(folder, &d, &mut out); }
     }
     out
 }
 
-/// Returns sorted normalized relative paths that were added, modified, or removed between `prev` and `next`.
 pub fn diff_snapshots(prev: &FileSnapshot, next: &FileSnapshot) -> Vec<String> {
     let mut changed = HashSet::new();
-    for (k, v) in next {
-        if prev.get(k) != Some(v) {
-            changed.insert(k.clone());
-        }
-    }
-    for k in prev.keys() {
-        if !next.contains_key(k) {
-            changed.insert(k.clone());
-        }
-    }
+    for (k, v) in next { if prev.get(k) != Some(v) { changed.insert(k.clone()); } }
+    for k in prev.keys() { if !next.contains_key(k) { changed.insert(k.clone()); } }
     let mut out: Vec<String> = changed.into_iter().collect();
     out.sort();
     out
 }
 
-/// Returns `true` if `rel` corresponds to a file with unsaved in-memory edits in the editor.
 pub fn is_rel_dirty(rel: &str, dirty: &ProjectDirtyState) -> bool {
     let lower = rel.replace('\\', "/").to_ascii_lowercase();
-    if lower == "project.rusti.json" {
-        return dirty.dirty_settings.is_some();
-    }
+    if lower == "project.rusti.json" { return dirty.dirty_settings.is_some() || dirty.dirty_extensions.is_some(); }
     if let Some(rest) = lower.strip_prefix("rooms/") {
         let stem = rest.strip_suffix(".room.json").unwrap_or(rest);
         return dirty.dirty_rooms.iter().any(|r| r.eq_ignore_ascii_case(stem));
     }
-    if let Some(rest) = lower.strip_prefix("objects/") {
-        if let Some((obj_part, file_part)) = rest.split_once('/') {
-            if dirty.dirty_objects.iter().any(|o| o.eq_ignore_ascii_case(obj_part)) {
-                if matches!(file_part, "object.json" | "sprite.rml") {
-                    return true;
-                }
-            }
-            if dirty.dirty_scripts.keys().any(|(o, f)| {
-                o.eq_ignore_ascii_case(obj_part) && f.replace('\\', "/").eq_ignore_ascii_case(file_part)
-            }) {
-                return true;
-            }
-        }
+    if let Some((obj_part, file_part)) = lower.strip_prefix("objects/").and_then(|r| r.split_once('/')) {
+        if dirty.dirty_objects.iter().any(|o| o.eq_ignore_ascii_case(obj_part)) && matches!(file_part, "object.json" | "sprite.rml") { return true; }
+        if dirty.dirty_scripts.keys().any(|(o, f)| o.eq_ignore_ascii_case(obj_part) && f.replace('\\', "/").eq_ignore_ascii_case(file_part)) { return true; }
     }
     false
 }
 
-fn copy_or_remove_rel(saved_dir: &Path, work_dir: &Path, rel: &str) -> Result<(), String> {
-    let src = saved_dir.join(rel);
-    let dst = work_dir.join(rel);
+fn copy_or_remove_rel(src_root: &Path, dst_root: &Path, rel: &str) -> Result<(), String> {
+    let (src, dst) = (src_root.join(rel), dst_root.join(rel));
     if src.is_file() {
-        if let Some(parent) = dst.parent() {
-            fs::create_dir_all(parent).map_err(|e| format!("Error creando '{}': {}", parent.display(), e))?;
-        }
+        if let Some(parent) = dst.parent() { fs::create_dir_all(parent).map_err(|e| format!("Error creando '{}': {}", parent.display(), e))?; }
         fs::copy(&src, &dst).map_err(|e| format!("Error sincronizando '{}': {}", rel, e))?;
     } else if dst.is_file() {
         let _ = fs::remove_file(&dst);
     }
     Ok(())
+}
+
+fn record_unique(list: &mut Vec<String>, items: &[String]) {
+    for it in items {
+        if !list.iter().any(|x| x.eq_ignore_ascii_case(it)) { list.push(it.clone()); }
+    }
 }
 
 impl RustiEditorApp {
@@ -143,147 +123,163 @@ impl RustiEditorApp {
         }
     }
 
-    pub(crate) fn poll_mcp_live_reload(&mut self) {
-        if self.viewport.playing || self.last_poll.elapsed() < Duration::from_millis(1000) {
-            return;
-        }
+    pub(crate) fn poll_mcp_live_reload(&mut self, ctx: &egui::Context) {
+        if self.viewport.playing || self.project_loader.active || self.last_poll.elapsed() < Duration::from_millis(300) { return; }
         self.last_poll = Instant::now();
         let Some(saved_dir) = self.work_session.saved_path.clone() else { return };
-        if !self.mcp_sync.initialized {
-            self.mcp_sync.reset_from_saved(Some(&saved_dir));
-            return;
-        }
-        let sig = compute_folder_signature(&saved_dir);
-        if sig == self.last_sig {
-            return;
-        }
+        if !self.mcp_sync.initialized { self.mcp_sync.reset_from_saved(Some(&saved_dir)); return; }
         let cur_snap = snapshot_folder_files(&saved_dir);
         let changed = diff_snapshots(&self.mcp_sync.saved_snapshot, &cur_snap);
-        self.last_sig = sig;
-        self.mcp_sync.saved_snapshot = cur_snap;
-        if changed.is_empty() {
-            return;
-        }
+        if changed.is_empty() { return; }
 
-        if !self.dirty_state.dirty {
-            match self.work_session.reload_from_saved() {
-                Ok(()) => {
-                    let p = self.project_path.clone();
-                    self.load_folder(p, "Sincronizado en vivo (MCP)");
-                }
-                Err(e) => self.status = format!("MCP sync aviso: {}", e),
+        // Capture a one-time pre-external-change rollback snapshot of current `work_dir`.
+        if self.mcp_sync.pre_external_backup.is_none() {
+            let _ = self.flush_memory_to_work_dir();
+            let bdir = allocate_work_dir();
+            if sync_dir_exact(&self.work_session.work_dir, &bdir).is_ok() {
+                self.mcp_sync.pre_external_backup = Some(bdir);
             }
-            return;
         }
 
         let (mut safe, mut conflicts) = (Vec::new(), Vec::new());
-        for rel in changed {
-            if is_rel_dirty(&rel, &self.dirty_state) {
-                conflicts.push(rel);
-            } else {
-                safe.push(rel);
-            }
+        for rel in &changed {
+            if self.dirty_state.dirty && is_rel_dirty(rel, &self.dirty_state) { conflicts.push(rel.clone()); }
+            else { safe.push(rel.clone()); }
         }
+
         if !safe.is_empty() {
-            let mut errs = Vec::new();
+            let mut failed = false;
             for rel in &safe {
-                if let Err(e) = copy_or_remove_rel(&saved_dir, &self.work_session.work_dir, rel) {
-                    errs.push(e);
-                }
+                if copy_or_remove_rel(&saved_dir, &self.work_session.work_dir, rel).is_err() { failed = true; }
             }
-            if errs.is_empty() {
-                self.reload_preserving_dirty(&safe);
-                self.status = format!("MCP sincronizado ({} archivo/s) sin perder tus cambios", safe.len());
-            } else {
-                self.status = format!("MCP sync aviso: {}", errs[0]);
+            if failed || rusti_player::RustiProject::load_from_folder(&self.work_session.work_dir).is_err() {
+                // Likely mid-write by external tool; retry on the next 300ms poll.
+                return;
             }
+            self.reload_preserving_dirty(&safe, ctx.input(|i| i.time));
+            ctx.request_repaint();
+            record_unique(&mut self.mcp_sync.external_changed_files, &safe);
+            self.status = format!("Cambios en vivo detectados ({} archivo/s)", safe.len());
         }
-        for c in conflicts {
-            if !self.mcp_sync.pending_conflicts.contains(&c) {
-                self.mcp_sync.pending_conflicts.push(c);
-            }
-        }
+        record_unique(&mut self.mcp_sync.pending_conflicts, &conflicts);
+        self.mcp_sync.saved_snapshot = cur_snap;
     }
 
-    fn reload_preserving_dirty(&mut self, safe_rels: &[String]) {
+    fn reload_preserving_dirty(&mut self, safe_rels: &[String], anim_now: f64) {
         let work_dir = self.work_session.work_dir.clone();
         let Ok(mut proj) = rusti_player::RustiProject::load_from_folder(&work_dir) else { return };
-        // Re-apply in-memory dirty rooms/objects/settings/scripts over the reloaded project.
         for rname in &self.dirty_state.dirty_rooms {
             if let Some(mem_r) = self.viewport.engine.project.rooms.iter().find(|r| r.name.eq_ignore_ascii_case(rname)) {
-                if let Some(dst_r) = proj.rooms.iter_mut().find(|r| r.name.eq_ignore_ascii_case(rname)) {
-                    *dst_r = mem_r.clone();
-                }
+                if let Some(dst_r) = proj.rooms.iter_mut().find(|r| r.name.eq_ignore_ascii_case(rname)) { *dst_r = mem_r.clone(); }
             }
         }
         for oname in &self.dirty_state.dirty_objects {
             if let Some(mem_o) = self.viewport.engine.project.objects.iter().find(|o| &o.name == oname) {
-                if let Some(dst_o) = proj.objects.iter_mut().find(|o| &o.name == oname) {
-                    *dst_o = mem_o.clone();
-                }
+                if let Some(dst_o) = proj.objects.iter_mut().find(|o| &o.name == oname) { *dst_o = mem_o.clone(); }
             }
         }
-        if let Some(ref settings) = self.dirty_state.dirty_settings {
-            proj.settings = settings.clone();
-        }
-        if let Some(ref exts) = self.dirty_state.dirty_extensions {
-            proj.extensions = exts.clone();
-        }
+        if let Some(ref settings) = self.dirty_state.dirty_settings { proj.settings = settings.clone(); }
+        if let Some(ref exts) = self.dirty_state.dirty_extensions { proj.extensions = exts.clone(); }
         self.blocks_canvas.active_extensions = proj.extensions.clone();
         let prev_name = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
         self.selected_idx = prev_name.and_then(|n| proj.objects.iter().position(|o| o.name == n)).unwrap_or(0);
         self.viewport.reload_project(proj);
+        self.sound_editor.reset_project(&work_dir, &self.viewport.engine.project.sounds);
         self.refresh_fonts_cache();
-        // Refresh active script if its file was updated externally (and isn't dirty).
+        self.object_tree.folders_order = crate::folder_io::load_folders_order(&work_dir);
+
+        // Refresh active script live while preserving pan/zoom and animating moved/new blocks!
         let cur_obj = self.viewport.engine.project.objects.get(self.selected_idx).map(|o| o.name.clone());
         let active_rel = self.active_script_file.clone();
         if let (Some(obj), Some(rel)) = (cur_obj, active_rel) {
             let full_rel = format!("objects/{}/{}", obj, rel).replace('\\', "/");
-            if safe_rels.iter().any(|s| s.eq_ignore_ascii_case(&full_rel)) {
-                self.sync_active_script(false);
+            if safe_rels.iter().any(|s| s.eq_ignore_ascii_case(&full_rel) || s.eq_ignore_ascii_case("*")) {
+                self.reload_active_script_animated(&obj, &rel, anim_now);
             }
         }
     }
 
+    fn reload_active_script_animated(&mut self, obj_name: &str, rel: &str, anim_now: f64) {
+        let old_blocks = self.active_script_blocks.clone();
+        let old_pos = self.blocks_canvas.live_anim.last_world_positions.clone();
+        let (blks, pos, cmts) = crate::nodes_io::load_script_full(&self.project_path, obj_name, rel).unwrap_or_default();
+        self.active_script_blocks = blks;
+        self.blocks_canvas.dropped_positions = pos;
+        self.blocks_canvas.comments = cmts;
+        self.blocks_canvas.layout_cache.invalidate();
+        self.blocks_canvas.layout_cache.ensure(
+            &self.active_script_blocks, &self.blocks_canvas.dropped_positions, &self.blocks_canvas.z_order,
+            None, self.blocks_canvas.zoom, &self.catalog,
+        );
+        let (stacks, _) = self.blocks_canvas.layout_cache.screen_stacks(Vec2::ZERO);
+        self.blocks_canvas.live_anim.record_world_positions(&stacks, Vec2::ZERO, self.blocks_canvas.zoom);
+        let new_pos = self.blocks_canvas.live_anim.last_world_positions.clone();
+        self.blocks_canvas.live_anim.record_transition(&old_pos, &old_blocks, &new_pos, &self.active_script_blocks, anim_now);
+    }
+
     pub(crate) fn show_mcp_conflict_banner(&mut self, ctx: &egui::Context) {
-        if self.mcp_sync.pending_conflicts.is_empty() {
-            return;
-        }
-        let list_preview = if self.mcp_sync.pending_conflicts.len() <= 2 {
-            self.mcp_sync.pending_conflicts.join(", ")
-        } else {
-            format!("{} (+{} más)", self.mcp_sync.pending_conflicts[0], self.mcp_sync.pending_conflicts.len() - 1)
-        };
-        let mut apply_mcp = false;
-        let mut keep_mine = false;
+        if !self.mcp_sync.has_external_banner() { return; }
+        let total = self.mcp_sync.external_changed_files.len() + self.mcp_sync.pending_conflicts.len();
+        let preview_src = if !self.mcp_sync.pending_conflicts.is_empty() { &self.mcp_sync.pending_conflicts } else { &self.mcp_sync.external_changed_files };
+        let preview = if preview_src.len() <= 2 { preview_src.join(", ") } else { format!("{} (+{} más)", preview_src[0], preview_src.len() - 1) };
+        let has_conflicts = !self.mcp_sync.pending_conflicts.is_empty();
+        let (mut do_save, mut do_discard, mut do_apply_conflicts) = (false, false, false);
+
         egui::TopBottomPanel::top("rusti_mcp_conflict_bar")
-            .exact_height(32.0)
-            .frame(egui::Frame::none().fill(Color32::from_rgb(66, 52, 22)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(245, 190, 75))).inner_margin(egui::Margin::symmetric(10.0, 4.0)))
+            .exact_height(36.0)
+            .frame(egui::Frame::none().fill(Color32::from_rgb(38, 52, 74)).stroke(Stroke::new(1.0_f32, Color32::from_rgb(96, 165, 250))).inner_margin(egui::Margin::symmetric(12.0, 5.0)))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.label(RichText::new(format!("[MCP] Cambios externos en conflicto: {}", list_preview)).small().color(Color32::from_rgb(255, 232, 168)));
+                    let msg = format!("Se detectaron cambios dentro de la carpeta del proyecto ({} archivo/s): {}", total, preview);
+                    ui.label(RichText::new(msg).small().strong().color(Color32::from_rgb(219, 234, 254)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(RichText::new("Mantener míos").small()).rounding(Rounding::same(4.0))).clicked() {
-                            keep_mine = true;
+                        if ui.add(egui::Button::new(RichText::new("Descartar los cambios").small().color(Color32::from_rgb(254, 202, 202))).fill(Color32::from_rgb(127, 45, 45)).rounding(Rounding::same(4.0))).clicked() {
+                            do_discard = true;
                         }
-                        if ui.add(egui::Button::new(RichText::new("Aplicar versión MCP").small().color(Color32::WHITE)).fill(Color32::from_rgb(59, 130, 246)).rounding(Rounding::same(4.0))).clicked() {
-                            apply_mcp = true;
+                        if ui.add(egui::Button::new(RichText::new("Guardar los cambios").small().strong().color(Color32::WHITE)).fill(Color32::from_rgb(34, 139, 94)).rounding(Rounding::same(4.0))).clicked() {
+                            do_save = true;
+                        }
+                        if has_conflicts && ui.add(egui::Button::new(RichText::new("Aplicar conflictos").small().color(Color32::WHITE)).fill(Color32::from_rgb(59, 130, 246)).rounding(Rounding::same(4.0))).clicked() {
+                            do_apply_conflicts = true;
                         }
                     });
                 });
             });
-        if keep_mine {
-            self.mcp_sync.pending_conflicts.clear();
-            self.status = "Cambios locales conservados".into();
-        } else if apply_mcp {
+
+        if do_save {
+            if self.dirty_state.dirty {
+                if !self.save_project_interactive(ctx) { return; }
+            }
+            if let Some(ref s) = self.work_session.saved_path {
+                let _ = crate::project_compat::stamp_rusti_version_in_manifest(s, crate::RUSTI_EDITOR_VERSION);
+                self.last_sig = crate::project_io::compute_folder_signature(s);
+            }
+            self.reload_mcp_baseline_after_save();
+            self.status = "Cambios externos guardados y aceptados".into();
+        } else if do_discard {
+            let Some(saved_dir) = self.work_session.saved_path.clone() else { return };
+            if let Some(backup_dir) = self.mcp_sync.pre_external_backup.take() {
+                if sync_dir_exact(&backup_dir, &self.work_session.work_dir).is_ok() {
+                    let _ = sync_dir_exact(&backup_dir, &saved_dir);
+                    self.dirty_state.clear_and_cleanup();
+                    self.reload_preserving_dirty(&["*".to_string()], ctx.input(|i| i.time));
+                    self.last_sig = crate::project_io::compute_folder_signature(&saved_dir);
+                    ctx.request_repaint();
+                    self.status = "Cambios externos descartados; proyecto restaurado".into();
+                } else {
+                    self.status = "No se pudo restaurar el respaldo temporal".into();
+                }
+                let _ = fs::remove_dir_all(backup_dir);
+            }
+            self.mcp_sync.reset_from_saved(Some(&saved_dir));
+        } else if do_apply_conflicts {
             let Some(saved_dir) = self.work_session.saved_path.clone() else { return };
             let conflicts = std::mem::take(&mut self.mcp_sync.pending_conflicts);
             let mut applied = Vec::new();
             for rel in conflicts {
                 if copy_or_remove_rel(&saved_dir, &self.work_session.work_dir, &rel).is_ok() {
-                    // Drop dirty flag for the accepted file so reload picks it up cleanly.
                     let lower = rel.replace('\\', "/").to_ascii_lowercase();
-                    if lower == "project.rusti.json" { self.dirty_state.dirty_settings = None; }
+                    if lower == "project.rusti.json" { self.dirty_state.dirty_settings = None; self.dirty_state.dirty_extensions = None; }
                     else if let Some(rest) = lower.strip_prefix("rooms/") {
                         let stem = rest.strip_suffix(".room.json").unwrap_or(rest);
                         self.dirty_state.dirty_rooms.retain(|r| !r.eq_ignore_ascii_case(stem));
@@ -294,12 +290,10 @@ impl RustiEditorApp {
                     applied.push(rel);
                 }
             }
-            self.reload_preserving_dirty(&applied);
-            self.dirty_state.dirty = !self.dirty_state.dirty_objects.is_empty()
-                || !self.dirty_state.dirty_scripts.is_empty()
-                || !self.dirty_state.dirty_rooms.is_empty()
-                || self.dirty_state.dirty_settings.is_some();
-            self.status = format!("Versión MCP aplicada ({} archivo/s)", applied.len());
+            self.reload_preserving_dirty(&applied, ctx.input(|i| i.time));
+            record_unique(&mut self.mcp_sync.external_changed_files, &applied);
+            self.dirty_state.dirty = !self.dirty_state.dirty_objects.is_empty() || !self.dirty_state.dirty_scripts.is_empty() || !self.dirty_state.dirty_rooms.is_empty() || self.dirty_state.dirty_settings.is_some() || self.dirty_state.dirty_extensions.is_some();
+            ctx.request_repaint();
         }
     }
 
@@ -331,4 +325,3 @@ mod tests {
         assert!(!is_rel_dirty("objects/enemy/object.json", &dirty));
     }
 }
-

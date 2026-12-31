@@ -1,4 +1,4 @@
-use crate::project_io::{compute_folder_signature, pick_rusti_folder};
+use crate::project_io::compute_folder_signature;
 use crate::theme::{apply_theme, ACCENT_PLAY, ACCENT_SAGE, ACCENT_STOP};
 use crate::unsaved_session::{show_unsaved_leave_modal, LeaveChoice, PendingLeaveAction};
 use crate::work_session::WorkSession;
@@ -11,18 +11,11 @@ impl RustiEditorApp {
     }
 
     pub fn window_title_text(&self) -> String {
-        let name = if self.work_session.is_unsaved_location() {
-            "Sin título".to_string()
-        } else {
-            self.viewport.engine.project.name.clone()
-        };
-        let mark = if self.dirty_state.dirty { "*" } else { "" };
-        format!("Rusti — {}{} {} (OpenGL Glow)", name, mark, RUSTI_EDITOR_VERSION)
+        let name = if self.work_session.is_unsaved_location() { "Sin título" } else { self.viewport.engine.project.name.as_str() };
+        format!("Rusti — {}{} {} (OpenGL Glow)", name, if self.dirty_state.dirty { "*" } else { "" }, RUSTI_EDITOR_VERSION)
     }
-
     pub(crate) fn flush_memory_to_work_dir(&mut self) -> Result<(), String> {
-        self.dirty_state
-            .flush_to_dir_and_keep_dirty(&self.project_path, &mut self.viewport.engine.project.objects)?;
+        self.dirty_state.flush_to_dir_and_keep_dirty(&self.project_path, &mut self.viewport.engine.project.objects)?;
         self.flush_all_rooms_to_work_dir()
     }
 
@@ -42,7 +35,10 @@ impl RustiEditorApp {
         match self.work_session.save_to_current() {
             Ok(()) => {
                 if let Some(ref s) = self.work_session.saved_path {
+                    let _ = crate::project_compat::stamp_rusti_version_in_manifest(s, RUSTI_EDITOR_VERSION);
                     let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(s, &self.viewport.engine.project.objects);
+                    self.prefs.record_recent(s, &self.viewport.engine.project.name, RUSTI_EDITOR_VERSION);
+                    let _ = crate::editor_prefs::save_prefs(&self.prefs);
                 }
                 self.dirty_state.clear_and_cleanup();
                 self.viewport.sync_all_previews_when_stopped();
@@ -75,11 +71,14 @@ impl RustiEditorApp {
         }
         match self.work_session.save_as(&target) {
             Ok(name) => {
+                let _ = crate::project_compat::stamp_rusti_version_in_manifest(&target, RUSTI_EDITOR_VERSION);
                 let _ = crate::sprite_rml_io::cleanup_orphan_rml_frames(&target, &self.viewport.engine.project.objects);
                 self.dirty_state.clear_and_cleanup();
                 self.viewport.engine.project.name = name.clone();
                 self.viewport.sync_all_previews_when_stopped();
                 self.last_sig = compute_folder_signature(&target);
+                self.prefs.record_recent(&target, &name, RUSTI_EDITOR_VERSION);
+                let _ = crate::editor_prefs::save_prefs(&self.prefs);
                 self.reload_mcp_baseline_after_save();
                 self.status = format!("Guardado como: {}", name);
                 self.sync_window_title_if_changed(ctx);
@@ -108,16 +107,15 @@ impl RustiEditorApp {
                 self.allow_close = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            PendingLeaveAction::OpenFolder(dir) => match WorkSession::open_saved(&dir) {
-                Ok(next) => {
-                    self.dirty_state.clear_and_cleanup();
-                    self.work_session.replace_with(next);
-                    let wp = self.work_session.work_dir.clone();
-                    self.load_folder(wp, "Proyecto cargado");
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title_text()));
+            PendingLeaveAction::OpenFolder(dir) => {
+                let check = crate::project_compat::inspect_project_version(&dir, RUSTI_EDITOR_VERSION);
+                let (name, _) = crate::project_compat::read_project_manifest_info(&dir);
+                if !matches!(check, crate::project_compat::VersionCheck::Current) {
+                    self.old_version_modal.pending = Some(crate::project_modals_extra::PendingOldVersion { path: dir, name, check });
+                } else {
+                    self.project_loader.start_open(dir, name, false, None, RUSTI_EDITOR_VERSION.into());
                 }
-                Err(e) => self.status = e,
-            },
+            }
             PendingLeaveAction::NewProject(spec) => match WorkSession::new_from_spec(&spec) {
                 Ok(next) => {
                     self.dirty_state.clear_and_cleanup();
@@ -156,6 +154,105 @@ impl RustiEditorApp {
         }
     }
 
+    pub(crate) fn poll_autosave(&mut self) {
+        if let Some(msg) = self.autosave.poll() { self.status = msg; }
+        if self.autosave.is_due(self.prefs.autosave_enabled, self.prefs.autosave_interval_secs, self.dirty_state.dirty)
+            && self.flush_memory_to_work_dir().is_ok()
+        {
+            let eff = self.prefs.effective_autosave_dir(self.work_session.saved_path.as_deref(), &self.viewport.engine.project.name);
+            self.autosave.spawn_snapshot(self.work_session.work_dir.clone(), eff, self.prefs.autosave_max_count);
+        }
+    }
+
+    pub(crate) fn poll_loader(&mut self, ctx: &egui::Context) {
+        let Some(res) = self.project_loader.poll(ctx) else { return };
+        match res {
+            Ok(bundle) => {
+                self.history.clear_all(); self.pending_edits.clear(); self.script_cameras.clear();
+                self.active_script_cam_key = None; self.dirty_state.clear_and_cleanup();
+                self.sprite_studio.tex_cache.clear(); self.tree_thumbs.clear();
+                self.room_editor.close(); self.room_editor.tex_cache.clear(); self.mcp_sync.clear_backup();
+                self.work_session.replace_with(bundle.work_session);
+                self.project_path = self.work_session.work_dir.clone();
+                self.object_tree.folders_order = bundle.folders_order;
+                self.selected_idx = bundle.project.objects.iter().position(|o| !o.is_stage).unwrap_or(0);
+                self.selected_node_id = None;
+                if let Some(ref sp) = self.work_session.saved_path {
+                    let (nm, ver) = crate::project_compat::read_project_manifest_info(sp);
+                    self.prefs.record_recent(sp, &nm, ver.as_deref().unwrap_or("legacy"));
+                    let _ = crate::editor_prefs::save_prefs(&self.prefs);
+                    self.last_sig = compute_folder_signature(sp);
+                }
+                let eff = self.prefs.effective_autosave_dir(self.work_session.saved_path.as_deref(), &bundle.project.name);
+                self.autosave.last_dir_checked = None; self.autosave.refresh_count(&eff);
+                self.mcp_sync.reset_from_saved(self.work_session.saved_path.as_deref());
+                self.sound_editor.reset_project(&self.project_path, &bundle.project.sounds);
+                self.viewport.reload_project(bundle.project); self.refresh_fonts_cache();
+                self.sync_active_script(true); self.status = bundle.notice;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.window_title_text()));
+            }
+            Err(e) => self.status = format!("Error abriendo proyecto: {}", e),
+        }
+    }
+
+    pub(crate) fn poll_extra_modals(&mut self, ctx: &egui::Context) {
+        use crate::project_modals_extra::{AutoSaveModalResult, OldVersionChoice, RecentAction};
+        if let Some(act) = self.recent_modal.show(ctx, &self.prefs) {
+            match act {
+                RecentAction::Open(dir) => self.request_leave_action(ctx, PendingLeaveAction::OpenFolder(dir)),
+                RecentAction::BrowseFolder => {
+                    if let Some(dir) = crate::project_io::pick_rusti_folder() {
+                        self.request_leave_action(ctx, PendingLeaveAction::OpenFolder(dir));
+                    }
+                }
+                RecentAction::Remove(p) => { self.prefs.remove_recent(&p); let _ = crate::editor_prefs::save_prefs(&self.prefs); }
+                RecentAction::PruneMissing => {
+                    let n = self.prefs.prune_missing();
+                    let _ = crate::editor_prefs::save_prefs(&self.prefs);
+                    self.status = format!("Limpiadas {} entrada/s inexistente/s", n);
+                }
+            }
+        }
+        if let Some((path, name, choice)) = self.old_version_modal.show(ctx) {
+            match choice {
+                OldVersionChoice::Cancel => self.status = "Apertura cancelada".into(),
+                OldVersionChoice::OpenAnyway => self.project_loader.start_open(path, name, false, None, RUSTI_EDITOR_VERSION.into()),
+                OldVersionChoice::RepairAndOpen => {
+                    let broot = self.prefs.effective_autosave_dir(Some(&path), &name);
+                    self.project_loader.start_open(path, name, true, Some(broot), RUSTI_EDITOR_VERSION.into());
+                }
+            }
+        }
+        let eff = self.prefs.effective_autosave_dir(self.work_session.saved_path.as_deref(), &self.viewport.engine.project.name);
+        if let Some(res) = self.autosave_modal.show(ctx, &eff, self.autosave.last_count, &self.autosave.last_time_label) {
+            match res {
+                AutoSaveModalResult::Apply => {
+                    self.prefs.autosave_enabled = self.autosave_modal.enabled;
+                    self.prefs.autosave_interval_secs = self.autosave_modal.interval_secs;
+                    self.prefs.autosave_max_count = self.autosave_modal.max_count;
+                    self.prefs.autosave_dir = self.autosave_modal.custom_dir.clone();
+                    self.prefs.clamped();
+                    let _ = crate::editor_prefs::save_prefs(&self.prefs);
+                    let next_eff = self.prefs.effective_autosave_dir(self.work_session.saved_path.as_deref(), &self.viewport.engine.project.name);
+                    self.autosave.last_dir_checked = None;
+                    self.autosave.refresh_count(&next_eff);
+                    self.status = format!("Auto-guardado configurado ({} s, máx. {})", self.prefs.autosave_interval_secs, self.prefs.autosave_max_count);
+                }
+                AutoSaveModalResult::SaveNow => {
+                    if let Err(e) = self.flush_memory_to_work_dir() { self.status = e; }
+                    else {
+                        let target = self.autosave_modal.custom_dir.as_ref().map(|d| d.join(crate::editor_prefs::slug_project_name(&self.viewport.engine.project.name))).unwrap_or_else(|| eff.clone());
+                        self.autosave.spawn_snapshot(self.work_session.work_dir.clone(), target, self.autosave_modal.max_count);
+                        self.status = "Generando copia de auto-guardado...".into();
+                    }
+                }
+                AutoSaveModalResult::OpenFolder => {
+                    if let Err(e) = crate::autosave::open_folder_in_os(&eff) { self.status = e; }
+                }
+            }
+        }
+    }
+
     pub fn show_top_bar(&mut self, ctx: &egui::Context) {
         egui::TopBottomPanel::top("rusti_editor_top").exact_height(44.0).show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
@@ -172,10 +269,8 @@ impl RustiEditorApp {
                 ui.label(RichText::new(RUSTI_EDITOR_VERSION).small().weak());
                 ui.separator();
                 if ui.button("Nuevo").clicked() { self.new_project_modal.open_new(); }
-                if ui.button("Abrir").clicked() {
-                    if let Some(dir) = pick_rusti_folder() {
-                        self.request_leave_action(ctx, PendingLeaveAction::OpenFolder(dir));
-                    }
+                if ui.button("Abrir").on_hover_text("Abrir proyectos recientes o buscar una carpeta").clicked() {
+                    self.recent_modal.open = true;
                 }
                 let save_lbl = if self.dirty_state.dirty { "Guardar *" } else { "Guardar" };
                 let save_btn = if self.dirty_state.dirty {
@@ -192,6 +287,12 @@ impl RustiEditorApp {
                 }
                 if ui.button("Proyecto").clicked() {
                     self.project_modal.open_with(&self.viewport.engine.project.settings);
+                }
+                if ui.button("Auto").on_hover_text("Configurar carpeta, tiempo y cantidad de auto-guardado").clicked() {
+                    self.autosave_modal.open_from(&self.prefs);
+                    let eff = self.prefs.effective_autosave_dir(self.work_session.saved_path.as_deref(), &self.viewport.engine.project.name);
+                    self.autosave.last_dir_checked = None;
+                    self.autosave.refresh_count(&eff);
                 }
                 self.show_edit_menu(ui);
                 if ui.button(self.theme.label()).clicked() { self.theme = self.theme.next(); apply_theme(ctx, self.theme); }
